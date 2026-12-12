@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -17,6 +18,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
+import java.nio.ByteBuffer
 import java.util.UUID
 import java.util.zip.ZipInputStream
 
@@ -69,6 +71,34 @@ private fun storeImage(context: Context, bytes: ByteArray): String? {
 
 internal fun importSticker(context: Context, uri: Uri): String? =
     context.contentResolver.openInputStream(uri)?.use { storeImage(context, it.boundedBytes(MAX_IMAGE_BYTES)) }
+
+internal fun importHomeBackground(context: Context, uri: Uri): String? {
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.boundedBytes(MAX_ARCHIVE_BYTES) }
+        ?: return null
+    val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
+        require(info.mimeType in setOf("image/png", "image/jpeg", "image/webp") && !info.isAnimated)
+        val longestSide = maxOf(info.size.width, info.size.height)
+        require(longestSide in 1..12000 && minOf(info.size.width, info.size.height) > 0)
+        val ratio = minOf(1.0, 1920.0 / longestSide)
+        decoder.setTargetSize(
+            (info.size.width * ratio).toInt().coerceAtLeast(1),
+            (info.size.height * ratio).toInt().coerceAtLeast(1),
+        )
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    }
+    val name = "${UUID.randomUUID()}.png"
+    val output = appearanceImage(context, name)
+    try {
+        output.parentFile?.mkdirs()
+        output.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        return name
+    } catch (error: Exception) {
+        output.delete()
+        throw error
+    } finally {
+        bitmap.recycle()
+    }
+}
 
 internal fun importIcons(context: Context, uri: Uri, limit: Int): List<String> {
     if (limit <= 0) return emptyList()

@@ -2,6 +2,10 @@ package me.weishu.kernelsu.ui.screen.home
 
 import androidx.compose.ui.platform.LocalContext
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
+import me.weishu.kernelsu.ui.screen.appearance.HomeBackgroundLayer
+import me.weishu.kernelsu.ui.screen.appearance.HomeDisplayItem
+import me.weishu.kernelsu.ui.screen.appearance.defaultHomeDisplay
+import me.weishu.kernelsu.ui.screen.appearance.homeInfoGroupsShown
 import me.weishu.kernelsu.ui.screen.appearance.StatusStickerLayer
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 
@@ -11,12 +15,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -79,24 +85,26 @@ fun HomePagerMaterial(
     bottomInnerPadding: Dp,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val appearance = AppearancePreferences.get(LocalContext.current)
 
     ExpressiveScaffold(
         topBar = { TopBar(scrollBehavior = scrollBehavior) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { innerPadding ->
+        Box(Modifier.fillMaxSize()) {
+        HomeBackgroundLayer(appearance)
         Column(
             modifier = Modifier
                 .padding(innerPadding)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(13.dp)
+            verticalArrangement = Arrangement.spacedBy(if (appearance.compactHome) 6.dp else 13.dp)
         ) {
-            val appearance = AppearancePreferences.get(LocalContext.current)
             StatusCardMaterial(state, actions)
             if (state.isRootPreview) {
                 WarningCard(stringResource(R.string.home_root_preview), level = WarningLevel.Notice)
-                HomePreviewCount(state.previewModuleCount)
+                if (HomeDisplayItem.ModuleCount in appearance.homeDisplay) HomePreviewCount(state.previewModuleCount)
             }
             if (state.checkUpdateEnabled && !appearance.hideNotices) {
                 UpdateCard(state = state, actions = actions)
@@ -134,8 +142,9 @@ fun HomePagerMaterial(
             if (state.showRootWarning) {
                 WarningCard(stringResource(id = R.string.grant_root_failed))
             }
-            InfoCardMaterial(systemInfo = state.systemInfo, completeStatus = appearance.completeStatus)
+            InfoCardMaterial(systemInfo = state.systemInfo, display = appearance.homeDisplay)
             Spacer(Modifier.height(bottomInnerPadding))
+        }
         }
     }
 }
@@ -357,7 +366,7 @@ private fun WarningCard(
 @Composable
 internal fun InfoCardMaterial(
     systemInfo: SystemInfo,
-    completeStatus: Boolean = true,
+    display: Set<HomeDisplayItem> = defaultHomeDisplay(),
     modifier: Modifier = Modifier,
 ) {
     @Composable
@@ -399,50 +408,26 @@ internal fun InfoCardMaterial(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.Tag,
-                    label = appearanceLabel(R.string.home_manager_version),
-                    content = managerVersionWithBase(systemInfo.managerVersion),
-                )
-            }
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.DeveloperBoard,
-                    label = appearanceLabel(R.string.home_kernel),
-                    content = systemInfo.kernelVersion,
-                )
-            }
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.Smartphone,
-                    label = appearanceLabel(R.string.home_device_model),
-                    content = systemInfo.deviceModel,
-                )
-            }
-            if (completeStatus) item {
-                InfoCardItem(
-                    icon = Icons.Filled.Fingerprint,
-                    label = appearanceLabel(R.string.home_fingerprint),
-                    content = systemInfo.fingerprint,
-                )
-            }
-        }
-        if (completeStatus) SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.Security,
-                    label = appearanceLabel(R.string.home_selinux_status),
-                    content = selinuxDisplay,
-                )
-            }
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.FilterList,
-                    label = appearanceLabel(R.string.home_seccomp_status),
-                    content = seccompDisplay,
-                )
+        homeInfoGroupsShown(display).forEach { group ->
+            SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
+                group.forEach { field ->
+                    item {
+                        val icon = when (field) {
+                            HomeDisplayItem.ManagerVersion -> Icons.Filled.Tag
+                            HomeDisplayItem.KernelVersion -> Icons.Filled.DeveloperBoard
+                            HomeDisplayItem.DeviceModel -> Icons.Filled.Smartphone
+                            HomeDisplayItem.Fingerprint -> Icons.Filled.Fingerprint
+                            HomeDisplayItem.SELinux -> Icons.Filled.Security
+                            HomeDisplayItem.Seccomp -> Icons.Filled.FilterList
+                            HomeDisplayItem.ModuleCount -> return@item
+                        }
+                        InfoCardItem(
+                            icon = icon,
+                            label = appearanceLabel(field.title),
+                            content = homeDisplayValue(field, systemInfo, selinuxDisplay, seccompDisplay),
+                        )
+                    }
+                }
             }
         }
     }

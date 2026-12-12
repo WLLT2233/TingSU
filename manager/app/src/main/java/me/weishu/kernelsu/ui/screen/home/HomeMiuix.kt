@@ -1,7 +1,17 @@
 package me.weishu.kernelsu.ui.screen.home
 
+import io.github.suqi8.coui.kmp.basic.Text as CouiText
+import io.github.suqi8.coui.kmp.theme.COUITheme
+import me.weishu.kernelsu.ui.LocalUiStyle
+import me.weishu.kernelsu.ui.UiStyle
+import me.weishu.kernelsu.ui.screen.appearance.AppearancePanel
+
 import androidx.compose.ui.platform.LocalContext
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
+import me.weishu.kernelsu.ui.screen.appearance.HomeBackgroundLayer
+import me.weishu.kernelsu.ui.screen.appearance.HomeDisplayItem
+import me.weishu.kernelsu.ui.screen.appearance.defaultHomeDisplay
+import me.weishu.kernelsu.ui.screen.appearance.homeInfoGroupsShown
 import me.weishu.kernelsu.ui.screen.appearance.StatusStickerLayer
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 
@@ -100,6 +110,7 @@ fun HomePagerMiuix(
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
+    val appearance = AppearancePreferences.get(LocalContext.current)
     Scaffold(
         topBar = {
             TopBar(
@@ -110,7 +121,8 @@ fun HomePagerMiuix(
         popupHost = { },
         contentWindowInsets = miuixPageHorizontalInsets()
     ) { innerPadding ->
-        Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
+        Box(modifier = Modifier.fillMaxSize().then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
+            HomeBackgroundLayer(appearance)
             LazyColumn(
                 modifier = Modifier
                     .focusRestorer()
@@ -126,53 +138,13 @@ fun HomePagerMiuix(
                     Column(
                         modifier = Modifier.padding(top = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (appearance.compactHome) 6.dp else 12.dp),
                     ) {
-                        val appearance = AppearancePreferences.get(LocalContext.current)
                         StatusCardMiuix(state, actions)
-                        if (state.isRootPreview) {
-                            WarningCard(stringResource(R.string.home_root_preview), level = WarningLevel.Notice)
-                            HomePreviewCount(state.previewModuleCount)
-                        }
-                        if (state.checkUpdateEnabled && !appearance.hideNotices) {
-                            UpdateCard(state = state, actions = actions)
-                        }
-                        if (state.showManagerPrBuildWarning) {
-                            WarningCard(stringResource(id = R.string.home_pr_build_warning), level = WarningLevel.Notice)
-                        } else if (state.showKernelPrBuildWarning) {
-                            WarningCard(stringResource(id = R.string.home_pr_kernel_warning), level = WarningLevel.Notice)
-                        }
-                        if (state.showGkiWarning) {
-                            WarningCard(stringResource(id = R.string.home_gki_warning), level = WarningLevel.Notice)
-                        }
-                        if (state.requiresNewKernel) {
-                            WarningCard(
-                                stringResource(
-                                    id = if (state.canInstallKernelUpdate) R.string.require_kernel_version else R.string.require_kernel_version_gki
-                                ),
-                                onClick = if (state.canInstallKernelUpdate) actions.onInstallClick else null
-                            )
-                        }
-                        if (state.requiresNewManager) {
-                            WarningCard(
-                                stringResource(
-                                    id = R.string.require_manager_version
-                                )
-                            )
-                        }
-                        if (state.showLkmUpdate && !appearance.hideNotices) {
-                            WarningCard(
-                                message = stringResource(R.string.home_lkm_update_available),
-                                level = WarningLevel.Notice,
-                                onClick = actions.onInstallClick,
-                            )
-                        }
-                        if (state.showRootWarning) {
-                            WarningCard(stringResource(id = R.string.grant_root_failed))
-                        }
+                        HomeWarnings(state, actions, appearance)
                         InfoCardMiuix(
                             systemInfo = state.systemInfo,
-                            completeStatus = appearance.completeStatus,
+                            display = appearance.homeDisplay,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(bottomInnerPadding))
@@ -198,7 +170,7 @@ private fun UpdateCard(
         enter = fadeIn() + expandVertically(),
         exit = shrinkVertically() + fadeOut()
     ) {
-        WarningCard(
+        HomeWarningCard(
             message = stringResource(id = R.string.upstream_version_available, newVersion.versionCode),
             level = WarningLevel.Notice,
             onClick = {
@@ -214,6 +186,62 @@ private fun UpdateCard(
                 }
             }
         )
+    }
+}
+
+@Composable
+internal fun HomeWarnings(state: HomeUiState, actions: HomeActions, appearance: AppearancePreferences) {
+    if (state.isRootPreview) {
+        HomeWarningCard(stringResource(R.string.home_root_preview), level = WarningLevel.Notice)
+        if (HomeDisplayItem.ModuleCount in appearance.homeDisplay) HomePreviewCount(state.previewModuleCount)
+    }
+    if (state.checkUpdateEnabled && !appearance.hideNotices) {
+        UpdateCard(state = state, actions = actions)
+    }
+    if (state.showManagerPrBuildWarning) {
+        HomeWarningCard(stringResource(id = R.string.home_pr_build_warning), level = WarningLevel.Notice)
+    } else if (state.showKernelPrBuildWarning) {
+        HomeWarningCard(stringResource(id = R.string.home_pr_kernel_warning), level = WarningLevel.Notice)
+    }
+    if (state.showGkiWarning) {
+        HomeWarningCard(stringResource(id = R.string.home_gki_warning), level = WarningLevel.Notice)
+    }
+    if (state.requiresNewKernel) {
+        HomeWarningCard(
+            stringResource(
+                id = if (state.canInstallKernelUpdate) R.string.require_kernel_version else R.string.require_kernel_version_gki
+            ),
+            onClick = if (state.canInstallKernelUpdate) actions.onInstallClick else null
+        )
+    }
+    if (state.requiresNewManager) {
+        HomeWarningCard(
+            stringResource(
+                id = R.string.require_manager_version
+            )
+        )
+    }
+    if (state.showLkmUpdate && !appearance.hideNotices) {
+        HomeWarningCard(
+            message = stringResource(R.string.home_lkm_update_available),
+            level = WarningLevel.Notice,
+            onClick = actions.onInstallClick,
+        )
+    }
+    if (state.showRootWarning) {
+        HomeWarningCard(stringResource(id = R.string.grant_root_failed))
+    }
+}
+
+@Composable
+private fun HomeWarningCard(message: String, level: WarningLevel = WarningLevel.Error, onClick: (() -> Unit)? = null) {
+    if (LocalUiStyle.current == UiStyle.Coui) {
+        val color = if (level == WarningLevel.Notice) COUITheme.colorScheme.labelPrimary else COUITheme.colorScheme.error
+        AppearancePanel(Modifier.fillMaxWidth(), onClick = onClick) {
+            CouiText(message, Modifier.padding(14.dp), color = color)
+        }
+    } else {
+        WarningCard(message, level = level, onClick = onClick)
     }
 }
 
@@ -435,7 +463,7 @@ internal fun StatusCardMiuix(
 @Composable
 internal fun InfoCardMiuix(
     systemInfo: SystemInfo,
-    completeStatus: Boolean = true,
+    display: Set<HomeDisplayItem> = defaultHomeDisplay(),
     modifier: Modifier = Modifier,
 ) {
     @Composable
@@ -443,12 +471,9 @@ internal fun InfoCardMiuix(
         icon: ImageVector,
         title: String,
         content: String,
-        bottomPadding: Dp = 24.dp
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = bottomPadding),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -494,44 +519,26 @@ internal fun InfoCardMiuix(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                InfoText(
-                    icon = MiuixIcons.Symbol.Tags.toImageVector(weight = SymbolWeights.Medium),
-                    title = appearanceLabel(R.string.home_manager_version),
-                    content = managerVersionWithBase(systemInfo.managerVersion),
-                )
-                InfoText(
-                    icon = MiuixIcons.Symbol.Processor.toImageVector(weight = SymbolWeights.Medium),
-                    title = appearanceLabel(R.string.home_kernel),
-                    content = systemInfo.kernelVersion,
-                )
-                InfoText(
-                    icon = MiuixIcons.Symbol.PhoneBackupRestore.toImageVector(weight = SymbolWeights.Medium),
-                    title = appearanceLabel(R.string.home_device_model),
-                    content = systemInfo.deviceModel,
-                )
-                if (completeStatus) InfoText(
-                    icon = MiuixIcons.Symbol.FingerprintFacePassword.toImageVector(weight = SymbolWeights.Regular),
-                    title = appearanceLabel(R.string.home_fingerprint),
-                    content = systemInfo.fingerprint,
-                    bottomPadding = 0.dp,
-                )
-            }
-        }
-        if (completeStatus) Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                InfoText(
-                    icon = MiuixIcons.Symbol.Security2.toImageVector(weight = SymbolWeights.Medium),
-                    title = appearanceLabel(R.string.home_selinux_status),
-                    content = selinuxDisplay,
-                )
-                InfoText(
-                    icon = MiuixIcons.Symbol.Filter.toImageVector(weight = SymbolWeights.Medium),
-                    title = appearanceLabel(R.string.home_seccomp_status),
-                    content = seccompDisplay,
-                    bottomPadding = 0.dp,
-                )
+        homeInfoGroupsShown(display).forEach { group ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    group.forEach renderField@ { field ->
+                        val icon = when (field) {
+                            HomeDisplayItem.ManagerVersion -> MiuixIcons.Symbol.Tags
+                            HomeDisplayItem.KernelVersion -> MiuixIcons.Symbol.Processor
+                            HomeDisplayItem.DeviceModel -> MiuixIcons.Symbol.PhoneBackupRestore
+                            HomeDisplayItem.Fingerprint -> MiuixIcons.Symbol.FingerprintFacePassword
+                            HomeDisplayItem.SELinux -> MiuixIcons.Symbol.Security2
+                            HomeDisplayItem.Seccomp -> MiuixIcons.Symbol.Filter
+                            HomeDisplayItem.ModuleCount -> return@renderField
+                        }
+                        InfoText(
+                            icon = icon.toImageVector(weight = SymbolWeights.Medium),
+                            title = appearanceLabel(field.title),
+                            content = homeDisplayValue(field, systemInfo, selinuxDisplay, seccompDisplay),
+                        )
+                    }
+                }
             }
         }
     }

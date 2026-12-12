@@ -18,7 +18,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
-import me.weishu.kernelsu.ui.UiMode
+import me.weishu.kernelsu.ui.UiStyle
+import me.weishu.kernelsu.ui.LocalUiStyle
+import me.weishu.kernelsu.ui.screen.appearance.AppearancePanel
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceChoice
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceToggle
+import me.weishu.kernelsu.ui.screen.appearance.CouiChoicePreference
+import io.github.suqi8.coui.kmp.basic.SmallTopAppBar as CouiTopAppBar
 import me.weishu.kernelsu.ui.component.KsuIsValid
 import me.weishu.kernelsu.ui.component.bottombar.LocalRailCenterObstructionStart
 import me.weishu.kernelsu.ui.component.bottombar.LocalRailTitleAlpha
@@ -32,14 +38,12 @@ import me.weishu.kernelsu.ui.util.LocalPageBackdrop
 import me.weishu.kernelsu.ui.util.overScrollTopAppBar
 import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
 import me.weishu.kernelsu.ui.util.shouldShowSplitPane
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /**
@@ -61,7 +65,9 @@ fun SettingPagerMiuix(
 
     Scaffold(
         topBar = {
-            GlassTopAppBar(
+            if (LocalUiStyle.current == UiStyle.Coui) {
+                CouiTopAppBar(title = appearanceLabel(R.string.settings))
+            } else GlassTopAppBar(
                 expandable = !shouldShowSplitPane(),
                 titleAlpha = LocalRailTitleAlpha.current,
                 centerObstructionStart = LocalRailCenterObstructionStart.current(),
@@ -89,19 +95,19 @@ fun SettingPagerMiuix(
                 overscrollEffect = null,
             ) {
                 item {
-                    Card(
+                    AppearancePanel(
                         modifier = Modifier
                             .padding(top = 12.dp)
                             .fillMaxWidth(),
                     ) {
-                        SwitchPreference(
+                        SettingsSwitch(
                             title = appearanceLabel(R.string.settings_check_update),
                             summary = stringResource(id = R.string.settings_check_update_summary),
                             checked = uiState.checkUpdate,
                             onCheckedChange = actions.onSetCheckUpdate
                         )
                         KsuIsValid {
-                            SwitchPreference(
+                            SettingsSwitch(
                                 title = appearanceLabel(R.string.settings_module_check_update),
                                 summary = stringResource(id = R.string.settings_check_update_summary),
                                 checked = uiState.checkModuleUpdate,
@@ -110,20 +116,19 @@ fun SettingPagerMiuix(
                         }
                     }
 
-                    Card(
+                    AppearancePanel(
                         modifier = Modifier
                             .padding(top = 12.dp)
                             .fillMaxWidth(),
                     ) {
-                        GlassDropdownPreference(
-                            backdrop = LocalPageBackdrop.current,
+                        SettingsDropdown(
                             title = appearanceLabel(R.string.settings_ui_mode),
                             summary = stringResource(id = R.string.settings_ui_mode_summary),
-                            items = UiMode.entries.map { it.name },
-                            selectedIndex = if (uiState.uiMode == UiMode.Material.value) 1 else 0,
+                            items = UiStyle.entries.map { it.label },
+                            selectedIndex = UiStyle.fromValue(uiState.uiMode).ordinal,
                             onSelectedIndexChange = actions.onSetUiModeIndex
                         )
-                        ArrowPreference(
+                        SettingsNavigation(
                             title = appearanceLabel(R.string.settings_theme),
                             summary = stringResource(id = R.string.settings_theme_summary),
                             onClick = actions.onOpenTheme
@@ -131,13 +136,13 @@ fun SettingPagerMiuix(
                     }
 
                     KsuIsValid {
-                        Card(
+                        AppearancePanel(
                             modifier = Modifier
                                 .padding(top = 12.dp)
                                 .fillMaxWidth(),
                         ) {
                             val profileTemplate = appearanceLabel(R.string.settings_profile_template)
-                            ArrowPreference(
+                            SettingsNavigation(
                                 title = profileTemplate,
                                 summary = stringResource(id = R.string.settings_profile_template_summary),
                                 onClick = actions.onOpenProfileTemplate
@@ -146,7 +151,7 @@ fun SettingPagerMiuix(
                     }
 
                     KsuIsValid {
-                        Card(
+                        AppearancePanel(
                             modifier = Modifier
                                 .padding(top = 12.dp)
                                 .fillMaxWidth(),
@@ -163,8 +168,7 @@ fun SettingPagerMiuix(
                                 "forced" -> stringResource(id = R.string.feature_status_forced_summary)
                                 else -> stringResource(id = R.string.settings_sucompat_summary)
                             }
-                            GlassDropdownPreference(
-                                backdrop = LocalPageBackdrop.current,
+                            SettingsDropdown(
                                 title = stringResource(id = R.string.settings_sucompat),
                                 summary = suSummary,
                                 items = suCompatModeItems,
@@ -179,7 +183,7 @@ fun SettingPagerMiuix(
                                 "forced" -> stringResource(id = R.string.feature_status_forced_summary)
                                 else -> stringResource(id = R.string.settings_kernel_umount_summary)
                             }
-                            SwitchPreference(
+                            SettingsSwitch(
                                 title = stringResource(id = R.string.settings_kernel_umount),
                                 summary = umountSummary,
                                 enabled = uiState.kernelUmountStatus == "supported",
@@ -193,7 +197,7 @@ fun SettingPagerMiuix(
                                 "forced" -> stringResource(id = R.string.feature_status_forced_summary)
                                 else -> stringResource(id = R.string.settings_selinux_hide_summary)
                             }
-                            SwitchPreference(
+                            SettingsSwitch(
                                 title = stringResource(id = R.string.settings_selinux_hide),
                                 summary = selinuxHideSummary,
                                 enabled = uiState.selinuxHideStatus == "supported",
@@ -207,7 +211,7 @@ fun SettingPagerMiuix(
                                 "forced" -> stringResource(id = R.string.feature_status_forced_summary)
                                 else -> stringResource(id = R.string.settings_sulog_summary)
                             }
-                            SwitchPreference(
+                            SettingsSwitch(
                                 title = stringResource(id = R.string.settings_sulog),
                                 summary = sulogSummary,
                                 enabled = uiState.sulogStatus == "supported",
@@ -221,7 +225,7 @@ fun SettingPagerMiuix(
                                 "forced" -> stringResource(id = R.string.feature_status_forced_summary)
                                 else -> stringResource(id = R.string.settings_adb_root_summary)
                             }
-                            SwitchPreference(
+                            SettingsSwitch(
                                 title = stringResource(id = R.string.settings_adb_root),
                                 summary = adbRootSummary,
                                 enabled = uiState.adbRootStatus == "supported",
@@ -235,14 +239,14 @@ fun SettingPagerMiuix(
                                 "forced" -> stringResource(id = R.string.feature_status_forced_summary)
                                 else -> stringResource(id = R.string.settings_shell_su_adb_only_summary)
                             }
-                            SwitchPreference(
+                            SettingsSwitch(
                                 title = stringResource(id = R.string.settings_shell_su_adb_only),
                                 summary = shellSuAdbOnlySummary,
                                 enabled = uiState.shellSuAdbOnlyStatus == "supported",
                                 checked = uiState.isShellSuAdbOnlyEnabled,
                                 onCheckedChange = actions.onSetShellSuAdbOnlyEnabled
                             )
-                            SwitchPreference(
+                            SettingsSwitch(
                                 title = stringResource(id = R.string.settings_soft_reboot),
                                 summary = stringResource(id = R.string.settings_soft_reboot_summary),
                                 enabled = !uiState.isLateLoadMode,
@@ -251,25 +255,25 @@ fun SettingPagerMiuix(
                             )
                         }
 
-                        Card(
+                        AppearancePanel(
                             modifier = Modifier
                                 .padding(top = 12.dp)
                                 .fillMaxWidth(),
                         ) {
-                            SwitchPreference(
+                            SettingsSwitch(
                                 title = stringResource(id = R.string.settings_umount_modules_default),
                                 summary = stringResource(id = R.string.settings_umount_modules_default_summary),
                                 checked = uiState.isDefaultUmountModules,
                                 onCheckedChange = actions.onSetDefaultUmountModules
                             )
 
-                            SwitchPreference(
+                            SettingsSwitch(
                                 title = stringResource(id = R.string.enable_web_debugging),
                                 summary = stringResource(id = R.string.enable_web_debugging_summary),
                                 checked = uiState.enableWebDebugging,
                                 onCheckedChange = actions.onSetEnableWebDebugging
                             )
-                            SwitchPreference(
+                            SettingsSwitch(
                                 title = stringResource(id = R.string.settings_auto_jailbreak),
                                 summary = stringResource(id = R.string.settings_auto_jailbreak_summary),
                                 enabled = uiState.isLateLoadMode,
@@ -280,13 +284,13 @@ fun SettingPagerMiuix(
                     }
 
                     if (uiState.isLkmMode) {
-                        Card(
+                        AppearancePanel(
                             modifier = Modifier
                                 .padding(top = 12.dp)
                                 .fillMaxWidth(),
                         ) {
                             val uninstall = stringResource(id = R.string.settings_uninstall)
-                            ArrowPreference(
+                            SettingsNavigation(
                                 title = uninstall,
                                 enabled = !uiState.isLateLoadMode,
                                 onClick = { showUninstallDialog.value = true },
@@ -298,12 +302,12 @@ fun SettingPagerMiuix(
                         }
                     }
 
-                    Card(
+                    AppearancePanel(
                         modifier = Modifier
                             .padding(vertical = 12.dp)
                             .fillMaxWidth(),
                     ) {
-                        ArrowPreference(
+                        SettingsNavigation(
                             title = stringResource(id = R.string.send_log),
                             onClick = { showSendLogDialog.value = true },
                         )
@@ -313,7 +317,7 @@ fun SettingPagerMiuix(
                             loadingDialog = loadingDialog
                         )
                         val about = appearanceLabel(R.string.about)
-                        ArrowPreference(
+                        SettingsNavigation(
                             title = about,
                             onClick = actions.onOpenAbout,
                         )
@@ -322,5 +326,40 @@ fun SettingPagerMiuix(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsSwitch(
+    title: String,
+    summary: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+) = AppearanceToggle(title, checked, onCheckedChange, summary, enabled)
+
+@Composable
+private fun SettingsNavigation(
+    title: String,
+    summary: String? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    if (LocalUiStyle.current == UiStyle.Coui) AppearanceChoice(title, summary, enabled = enabled, onClick = onClick)
+    else ArrowPreference(title = title, summary = summary, enabled = enabled, onClick = onClick)
+}
+
+@Composable
+private fun SettingsDropdown(
+    title: String, summary: String, items: List<String>, selectedIndex: Int,
+    onSelectedIndexChange: (Int) -> Unit, enabled: Boolean = true,
+) {
+    if (LocalUiStyle.current == UiStyle.Coui) {
+        CouiChoicePreference(title, summary, items, selectedIndex, onSelectedIndexChange, enabled)
+    } else {
+        GlassDropdownPreference(
+            backdrop = LocalPageBackdrop.current, title = title, summary = summary, items = items,
+            selectedIndex = selectedIndex, onSelectedIndexChange = onSelectedIndexChange, enabled = enabled,
+        )
     }
 }

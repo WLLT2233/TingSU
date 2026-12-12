@@ -2,12 +2,12 @@ package me.weishu.kernelsu.ui.screen.settings
 
 import androidx.compose.runtime.Immutable
 import com.materialkolor.dynamiccolor.ColorSpec
-import me.weishu.kernelsu.ui.UiMode
+import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.theme.PaletteStyle
 
 @Immutable
 data class SettingsUiState(
-    val uiMode: String = UiMode.DEFAULT_VALUE,
+    val uiMode: String = UiStyle.Default.value,
     val checkUpdate: Boolean = true,
     val checkModuleUpdate: Boolean = true,
     val themeMode: Int = 0,

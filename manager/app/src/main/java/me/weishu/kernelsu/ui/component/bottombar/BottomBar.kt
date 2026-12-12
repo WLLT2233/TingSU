@@ -14,8 +14,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import me.weishu.kernelsu.ui.LocalUiMode
-import me.weishu.kernelsu.ui.UiMode
+import me.weishu.kernelsu.ui.LocalUiStyle
+import me.weishu.kernelsu.ui.UiStyle
+import me.weishu.kernelsu.ui.LocalMainPagerState
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
+import io.github.suqi8.coui.kmp.basic.NavigationBar as CouiNavigationBar
+import io.github.suqi8.coui.kmp.basic.NavigationBarItem as CouiNavigationBarItem
+import io.github.suqi8.coui.kmp.basic.NavigationRail as CouiNavigationRail
+import io.github.suqi8.coui.kmp.basic.NavigationRailItem as CouiNavigationRailItem
 import me.weishu.kernelsu.ui.util.shouldShowSplitPane
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -116,7 +122,7 @@ internal fun badgeFor(index: Int, state: NavigationBadgeState): NavBadge? = when
 
 @Composable
 fun useNavigationRail(enableFloatingBottomBar: Boolean): Boolean {
-    return shouldShowSplitPane() && !(LocalUiMode.current == UiMode.Miuix && enableFloatingBottomBar)
+    return shouldShowSplitPane() && !(LocalUiStyle.current == UiStyle.Miuix && enableFloatingBottomBar)
 }
 
 @Composable
@@ -126,8 +132,28 @@ fun BottomBar(
     navigationBadge: NavigationBadgeState,
     modifier: Modifier = Modifier,
 ) {
-    when (LocalUiMode.current) {
-        UiMode.Miuix -> BottomBarMiuix(blurBackdrop, backdrop, navigationBadge, modifier)
-        UiMode.Material -> BottomBarMaterial(navigationBadge)
+    when (LocalUiStyle.current) {
+        UiStyle.Coui -> {
+            val pager = LocalMainPagerState.current
+            CouiNavigationBar(modifier = modifier) {
+                pager.destinations.forEachIndexed { index, item ->
+                    CouiNavigationBarItem(pager.selectedPage == index, { pager.animateToPage(index) }, item.icon,
+                        appearanceLabel(item.label), badge = badgeFor(item.ordinal, navigationBadge)?.count)
+                }
+            }
+        }
+        UiStyle.Miuix -> BottomBarMiuix(blurBackdrop, backdrop, navigationBadge, modifier)
+        UiStyle.Material -> BottomBarMaterial(navigationBadge)
+    }
+}
+
+@Composable
+internal fun NavigationRailCoui(navigationBadge: NavigationBadgeState) {
+    val pager = LocalMainPagerState.current
+    CouiNavigationRail {
+        pager.destinations.forEachIndexed { index, item ->
+            CouiNavigationRailItem(pager.selectedPage == index, { pager.animateToPage(index) }, item.icon,
+                appearanceLabel(item.label), badge = badgeFor(item.ordinal, navigationBadge)?.count)
+        }
     }
 }

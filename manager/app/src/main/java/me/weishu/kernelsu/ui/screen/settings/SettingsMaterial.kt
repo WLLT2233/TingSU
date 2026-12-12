@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
-import me.weishu.kernelsu.ui.UiMode
+import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.component.KsuIsValid
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
 import me.weishu.kernelsu.ui.component.material.SegmentedColumn
@@ -129,8 +129,8 @@ fun SettingPagerMaterial(
                             icon = Icons.Filled.DisplaySettings,
                             title = appearanceLabel(R.string.settings_ui_mode),
                             summary = stringResource(id = R.string.settings_ui_mode_summary),
-                            items = UiMode.entries.map { it.name },
-                            selectedIndex = if (uiState.uiMode == UiMode.Material.value) 1 else 0,
+                            items = UiStyle.entries.map { it.label },
+                            selectedIndex = UiStyle.fromValue(uiState.uiMode).ordinal,
                             onItemSelected = actions.onSetUiModeIndex
                         )
                     }

@@ -6,7 +6,7 @@
     <string name="appearance_default_text">默认：%1$s</string>
     <string name="appearance_reset_text">恢复所有界面文字为默认值？</string>
     <string name="appearance_actions">图标与文本</string>
-    <string name="appearance_home">首页卡片</string>
+    <string name="appearance_home">首页</string>
     <string name="appearance_colors">颜色</string>
     <string name="appearance_preview">实时预览 · %1$s</string>
     <string name="appearance_preview_summary">设置会立即反映在预览中，点击可放大。</string>
@@ -38,4 +38,18 @@
     <string name="appearance_shortcut_summary">导入的图标以桌面快捷方式添加，不会替换系统中的应用图标。</string>
     <string name="appearance_launcher_unsupported">当前桌面不支持从 TingSu 添加快捷方式。</string>
     <string name="appearance_icon_number">自定义图标 %1$d</string>
+    <string name="appearance_home_display">首页显示内容</string>
+    <string name="appearance_module_count_summary">仅在首页处于只读预览时显示。</string>
+    <string name="appearance_home_background">首页背景</string>
+    <string name="appearance_home_background_summary">从设备选择 PNG、JPEG 或 WebP 图片，仅用于 TingSu 首页。</string>
+    <string name="appearance_choose_background">选择图片</string>
+    <string name="appearance_remove_background">恢复默认背景</string>
+    <string name="appearance_background_strength">图片不透明度：%1$d%%</string>
+    <string name="appearance_section">主题分类</string>
+    <string name="appearance_selected_icon">使用中</string>
+    <string name="appearance_compact_home">首页紧凑布局</string>
+    <string name="appearance_reset_home_layout">恢复首页默认布局</string>
+    <string name="appearance_background_fit">完整显示背景图片</string>
+    <string name="appearance_background_fit_summary">关闭后图片会铺满首页，可能裁掉边缘。</string>
+    <string name="appearance_sticker_corner">贴纸圆角：%1$d%%</string>
 </resources>

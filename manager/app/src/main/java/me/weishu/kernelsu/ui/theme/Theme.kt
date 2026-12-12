@@ -3,12 +3,21 @@ package me.weishu.kernelsu.ui.theme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import com.materialkolor.dynamiccolor.ColorSpec
+import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorMode
+import io.github.suqi8.coui.kmp.theme.ThemeColorSpec as CouiColorSpec
+import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
+import io.github.suqi8.coui.kmp.theme.ThemePaletteStyle as CouiPaletteStyle
 import me.weishu.kernelsu.data.repository.SettingsRepository
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.ui.LocalUiMode
+import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiMode
+import me.weishu.kernelsu.ui.UiStyle
 
 enum class ColorMode(val value: Int) {
     SYSTEM(0),
@@ -83,7 +92,7 @@ object ThemeController {
         val uiMode = repo.uiMode
         var colorModeValue = repo.themeMode
 
-        if (uiMode == "miuix") {
+        if (UiStyle.fromValue(uiMode).compatibilityMode == UiMode.Miuix) {
             val miuixMonet = repo.miuixMonet
             val colorMode = ColorMode.fromValue(colorModeValue)
             colorModeValue = if (!miuixMonet && colorMode.isMonet) {
@@ -124,13 +133,41 @@ fun KernelSUTheme(
     when (uiMode) {
         UiMode.Miuix -> MiuixKernelSUTheme(
             appSettings = appSettings,
-            content = content
-        )
+        ) {
+            if (LocalUiStyle.current == UiStyle.Coui) CouiKernelSUTheme(appSettings, content)
+            else content()
+        }
 
         UiMode.Material -> MaterialKernelSUTheme(
             appSettings = appSettings,
             content = content
         )
+    }
+}
+
+@Composable
+private fun CouiKernelSUTheme(settings: AppSettings, content: @Composable () -> Unit) {
+    val controller = remember(settings) {
+        CouiThemeController(
+            colorSchemeMode = when (settings.colorMode) {
+                ColorMode.SYSTEM -> CouiColorMode.System
+                ColorMode.LIGHT -> CouiColorMode.Light
+                ColorMode.DARK -> CouiColorMode.Dark
+                ColorMode.MONET_SYSTEM -> CouiColorMode.MonetSystem
+                ColorMode.MONET_LIGHT -> CouiColorMode.MonetLight
+                ColorMode.MONET_DARK, ColorMode.DARK_AMOLED -> CouiColorMode.MonetDark
+            },
+            keyColor = settings.keyColor.takeUnless { it == 0 }?.let(::Color),
+            paletteStyle = CouiPaletteStyle.entries.firstOrNull { it.name == settings.paletteStyle.name } ?: CouiPaletteStyle.TonalSpot,
+            colorSpec = if (settings.colorSpec.effectiveFor(settings.paletteStyle) == ColorSpec.SpecVersion.SPEC_2025) {
+                CouiColorSpec.Spec2025
+            } else CouiColorSpec.Spec2021,
+        )
+    }
+    COUITheme(controller = controller) {
+        if (settings.miuixPureBlack && settings.colorMode.isMonet && isInDarkTheme()) {
+            COUITheme(colors = COUITheme.colorScheme.copy(background = Color.Black, backgroundWithCard = Color.Black), content = content)
+        } else content()
     }
 }
 

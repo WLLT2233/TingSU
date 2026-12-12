@@ -38,4 +38,18 @@
     <string name="appearance_shortcut_summary">Imported icons are home screen shortcuts; they don\'t replace the app\'s launcher icon.</string>
     <string name="appearance_launcher_unsupported">This launcher doesn\'t support adding shortcuts from TingSu.</string>
     <string name="appearance_icon_number">Custom icon %1$d</string>
+    <string name="appearance_home_display">Home display items</string>
+    <string name="appearance_module_count_summary">Shown when the home screen is in read-only preview.</string>
+    <string name="appearance_home_background">Home background</string>
+    <string name="appearance_home_background_summary">Choose a PNG, JPEG, or WebP image from your device. Only the TingSu home screen uses it.</string>
+    <string name="appearance_choose_background">Choose image</string>
+    <string name="appearance_remove_background">Restore default</string>
+    <string name="appearance_background_strength">Image opacity: %1$d%%</string>
+    <string name="appearance_section">Theme section</string>
+    <string name="appearance_selected_icon">In use</string>
+    <string name="appearance_compact_home">Compact home layout</string>
+    <string name="appearance_reset_home_layout">Reset home layout</string>
+    <string name="appearance_background_fit">Show the entire background image</string>
+    <string name="appearance_background_fit_summary">When off, the photo fills the screen and its edges may be cropped.</string>
+    <string name="appearance_sticker_corner">Sticker corner radius: %1$d%%</string>
 </resources>

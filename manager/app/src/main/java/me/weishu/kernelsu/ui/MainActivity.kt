@@ -1,5 +1,7 @@
 package me.weishu.kernelsu.ui
 
+import me.weishu.kernelsu.ui.component.bottombar.NavigationRailCoui
+
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
@@ -164,7 +166,8 @@ class MainActivity : ComponentActivity() {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val selectedMainPage by viewModel.selectedMainPage.collectAsStateWithLifecycle()
             val appSettings = uiState.appSettings
-            val uiMode = uiState.uiMode
+            val uiStyle = uiState.uiStyle
+            val uiMode = uiStyle.compatibilityMode
             val darkMode = appSettings.colorMode.isDark || (appSettings.colorMode.isSystem && isSystemInDarkTheme())
 
             DisposableEffect(darkMode) {
@@ -208,6 +211,7 @@ class MainActivity : ComponentActivity() {
                 LocalEnableNavigationBadge provides uiState.enableNavigationBadge,
                 LocalModuleDescriptionMaxLines provides uiState.moduleDescriptionMaxLines,
                 LocalUiMode provides uiMode,
+                LocalUiStyle provides uiStyle,
             ) {
                 KernelSUTheme(appSettings = appSettings, uiMode = uiMode) {
                     val swipeDismiss = if (uiState.enableSwipeDismiss) {
@@ -358,12 +362,13 @@ fun MainScreen(
     onPageChanged: (Int) -> Unit = {},
 ) {
     val navController = LocalNavigator.current
+    val uiStyle = LocalUiStyle.current
     val enableBlur = LocalEnableBlur.current
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
     val useNavigationRail = useNavigationRail(enableFloatingBottomBar)
     val uiMode = LocalUiMode.current
     val isFullFeatured = Natives.isFullFeatured()
-    val glassRailState = if (useNavigationRail && uiMode == UiMode.Miuix) {
+    val glassRailState = if (useNavigationRail && uiStyle == UiStyle.Miuix) {
         rememberMiuixNavigationRailState()
     } else {
         null
@@ -445,7 +450,7 @@ fun MainScreen(
         UiMode.Material -> MaterialTheme.colorScheme.surface // Blur is not used in Material, this is just a placeholder
         UiMode.Miuix -> MiuixTheme.colorScheme.surface
     }
-    val blurBackdrop = rememberBlurBackdrop(uiMode == UiMode.Miuix && enableBlur && !useNavigationRail && !enableFloatingBottomBar)
+    val blurBackdrop = rememberBlurBackdrop(uiStyle == UiStyle.Miuix && enableBlur && !useNavigationRail && !enableFloatingBottomBar)
 
     val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
 
@@ -532,7 +537,12 @@ fun MainScreen(
                 }
 
                 UiMode.Miuix -> Scaffold(popupHost = {}) { _ ->
-                    if (glassRailState != null) {
+                    if (uiStyle == UiStyle.Coui) {
+                        Row {
+                            NavigationRailCoui(navigationBadge)
+                            Box(Modifier.weight(1f).consumeWindowInsets(startInsets)) { pagerContent(navBarBottomPadding) }
+                        }
+                    } else if (glassRailState != null) {
                         NavigationRailMiuix(navigationBadge, glassRailState) { pagerContent(navBarBottomPadding) }
                     } else {
                         pagerContent(navBarBottomPadding)

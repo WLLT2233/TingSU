@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 @Immutable
 internal data class StatusSticker(
@@ -20,6 +21,7 @@ internal data class StatusSticker(
     val y: Float = 0.48f,
     val scale: Float = 1f,
     val rotation: Float = 0f,
+    val cornerPercent: Int = 22,
 )
 
 internal class AppearancePreferences private constructor(context: Context) {
@@ -27,7 +29,18 @@ internal class AppearancePreferences private constructor(context: Context) {
     private val labels = mutableStateMapOf<String, String>().apply {
         prefs.all.forEach { (key, value) -> if (key.startsWith("label_") && value is String) put(key, value) }
     }
-    var completeStatus by mutableStateOf(prefs.getBoolean("complete_status", true))
+    var homeDisplay by mutableStateOf(readHomeDisplay(
+        prefs.getStringSet("home_display_items", null),
+        prefs.getBoolean("complete_status", true),
+    ))
+        private set
+    var homeBackground by mutableStateOf(prefs.getString("home_background", null)?.takeIf(::isAppearanceImageName))
+        private set
+    var homeBackgroundStrength by mutableStateOf(prefs.getInt("home_background_strength", 60).coerceIn(10, 100) / 100f)
+        private set
+    var fitHomeBackground by mutableStateOf(prefs.getBoolean("home_background_fit", false))
+        private set
+    var compactHome by mutableStateOf(prefs.getBoolean("home_compact", false))
         private set
     var hideNotices by mutableStateOf(prefs.getBoolean("hide_notices", false))
         private set
@@ -59,9 +72,37 @@ internal class AppearancePreferences private constructor(context: Context) {
         labels.clear()
     }
 
-    fun updateCompleteStatus(value: Boolean) {
-        completeStatus = value
-        prefs.edit().putBoolean("complete_status", value).apply()
+    fun setHomeDisplay(item: HomeDisplayItem, enabled: Boolean) {
+        homeDisplay = if (enabled) homeDisplay + item else homeDisplay - item
+        prefs.edit().putStringSet("home_display_items", homeDisplay.mapTo(mutableSetOf()) { it.key }).apply()
+    }
+
+    fun updateHomeBackground(filename: String?) {
+        homeBackground = filename
+        prefs.edit().putString("home_background", filename).apply()
+    }
+
+    fun setHomeBackgroundStrength(strength: Float, persist: Boolean = false) {
+        homeBackgroundStrength = strength.coerceIn(0.1f, 1f)
+        if (persist) prefs.edit().putInt("home_background_strength", (homeBackgroundStrength * 100).roundToInt()).apply()
+    }
+
+    fun setBackgroundFit(fit: Boolean) {
+        fitHomeBackground = fit
+        prefs.edit().putBoolean("home_background_fit", fit).apply()
+    }
+
+    fun updateCompactHome(compact: Boolean) {
+        compactHome = compact
+        prefs.edit().putBoolean("home_compact", compact).apply()
+    }
+
+    fun resetHomeLayout() {
+        homeDisplay = defaultHomeDisplay()
+        hideNotices = false
+        compactHome = false
+        prefs.edit().remove("complete_status").remove("home_display_items")
+            .remove("hide_notices").remove("home_compact").apply()
     }
 
     fun updateHideNotices(value: Boolean) {
@@ -79,7 +120,8 @@ internal class AppearancePreferences private constructor(context: Context) {
         stickers.forEach { sticker ->
             data.put(JSONObject().put("file", sticker.filename)
                 .put("x", sticker.x.toDouble()).put("y", sticker.y.toDouble())
-                .put("scale", sticker.scale.toDouble()).put("angle", sticker.rotation.toDouble()))
+                .put("scale", sticker.scale.toDouble()).put("angle", sticker.rotation.toDouble())
+                .put("corner", sticker.cornerPercent))
         }
         prefs.edit().putString("stickers", data.toString()).apply()
     }
@@ -104,7 +146,8 @@ internal class AppearancePreferences private constructor(context: Context) {
                 item.getDouble("x").toFloat().coerceIn(0f, 1f),
                 item.getDouble("y").toFloat().coerceIn(0f, 1f),
                 item.getDouble("scale").toFloat().coerceIn(0.4f, 2.5f),
-                item.getDouble("angle").toFloat())
+                item.getDouble("angle").toFloat(),
+                item.optInt("corner", 22).coerceIn(0, 50))
         }
     }.getOrDefault(emptyList())
 
