@@ -19,10 +19,11 @@ fun AboutScreen() {
         "<b><a href=\"https://github.com/WLLT2233/TingSU\">GitHub</a></b>",
         "<b><a href=\"https://t.me/KernelSU\">Telegram</a></b>"
     )
+    val upstreamVersion = stringResource(R.string.about_kernelsu_base_version, BuildConfig.KERNELSU_BASE_VERSION)
     val state = AboutUiState(
         title = stringResource(R.string.about),
         appName = stringResource(R.string.app_name),
-        versionName = BuildConfig.VERSION_NAME,
+        versionText = "${BuildConfig.VERSION_NAME}\n$upstreamVersion",
         links = extractLinks(htmlString),
     )
     val actions = AboutScreenActions(

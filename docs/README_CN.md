@@ -18,6 +18,8 @@ TingSu 跟踪 `tiann/KernelSU` 的 `main` 分支。如果还没有配置 `upstre
 
 如果使用了浅克隆，发布构建前请运行 `git fetch --unshallow --tags origin`。构建版本依赖 Git 提交历史和标签。
 
+同步上游代码后，更新 [`kernel/KERNELSU_BASE_VERSION`](../kernel/KERNELSU_BASE_VERSION) 为实际纳入的 KernelSU 版本。版本名取 `git describe --tags --always <上游提交>`，括号内的版本码等于 `30000` 加上 `git rev-list --count <上游提交>`。管理器会在「关于」页显示此版本。
+
 管理器可以查看上游发布说明。要覆盖升级已安装的 TingSu 管理器，需要使用同一签名密钥签名、包名仍为 `ft.ting` 的更新版 APK。上游 KernelSU APK 不能直接覆盖升级 TingSu。
 
 ## TingSu 构建与发布

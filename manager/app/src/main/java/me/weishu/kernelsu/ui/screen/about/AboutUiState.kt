@@ -6,7 +6,7 @@ import androidx.compose.runtime.Immutable
 data class AboutUiState(
     val title: String,
     val appName: String,
-    val versionName: String,
+    val versionText: String,
     val links: List<LinkInfo>,
 )
 

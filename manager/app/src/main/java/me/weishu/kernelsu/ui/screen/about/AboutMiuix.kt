@@ -338,7 +338,7 @@ private fun AboutContent(
                         versionCodeY = y + size.height
                     },
                 color = colorScheme.onSurfaceVariantSummary,
-                text = state.versionName,
+                text = state.versionText,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
             )

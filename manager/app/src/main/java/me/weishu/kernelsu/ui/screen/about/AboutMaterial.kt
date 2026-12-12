@@ -30,6 +30,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.FixedScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
@@ -91,8 +92,9 @@ fun AboutScreenMaterial(
                         fontSize = MaterialTheme.typography.headlineMedium.fontSize
                     )
                     Text(
-                        text = state.versionName,
-                        fontSize = MaterialTheme.typography.bodyMedium.fontSize
+                        text = state.versionText,
+                        fontSize = MaterialTheme.typography.bodyMedium.fontSize,
+                        textAlign = TextAlign.Center
                     )
                 }
             }

@@ -21,6 +21,9 @@ val androidSourceCompatibility = rootProject.extra["androidSourceCompatibility"]
 val androidTargetCompatibility = rootProject.extra["androidTargetCompatibility"] as JavaVersion
 val managerVersionCode = rootProject.extra["managerVersionCode"] as Int
 val managerVersionName = rootProject.extra["managerVersionName"] as String
+val kernelSuBaseVersion = providers.fileContents(
+    rootProject.layout.projectDirectory.file("../kernel/KERNELSU_BASE_VERSION")
+).asText.get().trim()
 
 val isPrBuild = project.findProperty("IS_PR_BUILD")?.toString()?.toBoolean() ?: false
 val defaultManagerPackageName = if (isPrBuild) "ft.ting.pr" else "ft.ting"
@@ -161,6 +164,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "IS_PR_BUILD", isPrBuild.toString())
+        buildConfigField("String", "KERNELSU_BASE_VERSION", "\"$kernelSuBaseVersion\"")
         resValue("string", "app_name", managerName)
 
         externalNativeBuild {
