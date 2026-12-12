@@ -7,12 +7,14 @@ on:
       - '.github/workflows/build-manager.yml'
       - '.github/workflows/build-lkm.yml'
       - '.github/workflows/ddk-lkm.yml'
+      - '.github/scripts/build-ddk-lkm.sh'
       - '.github/workflows/ksud.yml'
       - '.github/workflows/ksud-extra.yml'
       - '.github/workflows/ksuinit.yml'
       - '.github/scripts/setup-rust-build.sh'
       - '.github/riscv64-cargo.toml'
       - 'repack_apk.py'
+      - 'scripts/prepare_ksud_assets.py'
       - 'manager/**'
       - 'kernel/**'
       - 'userspace/**'
@@ -24,18 +26,24 @@ on:
       - '.github/workflows/build-manager.yml'
       - '.github/workflows/build-lkm.yml'
       - '.github/workflows/ddk-lkm.yml'
+      - '.github/scripts/build-ddk-lkm.sh'
       - '.github/workflows/ksud.yml'
       - '.github/workflows/ksud-extra.yml'
       - '.github/workflows/ksuinit.yml'
       - '.github/scripts/setup-rust-build.sh'
       - '.github/riscv64-cargo.toml'
       - 'repack_apk.py'
+      - 'scripts/prepare_ksud_assets.py'
       - 'manager/**'
       - 'kernel/**'
       - 'userspace/**'
       - 'Cargo.lock'
       - 'Cargo.toml'
   workflow_call:
+    inputs:
+      tingsu_version:
+        type: string
+        default: ''
 
 jobs:
   generate-key:
@@ -69,25 +77,43 @@ jobs:
           echo "keystore=$(base64 -w 0 pr-key.jks)" >> $GITHUB_OUTPUT
 
       - name: Extract certificate hash and size
-        if: github.event_name == 'pull_request'
         id: extract
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.ref_type == 'tag'
         env:
-          STORE_PASS: ${{ steps.gen.outputs.keystore_password }}
+          PR_STORE_PASS: ${{ steps.gen.outputs.keystore_password }}
+          PROD_KEYSTORE: ${{ secrets.KEYSTORE }}
+          PROD_STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          PROD_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          # Export DER certificate
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            KEYSTORE_FILE=pr-key.jks
+            KEY_ALIAS=pr-key
+            export STORE_PASS="$PR_STORE_PASS"
+          else
+            if [ -z "$PROD_KEYSTORE" ] || [ -z "$PROD_STORE_PASS" ] || [ -z "$PROD_KEY_ALIAS" ]; then
+              echo 'Configure KEYSTORE, KEYSTORE_PASSWORD and KEY_ALIAS to build the signed APK and matching LKM.' >&2
+              exit 1
+            fi
+            KEYSTORE_FILE="$RUNNER_TEMP/tingsu-signing.jks"
+            printf '%s' "$PROD_KEYSTORE" | base64 -d > "$KEYSTORE_FILE"
+            KEY_ALIAS="$PROD_KEY_ALIAS"
+            export STORE_PASS="$PROD_STORE_PASS"
+          fi
+
+          # Use the actual APK signing certificate for the LKM allowlist.
           keytool -exportcert \
-            -alias pr-key \
-            -keystore pr-key.jks \
-            -storepass "$STORE_PASS" \
-            -file pr-cert.der
+            -alias "$KEY_ALIAS" \
+            -keystore "$KEYSTORE_FILE" \
+            -storepass:env STORE_PASS \
+            -file manager-cert.der
 
           # Calculate size in hex
-          SIZE_DEC=$(stat -c%s pr-cert.der)
+          SIZE_DEC=$(stat -c%s manager-cert.der)
           SIZE_HEX=$(printf '0x%04x' "$SIZE_DEC")
           echo "expected_size=$SIZE_HEX" >> $GITHUB_OUTPUT
 
           # Calculate SHA256 hash
-          HASH=$(sha256sum pr-cert.der | awk '{print $1}')
+          HASH=$(sha256sum manager-cert.der | awk '{print $1}')
           echo "expected_hash=$HASH" >> $GITHUB_OUTPUT
 
           echo "Certificate size: $SIZE_HEX ($SIZE_DEC bytes)"
@@ -97,6 +123,7 @@ jobs:
     needs: generate-key
     uses: ./.github/workflows/build-lkm.yml
     with:
+      tingsu_version: ${{ inputs.tingsu_version || '' }}
       expected_size: ${{ needs.generate-key.outputs.expected_size || '' }}
       expected_hash: ${{ needs.generate-key.outputs.expected_hash || '' }}
     secrets: inherit
@@ -105,7 +132,7 @@ jobs:
     uses: ./.github/workflows/ksuinit.yml
 
   build-ksud:
-    needs: [build-lkm, build-ksuinit]
+    needs: [build-lkm, build-ksuinit, generate-key]
     strategy:
       matrix:
         include:
@@ -114,12 +141,14 @@ jobs:
           - target: riscv64-linux-android
     uses: ./.github/workflows/ksud.yml
     with:
+      tingsu_version: ${{ inputs.tingsu_version || '' }}
       target: ${{ matrix.target }}
       pack_lkm: true
       pack_ksuinit: true
+      cert_hash: ${{ needs.generate-key.outputs.expected_hash }}
   
   build-ksud-extra:
-    needs: [build-lkm, build-ksuinit]
+    needs: [build-lkm, build-ksuinit, generate-key]
     strategy:
       matrix:
         include:
@@ -135,10 +164,12 @@ jobs:
             os: ubuntu-latest
     uses: ./.github/workflows/ksud-extra.yml
     with:
+      tingsu_version: ${{ inputs.tingsu_version || '' }}
       target: ${{ matrix.target }}
       os: ${{ matrix.os }}
       pack_lkm: true
       pack_ksuinit: true
+      cert_hash: ${{ needs.generate-key.outputs.expected_hash }}
 
   build-manager:
     needs: [generate-key]
@@ -156,15 +187,21 @@ jobs:
 
       - name: Write key
         if: ${{ ( github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' )) || github.ref_type == 'tag' }}
+        env:
+          PROD_KEYSTORE: ${{ secrets.KEYSTORE }}
+          PROD_STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          PROD_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          PROD_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ ! -z "${{ secrets.KEYSTORE }}" ]; then
-            {
-              echo KEYSTORE_PASSWORD='${{ secrets.KEYSTORE_PASSWORD }}'
-              echo KEY_ALIAS='${{ secrets.KEY_ALIAS }}'
-              echo KEY_PASSWORD='${{ secrets.KEY_PASSWORD }}'
-              echo KEYSTORE_FILE='key.jks'
-            } >> gradle.properties
-            echo "${{ secrets.KEYSTORE }}" | base64 -d > key.jks
+          if [ -n "$PROD_KEYSTORE" ]; then
+            printf '%s' "$PROD_KEYSTORE" | base64 -d > key.jks
+            export ORG_GRADLE_PROJECT_KEYSTORE_FILE=key.jks
+            export ORG_GRADLE_PROJECT_KEYSTORE_PASSWORD="$PROD_STORE_PASS"
+            export ORG_GRADLE_PROJECT_KEY_ALIAS="$PROD_KEY_ALIAS"
+            export ORG_GRADLE_PROJECT_KEY_PASSWORD="$PROD_KEY_PASS"
+            for name in ORG_GRADLE_PROJECT_KEYSTORE_FILE ORG_GRADLE_PROJECT_KEYSTORE_PASSWORD ORG_GRADLE_PROJECT_KEY_ALIAS ORG_GRADLE_PROJECT_KEY_PASSWORD; do
+              printf '%s=%s\n' "$name" "${!name}" >> "$GITHUB_ENV"
+            done
           fi
 
       - name: Write PR key
@@ -192,6 +229,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Build with Gradle
+        env:
+          TINGSU_VERSION_BASE: ${{ inputs.tingsu_version }}
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             ./gradlew clean assembleRelease -PIS_PR_BUILD=true
@@ -324,6 +363,7 @@ jobs:
         with:
           name: manager
           path: dist/*.apk
+          if-no-files-found: error
 
       - name: Upload to telegram
         if: github.event_name != 'pull_request' && steps.need_upload.outputs.UPLOAD == 'true'

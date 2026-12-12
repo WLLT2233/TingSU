@@ -9,28 +9,36 @@ const BOOTSTRAP_SOURCE: &str = "src/lkm_image_bootstrap.S";
 const BOOTSTRAP_OBJECT: &str = "lkm_image_bootstrap.o";
 const PREPARED_BOOTSTRAP_OBJECT: &str = ".lkm_image_bootstrap.o";
 
-fn get_git_version() -> Result<(u32, String), std::io::Error> {
-    let output = Command::new("git")
-        .args(["rev-list", "--count", "HEAD"])
-        .output()?;
+fn git_output(args: &[&str]) -> Option<String> {
+    let output = Command::new("git").args(args).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    Some(String::from_utf8(output.stdout).ok()?.trim().to_owned())
+}
 
-    let output = output.stdout;
-    let version_code = String::from_utf8(output).expect("Failed to read git count stdout");
-    let version_code: u32 = version_code
-        .trim()
-        .parse()
-        .map_err(|_| std::io::Error::other("Failed to parse git count"))?;
-    let version_code = 30000 + version_code;
-
-    let version_name = String::from_utf8(
-        Command::new("git")
-            .args(["describe", "--tags", "--always"])
-            .output()?
-            .stdout,
-    )
-    .map_err(|_| std::io::Error::other("Failed to read git describe stdout"))?;
-    let version_name = version_name.trim_start_matches('v').to_string();
-    Ok((version_code, version_name))
+fn ting_version() -> String {
+    println!("cargo:rerun-if-env-changed=TINGSU_VERSION_BASE");
+    let version = env::var("TINGSU_VERSION_BASE").unwrap_or_default();
+    let version = if version.is_empty() {
+        include_str!("../../kernel/TINGSU_VERSION").trim()
+    } else {
+        &version
+    };
+    let version = version.trim_start_matches('v');
+    let mut git_paths = vec!["HEAD".to_owned()];
+    if let Some(branch) = git_output(&["symbolic-ref", "-q", "HEAD"]) {
+        git_paths.push(branch);
+    }
+    for path in git_paths {
+        if let Some(path) =
+            git_output(&["rev-parse", "--path-format=absolute", "--git-path", &path])
+        {
+            println!("cargo:rerun-if-changed={path}");
+        }
+    }
+    let revision = git_output(&["rev-parse", "--short=12", "HEAD"]);
+    format!("{version}-{}", revision.as_deref().unwrap_or("nogit"))
 }
 
 fn configure_bindgen() {
@@ -223,19 +231,22 @@ fn assemble_bootstrap() {
 }
 
 fn main() {
+    println!("cargo:rerun-if-changed=bin");
     assemble_bootstrap();
 
-    let (code, name) = match get_git_version() {
-        Ok((code, name)) => (code, name),
-        Err(_) => {
-            // show warning if git is not installed
-            println!("cargo:warning=Failed to get git version, using 0.0.0");
-            (0, "0.0.0".to_string())
+    let code = match git_output(&["rev-list", "--count", "HEAD"])
+        .and_then(|count| count.parse::<u32>().ok())
+    {
+        Some(count) => 30000 + count,
+        None => {
+            println!("cargo:warning=Failed to get Git commit count");
+            0
         }
     };
-    if env::var("KSU_PACKAGE_NAME").is_err() {
-        println!("cargo:rustc-env=KSU_PACKAGE_NAME=me.weishu.kernelsu");
-    }
+    let name = ting_version();
+    println!("cargo:rerun-if-env-changed=KSU_PACKAGE_NAME");
+    let package_name = env::var("KSU_PACKAGE_NAME").unwrap_or_else(|_| "ft.ting".to_owned());
+    println!("cargo:rustc-env=KSU_PACKAGE_NAME={package_name}");
     println!("cargo:rustc-env=VERSION_CODE={code}");
     println!("cargo:rustc-env=VERSION_NAME={name}");
 

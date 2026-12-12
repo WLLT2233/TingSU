@@ -1,18 +1,71 @@
-name: Release
+name: Publish TingSu
 on:
   push:
     tags:
-      - "v*"
+      - 'v[0-9]+.[0-9]+.[0-9]+-[0-9][0-9][0-9]-[0-9a-f]+'
   workflow_dispatch:
+    inputs:
+      channel:
+        description: Release channel
+        type: choice
+        options: [test, stable]
+        default: test
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tingsu-publish
+  cancel-in-progress: false
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      base: ${{ steps.version.outputs.base }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate the TingSu version and release channel
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          prerelease=false
+          if [ "$EVENT" = workflow_dispatch ]; then
+            case "$CHANNEL:$REF" in
+              test:refs/heads/main|test:refs/heads/dev) prerelease=true ;;
+              stable:refs/heads/main) ;;
+              *) echo 'Use main for stable builds and main or dev for tests.' >&2; exit 1 ;;
+            esac
+            tag=$(python3 scripts/tingsu_version.py)
+          else
+            tag=$(python3 scripts/tingsu_version.py --pushed-tag "${REF#refs/tags/}")
+          fi
+          echo "base=${tag%-*}" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
   build-manager:
+    needs: version
     uses: ./.github/workflows/build-manager.yml
+    with:
+      tingsu_version: ${{ needs.version.outputs.base }}
     secrets: inherit
   release:
     needs:
+      - version
       - build-manager
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@v8
@@ -46,13 +99,15 @@ jobs:
           done
 
       - name: Rename lkm
+        env:
+          TINGSU_VERSION: ${{ needs.version.outputs.tag }}
         run: |
           mkdir -p lkm
           for dir in ./*-android*-lkm; do
             if [ -d "$dir" ]; then
                 echo "----- Rename $dir -----"
                 lkm_platform_name=$(basename "$dir")
-                lkm_platform_name="lkm-${lkm_platform_name%-lkm}_kernelsu.ko"
+                lkm_platform_name="lkm-${TINGSU_VERSION}-${lkm_platform_name%-lkm}_kernelsu.ko"
                 KO="$(ls $dir/*_kernelsu.ko)"
                 mv "$KO" "lkm/$lkm_platform_name"
             fi
@@ -64,6 +119,11 @@ jobs:
       - name: release
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ needs.version.outputs.prerelease == 'true' }}
+          make_latest: ${{ needs.version.outputs.prerelease != 'true' }}
+          fail_on_unmatched_files: true
           files: |
             manager/*.apk
             lkm/lkm-*_kernelsu.ko

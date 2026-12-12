@@ -1,16 +1,32 @@
 **English** | [Español](README_ES.md) | [简体中文](README_CN.md) | [繁體中文](README_TW.md) | [日本語](README_JP.md) | [한국어](README_KR.md) | [Polski](README_PL.md) | [Português (Brasil)](README_PT-BR.md) | [Türkçe](README_TR.md) | [Русский](README_RU.md) | [Tiếng Việt](README_VI.md) | [Indonesia](README_ID.md) | [עברית](README_IW.md) | [हिंदी](README_IN.md) | [Italiano](README_IT.md)
 
-# KernelSU
+# TingSu
 
 <img src="https://kernelsu.org/logo.png" style="width: 96px;" alt="logo">
 
-A kernel-based root solution for Android devices.
+TingSu is based on KernelSU, a kernel-based root solution for Android devices. The links below refer to the upstream KernelSU project.
 
 [![Latest release](https://img.shields.io/github/v/release/tiann/KernelSU?label=Release&logo=github)](https://github.com/tiann/KernelSU/releases/latest)
 [![Weblate](https://img.shields.io/badge/Localization-Weblate-teal?logo=weblate)](https://hosted.weblate.org/engage/kernelsu)
 [![Channel](https://img.shields.io/badge/Follow-Telegram-blue.svg?logo=telegram)](https://t.me/KernelSU)
 [![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-orange.svg?logo=gnu)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
 [![GitHub License](https://img.shields.io/github/license/tiann/KernelSU?logo=gnu)](/LICENSE)
+
+## Upstream updates
+
+TingSu follows `tiann/KernelSU` on `main`. If the `upstream` remote is not already configured, add it with `git remote add upstream https://github.com/tiann/KernelSU.git`. Run `git fetch upstream` and then `git log --oneline HEAD..upstream/main` to review incoming commits. Keep TingSu changes on a separate branch before rebasing that branch onto `upstream/main`.
+
+If you cloned with `--depth`, run `git fetch --unshallow --tags origin` before building a release. The build derives its version from Git history and tags.
+
+The manager links to upstream release notes. To update an installed TingSu manager, use a newer APK with the same `ft.ting` application ID and signing key. An upstream KernelSU APK cannot update TingSu in place.
+
+## Building and publishing TingSu
+
+Run **Publish TingSu** with `test` on `main` or `dev`, or `stable` on `main`. Both channels share a three-digit counter, starting at `v0.0.1-001-<short Git SHA>`. Keep the release tags: the workflow uses them to pick the next number. Only change `kernel/TINGSU_VERSION` when starting another series (for example, `v0.0.2-001`). Pushing the exact tag printed by `python scripts/tingsu_version.py` also triggers a stable release. Configure `KEYSTORE` (Base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` before publishing.
+
+On Windows, use a full clone, Python 3, JDK 21 or newer, Android SDK 37.2, Build Tools 37.0.0, NDK r30, CMake and Rust with `aarch64-linux-android`. Run `pwsh -NoProfile -File scripts/build-preview.ps1 -Test` to build a debug-signed ARM64 APK in `dist/` without allocating a release number.
+
+For an ARM64 APK with boot-patch support, export the Android debug signing certificate as DER and run `bash scripts/build-lkm.sh <cert.der> <artifact-directory>` on a Linux Docker host. This builds all eight KMIs for ARM64 and x86_64 using the same DDK build as CI. Install Android NDK r29 (`29.0.14206865`) alongside r30 on Windows and run `pwsh -NoProfile -File scripts/build-preview.ps1 -LkmArtifacts <artifact-directory> -Test`. The script validates all ARM64 modules against the APK certificate and builds the static `ksuinit` before packaging.
 
 ## Features
 

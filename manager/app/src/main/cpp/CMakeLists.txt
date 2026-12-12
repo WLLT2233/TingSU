@@ -16,7 +16,8 @@ add_library(kernelsu
         ksu.cc
         )
 
-target_include_directories(kernelsu PRIVATE .)
+# Git on Windows may check out the uapi symlink as a text file.
+target_include_directories(kernelsu PRIVATE . "${CMAKE_CURRENT_SOURCE_DIR}/../../../../..")
 
 find_library(log-lib log)
 

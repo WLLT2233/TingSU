@@ -57,6 +57,7 @@ suspend fun checkNewVersion(): LatestVersionInfo = runCatching {
     val request = Request.Builder().url(url).build()
     val json = ksuApp.updateHttpClient.newCall(request).readJson(timeoutMillis = 5_000)
     val changelog = json.optString("body")
+    val releaseUrl = json.getString("html_url")
 
     val assets = json.getJSONArray("assets")
     val versionPattern = Regex("v(.+?)_(\\d+)-")
@@ -68,7 +69,7 @@ suspend fun checkNewVersion(): LatestVersionInfo = runCatching {
         val match = versionPattern.find(name) ?: continue
         return@runCatching LatestVersionInfo(
             versionCode = match.groupValues[2].toInt(),
-            downloadUrl = asset.getString("browser_download_url"),
+            downloadUrl = releaseUrl,
             changelog = changelog,
         )
     }

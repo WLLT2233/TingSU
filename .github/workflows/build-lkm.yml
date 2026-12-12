@@ -2,6 +2,9 @@ name: Build LKM for KernelSU
 on:
   workflow_call:
     inputs:
+      tingsu_version:
+        type: string
+        default: ''
       package_name:
         description: 'package name of manager'
         required: false
@@ -19,21 +22,24 @@ on:
         type: string
   workflow_dispatch:
 jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.kmis.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: kmis
+        run: |
+          matrix=$(python3 scripts/prepare_ksud_assets.py matrix)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
   build-lkm:
+    needs: matrix
     strategy:
-      matrix:
-        kmi:
-          - android12-5.10
-          - android13-5.10
-          - android13-5.15
-          - android14-5.15
-          - android14-6.1
-          - android15-6.6
-          - android16-6.12
-          - android17-6.18
+      matrix: ${{ fromJSON(needs.matrix.outputs.matrix) }}
     uses: ./.github/workflows/ddk-lkm.yml
     with:
       kmi: ${{ matrix.kmi }}
+      tingsu_version: ${{ inputs.tingsu_version || '' }}
       package_name: ${{ inputs.package_name || '' }}
       expected_size: ${{ inputs.expected_size || '' }}
       expected_hash: ${{ inputs.expected_hash || '' }}

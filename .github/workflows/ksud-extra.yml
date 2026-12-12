@@ -2,6 +2,9 @@ name: Build ksud with cross
 on:
   workflow_call:
     inputs:
+      tingsu_version:
+        type: string
+        default: ''
       target:
         required: true
         type: string
@@ -17,6 +20,9 @@ on:
         required: false
         type: boolean
         default: false
+      cert_hash:
+        type: string
+        default: ''
 jobs:
   build:
     runs-on: ${{ inputs.os }}
@@ -28,18 +34,18 @@ jobs:
     - name: Download artifacts
       uses: actions/download-artifact@v8
     
-    - name: Prepare LKM files
-      if: ${{ inputs.pack_lkm }}
+    - name: Verify and stage ksud assets
+      if: inputs.pack_lkm || inputs.pack_ksuinit
+      shell: bash
+      env:
+        PACK_LKM: ${{ inputs.pack_lkm }}
+        PACK_KSUINIT: ${{ inputs.pack_ksuinit }}
+        CERT_HASH: ${{ inputs.cert_hash }}
       run: |
-        cp aarch64-android*-lkm/*_kernelsu.ko ./userspace/ksud/bin/aarch64/
-        cp x86_64-android*-lkm/*_kernelsu.ko ./userspace/ksud/bin/x86_64/
-    
-    - name: Prepare ksuinit
-      if: ${{ inputs.pack_ksuinit }}
-      run: |
-        mv ksuinit-aarch64/ksuinit ./userspace/ksud/bin/aarch64/
-        mv ksuinit-x86_64/ksuinit ./userspace/ksud/bin/x86_64/
-        mv ksuinit-riscv64/ksuinit ./userspace/ksud/bin/riscv64/
+        args=(--cert-hash "$CERT_HASH")
+        if [ "$PACK_LKM" = true ]; then args+=(--lkm-artifacts .); fi
+        if [ "$PACK_KSUINIT" = true ]; then args+=(--ksuinit-artifacts .); fi
+        python3 scripts/prepare_ksud_assets.py stage "${args[@]}"
         
     - name: Setup rustup
       run: |
@@ -62,6 +68,13 @@ jobs:
         clang --target=aarch64-linux-gnu -c -nostdlib \
           -o userspace/ksud/.lkm_image_bootstrap.o \
           userspace/ksud/src/lkm_image_bootstrap.S
+
+    # Cross mounts the checkout but does not forward custom environment variables.
+    - name: Set the release version for cross
+      if: inputs.tingsu_version != ''
+      env:
+        TINGSU_VERSION_BASE: ${{ inputs.tingsu_version }}
+      run: printf '%s\n' "$TINGSU_VERSION_BASE" > kernel/TINGSU_VERSION
 
     - name: Build ksud
       run: CROSS_NO_WARNINGS=0 cross build --target ${{ inputs.target }} --release --manifest-path ./userspace/ksud/Cargo.toml

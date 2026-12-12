@@ -16,13 +16,14 @@ extra["managerVersionCode"] = getVersionCode()
 extra["managerVersionName"] = getVersionName()
 
 fun getGitCommitCount(): Int {
-    val process = Runtime.getRuntime().exec(arrayOf("git", "rev-list", "--count", "HEAD"))
-    return process.inputStream.bufferedReader().use { it.readText().trim().toInt() }
+    return gitOutput("rev-list", "--count", "HEAD").toInt()
 }
 
-fun getGitDescribe(): String {
-    val process = Runtime.getRuntime().exec(arrayOf("git", "describe", "--tags", "--always"))
-    return process.inputStream.bufferedReader().use { it.readText().trim() }
+fun gitOutput(vararg arguments: String): String {
+    return providers.exec {
+        workingDir(layout.projectDirectory.dir(".."))
+        commandLine("git", *arguments)
+    }.standardOutput.asText.get().trim()
 }
 
 fun getVersionCode(): Int {
@@ -31,5 +32,11 @@ fun getVersionCode(): Int {
 }
 
 fun getVersionName(): String {
-    return getGitDescribe()
+    val version = providers.environmentVariable("TINGSU_VERSION_BASE").orNull?.takeIf { it.isNotBlank() }
+        ?: providers.fileContents(layout.projectDirectory.file("../kernel/TINGSU_VERSION")).asText.get().trim()
+    require(Regex("v[0-9]+\\.[0-9]+\\.[0-9]+-[0-9]{3}").matches(version)) {
+        "Invalid TingSu version: $version"
+    }
+    val revision = gitOutput("rev-parse", "--short=12", "HEAD")
+    return "$version-$revision"
 }

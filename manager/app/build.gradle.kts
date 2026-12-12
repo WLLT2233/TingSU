@@ -23,10 +23,15 @@ val managerVersionCode = rootProject.extra["managerVersionCode"] as Int
 val managerVersionName = rootProject.extra["managerVersionName"] as String
 
 val isPrBuild = project.findProperty("IS_PR_BUILD")?.toString()?.toBoolean() ?: false
-val defaultManagerPackageName = if (isPrBuild) "me.weishu.kernelsu.pr" else "me.weishu.kernelsu"
-val defaultManagerName = if (isPrBuild) "KernelSU PR" else "KernelSU"
+val defaultManagerPackageName = if (isPrBuild) "ft.ting.pr" else "ft.ting"
+val defaultManagerName = if (isPrBuild) "TingSu PR" else "TingSu"
 val managerPackageName = project.findProperty("KSU_PACKAGE_NAME")?.toString() ?: defaultManagerPackageName
 val managerName = project.findProperty("KSU_NAME")?.toString() ?: defaultManagerName
+val managerAbis = listOf("arm64-v8a", "x86_64", "riscv64")
+val previewAbi = providers.gradleProperty("TINGSU_PREVIEW_ABI").orNull?.also {
+    require(it in managerAbis) { "Unsupported TingSu preview ABI: $it" }
+}
+val previewJniLibs = providers.gradleProperty("TINGSU_PREVIEW_JNI_LIBS").orNull
 
 apksign {
     storeFileProperty = "KEYSTORE_FILE"
@@ -63,8 +68,13 @@ val baseCppFlags = baseCFlags + "-fno-rtti"
 android {
     namespace = "me.weishu.kernelsu"
 
+    if (previewJniLibs != null) {
+        sourceSets.named("debug") { jniLibs.directories.add(file(previewJniLibs).absolutePath) }
+    }
+
     buildTypes {
         debug {
+            if (previewAbi != null) ndk.abiFilters.add(previewAbi)
             externalNativeBuild {
                 cmake {
                     arguments += listOf("-DCMAKE_CXX_FLAGS_DEBUG=-Og", "-DCMAKE_C_FLAGS_DEBUG=-Og")
@@ -72,6 +82,7 @@ android {
             }
         }
         release {
+            if (previewAbi != null) ndk.abiFilters.addAll(managerAbis)
             isMinifyEnabled = true
             isShrinkResources = true
             vcsInfo.include = false
@@ -161,7 +172,7 @@ android {
         }
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64", "riscv64")
+            if (previewAbi == null) abiFilters.addAll(managerAbis)
         }
     }
 
