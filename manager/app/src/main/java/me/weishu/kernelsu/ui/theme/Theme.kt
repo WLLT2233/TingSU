@@ -8,10 +8,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.materialkolor.dynamiccolor.ColorSpec
 import io.github.suqi8.coui.kmp.theme.COUITheme
-import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorMode
-import io.github.suqi8.coui.kmp.theme.ThemeColorSpec as CouiColorSpec
-import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
-import io.github.suqi8.coui.kmp.theme.ThemePaletteStyle as CouiPaletteStyle
+import io.github.suqi8.coui.kmp.theme.COUIThemeColor
+import io.github.suqi8.coui.kmp.theme.darkColorScheme as couiDarkScheme
+import io.github.suqi8.coui.kmp.theme.lightColorScheme as couiLightScheme
+import io.github.suqi8.coui.kmp.theme.withThemeColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import me.weishu.kernelsu.data.repository.SettingsRepository
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.ui.LocalUiMode
@@ -147,28 +148,17 @@ fun KernelSUTheme(
 
 @Composable
 private fun CouiKernelSUTheme(settings: AppSettings, content: @Composable () -> Unit) {
-    val controller = remember(settings) {
-        CouiThemeController(
-            colorSchemeMode = when (settings.colorMode) {
-                ColorMode.SYSTEM -> CouiColorMode.System
-                ColorMode.LIGHT -> CouiColorMode.Light
-                ColorMode.DARK -> CouiColorMode.Dark
-                ColorMode.MONET_SYSTEM -> CouiColorMode.MonetSystem
-                ColorMode.MONET_LIGHT -> CouiColorMode.MonetLight
-                ColorMode.MONET_DARK, ColorMode.DARK_AMOLED -> CouiColorMode.MonetDark
-            },
-            keyColor = settings.keyColor.takeUnless { it == 0 }?.let(::Color),
-            paletteStyle = CouiPaletteStyle.entries.firstOrNull { it.name == settings.paletteStyle.name } ?: CouiPaletteStyle.TonalSpot,
-            colorSpec = if (settings.colorSpec.effectiveFor(settings.paletteStyle) == ColorSpec.SpecVersion.SPEC_2025) {
-                CouiColorSpec.Spec2025
-            } else CouiColorSpec.Spec2021,
-        )
+    val dark = isInDarkTheme()
+    // COUI 2.1.0's seed calculator uses MaterialKolor 5. Reuse the app's
+    // MaterialKolor 6 palette and apply its accent through COUI's own color tokens.
+    val accent = if (settings.colorMode.isMonet) MiuixTheme.colorScheme.primary else null
+    val pureBlack = dark && settings.colorMode.isMonet && settings.miuixPureBlack
+    val colors = remember(dark, accent, pureBlack) {
+        val base = if (dark) couiDarkScheme() else couiLightScheme()
+        val themed = if (accent != null) base.withThemeColor(COUIThemeColor.fromColor(accent)) else base
+        if (pureBlack) themed.copy(background = Color.Black, backgroundWithCard = Color.Black) else themed
     }
-    COUITheme(controller = controller) {
-        if (settings.miuixPureBlack && settings.colorMode.isMonet && isInDarkTheme()) {
-            COUITheme(colors = COUITheme.colorScheme.copy(background = Color.Black, backgroundWithCard = Color.Black), content = content)
-        } else content()
-    }
+    COUITheme(colors = colors, content = content)
 }
 
 @Composable
