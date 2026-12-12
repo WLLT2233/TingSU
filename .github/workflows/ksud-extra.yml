@@ -20,6 +20,9 @@ on:
         required: false
         type: boolean
         default: false
+      package_name:
+        type: string
+        default: 'ft.ting'
       cert_hash:
         type: string
         default: ''
@@ -40,9 +43,10 @@ jobs:
       env:
         PACK_LKM: ${{ inputs.pack_lkm }}
         PACK_KSUINIT: ${{ inputs.pack_ksuinit }}
+        KSU_PACKAGE_NAME: ${{ inputs.package_name }}
         CERT_HASH: ${{ inputs.cert_hash }}
       run: |
-        args=(--cert-hash "$CERT_HASH")
+        args=(--package-name "$KSU_PACKAGE_NAME" --cert-hash "$CERT_HASH")
         if [ "$PACK_LKM" = true ]; then args+=(--lkm-artifacts .); fi
         if [ "$PACK_KSUINIT" = true ]; then args+=(--ksuinit-artifacts .); fi
         python3 scripts/prepare_ksud_assets.py stage "${args[@]}"

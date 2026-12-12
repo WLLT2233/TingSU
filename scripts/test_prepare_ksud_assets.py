@@ -9,6 +9,19 @@ from unittest.mock import patch
 import prepare_ksud_assets as assets
 
 
+def arm64_module_bytes(package_name: str, signature: str) -> bytes:
+    header = bytearray(64)
+    header[:7] = b"\x7fELF\x02\x01\x01"
+    struct.pack_into("<HH", header, 16, 1, assets.MACHINES["aarch64"])
+    return (
+        bytes(header)
+        + b"vermagic=5.10.100-android12-1 SMP\x00"
+        + f"welcome to KernelSU version 32768, package name {package_name}\n\x00".encode()
+        + signature.encode()
+        + b"\x00"
+    )
+
+
 class AssetMatrixTests(unittest.TestCase):
     def test_partial_matrix_fails_without_staging_any_modules(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -17,18 +30,13 @@ class AssetMatrixTests(unittest.TestCase):
             (bin_dir / "aarch64").mkdir(parents=True)
             module = root / "aarch64-android12-5.10-lkm" / "android12-5.10_kernelsu.ko"
             module.parent.mkdir()
-            header = bytearray(64)
-            header[:7] = b"\x7fELF\x02\x01\x01"
-            struct.pack_into("<HH", header, 16, 1, assets.MACHINES["aarch64"])
             signature = "a" * 64
-            module.write_bytes(
-                header + b"vermagic=5.10.100-android12-1 SMP\x00" + signature.encode() + b"\x00"
-            )
-            assets.validate_elf(module, "aarch64", "android12-5.10", signature)
+            module.write_bytes(arm64_module_bytes("ft.ting", signature))
+            assets.validate_elf(module, "aarch64", "android12-5.10", signature, "ft.ting")
             with self.assertRaisesRegex(ValueError, "expected x86_64"):
-                assets.validate_elf(module, "x86_64", "android12-5.10", signature)
+                assets.validate_elf(module, "x86_64", "android12-5.10", signature, "ft.ting")
             with self.assertRaisesRegex(ValueError, "certificate hash"):
-                assets.validate_elf(module, "aarch64", "android12-5.10", "b" * 64)
+                assets.validate_elf(module, "aarch64", "android12-5.10", "b" * 64, "ft.ting")
 
             errors = io.StringIO()
             with (
@@ -43,6 +51,18 @@ class AssetMatrixTests(unittest.TestCase):
             self.assertIn("android15-6.6_kernelsu.ko", errors.getvalue())
             self.assertIn("android17-6.18_kernelsu.ko", errors.getvalue())
             self.assertEqual(list((bin_dir / "aarch64").iterdir()), [])
+
+    def test_pr_module_requires_exact_manager_package_even_with_matching_certificate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            module = Path(directory) / "android12-5.10_kernelsu.ko"
+            signature = "a" * 64
+            for package_name in ("", "ft.ting", "other.manager"):
+                with self.subTest(package_name=package_name):
+                    module.write_bytes(arm64_module_bytes(package_name, signature))
+                    with self.assertRaisesRegex(ValueError, "expected manager package"):
+                        assets.validate_elf(module, "aarch64", "android12-5.10", signature, "ft.ting.pr")
+            module.write_bytes(arm64_module_bytes("ft.ting.pr", signature))
+            assets.validate_elf(module, "aarch64", "android12-5.10", signature, "ft.ting.pr")
 
 
 if __name__ == "__main__":

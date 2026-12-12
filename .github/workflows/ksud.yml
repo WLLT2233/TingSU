@@ -16,6 +16,9 @@ on:
         required: false
         type: boolean
         default: false
+      package_name:
+        type: string
+        default: 'ft.ting'
       cert_hash:
         type: string
         default: ''
@@ -36,9 +39,10 @@ jobs:
       env:
         PACK_LKM: ${{ inputs.pack_lkm }}
         PACK_KSUINIT: ${{ inputs.pack_ksuinit }}
+        KSU_PACKAGE_NAME: ${{ inputs.package_name }}
         CERT_HASH: ${{ inputs.cert_hash }}
       run: |
-        args=(--cert-hash "$CERT_HASH")
+        args=(--package-name "$KSU_PACKAGE_NAME" --cert-hash "$CERT_HASH")
         if [ "$PACK_LKM" = true ]; then args+=(--lkm-artifacts .); fi
         if [ "$PACK_KSUINIT" = true ]; then args+=(--ksuinit-artifacts .); fi
         python3 scripts/prepare_ksud_assets.py stage "${args[@]}"
@@ -65,11 +69,9 @@ jobs:
     - name: Build ksud
       env:
         TINGSU_VERSION_BASE: ${{ inputs.tingsu_version }}
+        KSU_PACKAGE_NAME: ${{ inputs.package_name }}
         ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
       run: |
-        if [ "${{ github.event_name }}" = "pull_request" ]; then
-          export KSU_PACKAGE_NAME="ft.ting.pr"
-        fi
         if [ "${{ inputs.target }}" = riscv64-linux-android ]; then
           source .github/scripts/setup-rust-build.sh riscv64-linux-android 35
           cargo +nightly-2026-09-23 build --config .github/riscv64-cargo.toml -Z build-std=std,panic_abort --target "$TRIPLE" --release --manifest-path ./userspace/ksud/Cargo.toml

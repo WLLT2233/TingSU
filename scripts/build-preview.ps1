@@ -62,6 +62,7 @@ $env:LIBCLANG_PATH = Join-Path $llvm 'bin'
 $env:KSU_LKM_BOOTSTRAP_CC = Join-Path $llvm 'bin/clang.exe'
 $env:BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android = "--target=aarch64-linux-android26 --sysroot=`"$llvm/sysroot`" -I`"$llvm/sysroot/usr/include/aarch64-linux-android`""
 $env:KSU_PACKAGE_NAME = 'ft.ting'
+$env:ORG_GRADLE_PROJECT_KSU_PACKAGE_NAME = $env:KSU_PACKAGE_NAME
 $jni = Join-Path $repo 'manager/app/build/tingsu-preview-jni'
 $jniArm64 = Join-Path $jni 'arm64-v8a'
 $gradleOptions = @('-p', (Join-Path $repo 'manager'), '-PTINGSU_PREVIEW_ABI=arm64-v8a', "-PTINGSU_PREVIEW_JNI_LIBS=$jni", '--console=plain', '--max-workers=1', '-Pkotlin.compiler.execution.strategy=in-process', '-Dorg.gradle.vfs.watch=false', '-Dorg.gradle.jvmargs=-Xmx1792m -Dfile.encoding=UTF-8')
@@ -116,7 +117,7 @@ try {
         & (Join-Path $env:JAVA_HOME 'bin/keytool.exe') -exportcert -alias androiddebugkey -keystore $debugKey -storepass android -file $cert
         if ($LASTEXITCODE) { throw 'Cannot export the manager debug certificate.' }
         $certHash = (Get-FileHash -LiteralPath $cert -Algorithm SHA256).Hash.ToLowerInvariant()
-        & python scripts/prepare_ksud_assets.py stage --lkm-artifacts $LkmArtifacts --arch aarch64 --cert-hash $certHash --verify-only
+        & python scripts/prepare_ksud_assets.py stage --lkm-artifacts $LkmArtifacts --arch aarch64 --package-name $env:KSU_PACKAGE_NAME --cert-hash $certHash --verify-only
         if ($LASTEXITCODE) { throw 'Incomplete or incompatible ARM64 LKM artifacts.' }
     }
     if ($KsuinitOnly -or $LkmArtifacts) {
@@ -131,7 +132,7 @@ try {
             Get-Item -LiteralPath (Join-Path $initArtifact 'ksuinit')
             return
         }
-        & python scripts/prepare_ksud_assets.py stage --lkm-artifacts $LkmArtifacts --ksuinit-artifacts $initArtifacts --arch aarch64 --cert-hash $certHash
+        & python scripts/prepare_ksud_assets.py stage --lkm-artifacts $LkmArtifacts --ksuinit-artifacts $initArtifacts --arch aarch64 --package-name $env:KSU_PACKAGE_NAME --cert-hash $certHash
         if ($LASTEXITCODE) { throw 'Cannot prepare the full ARM64 ksud payload.' }
     }
     $versionName = & python scripts/tingsu_version.py --preview

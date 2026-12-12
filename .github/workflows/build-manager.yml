@@ -49,6 +49,7 @@ jobs:
   generate-key:
     runs-on: ubuntu-latest
     outputs:
+      package_name: ${{ github.event_name == 'pull_request' && 'ft.ting.pr' || 'ft.ting' }}
       expected_size: ${{ steps.extract.outputs.expected_size }}
       expected_hash: ${{ steps.extract.outputs.expected_hash }}
       keystore: ${{ steps.gen.outputs.keystore }}
@@ -124,6 +125,7 @@ jobs:
     uses: ./.github/workflows/build-lkm.yml
     with:
       tingsu_version: ${{ inputs.tingsu_version || '' }}
+      package_name: ${{ needs.generate-key.outputs.package_name }}
       expected_size: ${{ needs.generate-key.outputs.expected_size || '' }}
       expected_hash: ${{ needs.generate-key.outputs.expected_hash || '' }}
     secrets: inherit
@@ -145,6 +147,7 @@ jobs:
       target: ${{ matrix.target }}
       pack_lkm: true
       pack_ksuinit: true
+      package_name: ${{ needs.generate-key.outputs.package_name }}
       cert_hash: ${{ needs.generate-key.outputs.expected_hash }}
   
   build-ksud-extra:
@@ -169,6 +172,7 @@ jobs:
       os: ${{ matrix.os }}
       pack_lkm: true
       pack_ksuinit: true
+      package_name: ${{ needs.generate-key.outputs.package_name }}
       cert_hash: ${{ needs.generate-key.outputs.expected_hash }}
 
   build-manager:
@@ -231,6 +235,7 @@ jobs:
       - name: Build with Gradle
         env:
           TINGSU_VERSION_BASE: ${{ inputs.tingsu_version }}
+          ORG_GRADLE_PROJECT_KSU_PACKAGE_NAME: ${{ needs.generate-key.outputs.package_name }}
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             ./gradlew clean assembleRelease -PIS_PR_BUILD=true

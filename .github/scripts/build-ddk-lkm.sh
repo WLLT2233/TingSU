@@ -9,6 +9,9 @@ args=()
 for name in KSU_PACKAGE_NAME KSU_EXPECTED_SIZE KSU_EXPECTED_HASH; do
     if [[ -n ${!name:-} ]]; then
         args+=("$name=${!name}")
+    else
+        # An exported empty value would suppress Kbuild defaults.
+        unset "$name"
     fi
 done
 if [[ ${GITHUB_EVENT_NAME:-} == pull_request ]]; then

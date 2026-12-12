@@ -23,7 +23,9 @@ MACHINES = {"aarch64": 183, "x86_64": 62, "riscv64": 243}
 BIN_DIR = Path(__file__).resolve().parents[1] / "userspace" / "ksud" / "bin"
 
 
-def validate_elf(path: Path, arch: str, kmi: str | None, cert_hash: str) -> None:
+def validate_elf(
+    path: Path, arch: str, kmi: str | None, cert_hash: str, package_name: str
+) -> None:
     data = path.read_bytes()
     if len(data) < 64 or data[:7] != b"\x7fELF\x02\x01\x01":
         raise ValueError(f"{path}: expected little-endian ELF64")
@@ -40,6 +42,10 @@ def validate_elf(path: Path, arch: str, kmi: str | None, cert_hash: str) -> None
         android_release = re.search(rb"-(android\d+)(?:-|\+|\s|$)", vermagic[1])
         if android_release and android_release[1] != android.encode():
             raise ValueError(f"{path}: expected {android} in vermagic")
+        manager = re.search(rb"welcome to KernelSU version [0-9]+, package name ([^\n\x00]*)\n\x00", data)
+        if not manager or manager[1] != package_name.encode():
+            found = repr(manager[1].decode(errors="replace")) if manager else "missing"
+            raise ValueError(f"{path}: expected manager package {package_name!r}, found {found}")
         if cert_hash and cert_hash.encode() + b"\x00" not in data:
             raise ValueError(f"{path}: module does not contain the APK certificate hash")
         return
@@ -77,7 +83,7 @@ def stage(args: argparse.Namespace) -> int:
 
     for path, arch, kmi in files:
         try:
-            validate_elf(path, arch, kmi, args.cert_hash)
+            validate_elf(path, arch, kmi, args.cert_hash, args.package_name)
         except (OSError, ValueError) as error:
             problems.append(str(error))
     if problems:
@@ -102,6 +108,7 @@ def main() -> int:
     prepare.add_argument("--lkm-artifacts", type=Path)
     prepare.add_argument("--ksuinit-artifacts", type=Path)
     prepare.add_argument("--arch", choices=MACHINES, action="append")
+    prepare.add_argument("--package-name", default="ft.ting")
     prepare.add_argument("--cert-hash", default="")
     prepare.add_argument("--verify-only", action="store_true")
     args = parser.parse_args()
@@ -112,6 +119,8 @@ def main() -> int:
     else:
         if args.lkm_artifacts is None and args.ksuinit_artifacts is None:
             parser.error("specify --lkm-artifacts or --ksuinit-artifacts")
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+", args.package_name):
+            parser.error("--package-name must be a valid Android application ID")
         if args.cert_hash and not re.fullmatch("[0-9a-f]{64}", args.cert_hash):
             parser.error("--cert-hash must be a lowercase SHA-256 hash")
         return stage(args)
