@@ -14,15 +14,17 @@ import me.weishu.kernelsu.ui.UiMode
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.theme.ColorMode
 import me.weishu.kernelsu.ui.theme.PaletteStyle
+import me.weishu.kernelsu.ui.viewmodel.HomeViewModel
 import me.weishu.kernelsu.ui.viewmodel.SettingsViewModel
 
 @Composable
-fun ColorPaletteScreen() {
+fun ColorPaletteScreen(homeViewModel: HomeViewModel) {
     val navigator = LocalNavigator.current
     val context = LocalContext.current
     val activity = LocalActivity.current
     val viewModel = viewModel<SettingsViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val currentPaletteStyle = try {
         PaletteStyle.valueOf(uiState.colorStyle)
     } catch (_: Exception) {
@@ -63,7 +65,7 @@ fun ColorPaletteScreen() {
     )
 
     when (LocalUiMode.current) {
-        UiMode.Miuix -> ColorPaletteScreenMiuix(state, actions)
-        UiMode.Material -> ColorPaletteScreenMaterial(state, actions)
+        UiMode.Miuix -> ColorPaletteScreenMiuix(state, actions, homeState)
+        UiMode.Material -> ColorPaletteScreenMaterial(state, actions, homeState)
     }
 }

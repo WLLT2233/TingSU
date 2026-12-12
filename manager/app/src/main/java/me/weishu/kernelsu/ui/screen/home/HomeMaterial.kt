@@ -16,10 +16,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -63,7 +61,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.KernelVersion
-import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.WarningLevel
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
@@ -96,10 +93,10 @@ fun HomePagerMaterial(
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             val appearance = AppearancePreferences.get(LocalContext.current)
-            StatusStickerLayer { StatusCard(state, actions) }
+            StatusCardMaterial(state, actions)
             if (state.isRootPreview) {
                 WarningCard(stringResource(R.string.home_root_preview), level = WarningLevel.Notice)
-                HomePreviewCount(state.previewModuleCount, actions.onOpenAppearance)
+                HomePreviewCount(state.previewModuleCount)
             }
             if (state.checkUpdateEnabled && !appearance.hideNotices) {
                 UpdateCard(state = state, actions = actions)
@@ -137,13 +134,8 @@ fun HomePagerMaterial(
             if (state.showRootWarning) {
                 WarningCard(stringResource(id = R.string.grant_root_failed))
             }
-            InfoCard(systemInfo = state.systemInfo, completeStatus = appearance.completeStatus)
-            Spacer(
-                Modifier.height(
-                    bottomInnerPadding + if (!Natives.isFullFeatured())
-                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
-                )
-            )
+            InfoCardMaterial(systemInfo = state.systemInfo, completeStatus = appearance.completeStatus)
+            Spacer(Modifier.height(bottomInnerPadding))
         }
     }
 }
@@ -195,9 +187,9 @@ private fun TopBar(
 }
 
 @Composable
-private fun StatusCard(
+internal fun StatusCardMaterial(
     state: HomeUiState,
-    actions: HomeActions,
+    actions: HomeActions? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         val ksuActive = state.ksuVersion != null
@@ -244,7 +236,8 @@ private fun StatusCard(
         } else if (notInstalled && state.isSELinuxPermissive) {
             {
                 Button(
-                    onClick = actions.onJailbreakClick,
+                    onClick = { actions?.onJailbreakClick?.invoke() },
+                    enabled = actions != null,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
@@ -260,70 +253,73 @@ private fun StatusCard(
             color = containerColor,
             contentColor = contentColor,
             shape = MaterialTheme.shapes.large,
+            enabled = actions != null,
             onClick = {
                 if (!state.isLateLoadMode) {
-                    actions.onInstallClick()
+                    actions?.onInstallClick?.invoke()
                 }
             }
         ) {
-            ListItem(
-                modifier = Modifier,
-                leadingContent = {
-                    Icon(statusIcon, contentDescription = statusTitle)
-                },
-                trailingContent = statusTrailing,
-                overlineContent = null,
-                supportingContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = statusSummary,
-                            modifier = Modifier.weight(1f, fill = false),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        if (state.showCustomLkmBadge) {
-                            Spacer(Modifier.width(8.dp))
-                            StatusTag(
-                                label = appearanceLabel(R.string.home_lkm_custom),
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
+            StatusStickerLayer {
+                ListItem(
+                    modifier = Modifier,
+                    leadingContent = {
+                        Icon(statusIcon, contentDescription = statusTitle)
+                    },
+                    trailingContent = statusTrailing,
+                    overlineContent = null,
+                    supportingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = statusSummary,
+                                modifier = Modifier.weight(1f, fill = false),
+                                style = MaterialTheme.typography.bodyMedium
                             )
+                            if (state.showCustomLkmBadge) {
+                                Spacer(Modifier.width(8.dp))
+                                StatusTag(
+                                    label = appearanceLabel(R.string.home_lkm_custom),
+                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                )
+                            }
                         }
-                    }
-                },
-                verticalAlignment = Alignment.CenterVertically,
-                colors = ListItemDefaults.colors(
-                    containerColor = Color.Transparent,
-                    contentColor = contentColor,
-                    leadingContentColor = contentColor,
-                    trailingContentColor = contentColor,
-                    supportingContentColor = contentColor.copy(alpha = 0.7f)
-                ),
-                elevation = ListItemDefaults.elevation(),
-                content = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = statusTitle,
-                            style = MaterialTheme.typography.titleMediumEmphasized
-                        )
-                        if (ksuActive && state.isSafeMode) {
-                            Spacer(Modifier.width(8.dp))
-                            StatusTag(
-                                label = appearanceLabel(R.string.safe_mode),
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                backgroundColor = MaterialTheme.colorScheme.errorContainer
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                    colors = ListItemDefaults.colors(
+                        containerColor = Color.Transparent,
+                        contentColor = contentColor,
+                        leadingContentColor = contentColor,
+                        trailingContentColor = contentColor,
+                        supportingContentColor = contentColor.copy(alpha = 0.7f)
+                    ),
+                    elevation = ListItemDefaults.elevation(),
+                    content = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = statusTitle,
+                                style = MaterialTheme.typography.titleMediumEmphasized
                             )
+                            if (ksuActive && state.isSafeMode) {
+                                Spacer(Modifier.width(8.dp))
+                                StatusTag(
+                                    label = appearanceLabel(R.string.safe_mode),
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                    backgroundColor = MaterialTheme.colorScheme.errorContainer
+                                )
+                            }
+                            if (ksuActive && state.isLateLoadMode) {
+                                Spacer(Modifier.width(8.dp))
+                                StatusTag(
+                                    label = stringResource(id = R.string.jailbreak_mode),
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                    backgroundColor = MaterialTheme.colorScheme.errorContainer
+                                )
+                            }
                         }
-                        if (ksuActive && state.isLateLoadMode) {
-                            Spacer(Modifier.width(8.dp))
-                            StatusTag(
-                                label = stringResource(id = R.string.jailbreak_mode),
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                backgroundColor = MaterialTheme.colorScheme.errorContainer
-                            )
-                        }
-                    }
-                },
-            )
+                    },
+                )
+            }
         }
     }
 }
@@ -359,7 +355,7 @@ private fun WarningCard(
 }
 
 @Composable
-private fun InfoCard(
+internal fun InfoCardMaterial(
     systemInfo: SystemInfo,
     completeStatus: Boolean = true,
     modifier: Modifier = Modifier,
@@ -455,7 +451,7 @@ private fun InfoCard(
 @Preview(name = "Activated")
 @Composable
 private fun StatusCardActivatedPreview() {
-    StatusCard(
+    StatusCardMaterial(
         state = previewHomeScreenState(ksuVersion = 12345, lkmMode = true),
         actions = HomeActions({}, {})
     )
@@ -464,13 +460,13 @@ private fun StatusCardActivatedPreview() {
 @Preview(name = "Not Activated")
 @Composable
 private fun StatusCardNotActivatedPreview() {
-    StatusCard(state = previewHomeScreenState(ksuVersion = null, lkmMode = null), actions = HomeActions({}, {}))
+    StatusCardMaterial(state = previewHomeScreenState(ksuVersion = null, lkmMode = null), actions = HomeActions({}, {}))
 }
 
 @Preview(name = "Permissive")
 @Composable
 private fun StatusCardPermissivePreview() {
-    StatusCard(
+    StatusCardMaterial(
         state = previewHomeScreenState(ksuVersion = null, lkmMode = null, selinuxStatus = "Permissive"),
         actions = HomeActions({}, {})
     )
@@ -479,7 +475,7 @@ private fun StatusCardPermissivePreview() {
 @Preview(name = "Jailbreak")
 @Composable
 private fun StatusCardJailbreakPreview() {
-    StatusCard(
+    StatusCardMaterial(
         state = previewHomeScreenState(ksuVersion = 12345, lkmMode = true, isLateLoadMode = true),
         actions = HomeActions({}, {})
     )
@@ -512,7 +508,7 @@ private fun HomeScreenPreviewContent(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             val actions = HomeActions({}, {})
-            StatusCard(
+            StatusCardMaterial(
                 state = previewHomeScreenState(
                     ksuVersion = ksuVersion,
                     lkmMode = lkmMode,
@@ -522,7 +518,7 @@ private fun HomeScreenPreviewContent(
                 ),
                 actions = actions
             )
-            InfoCard(previewSystemInfo.copy(selinuxStatus = selinuxStatus))
+            InfoCardMaterial(previewSystemInfo.copy(selinuxStatus = selinuxStatus))
         }
     }
 }

@@ -106,7 +106,8 @@ internal fun NavigationRailMaterial(
             }
         },
     ) {
-        items.forEachIndexed { index, (label, selectedIcon, unselectedIcon) ->
+        mainPagerState.destinations.forEachIndexed { index, destination ->
+            val (label, selectedIcon, unselectedIcon) = items[destination.ordinal]
             val selected = mainPagerState.selectedPage == index
             WideNavigationRailItem(
                 railExpanded = expanded,
@@ -120,7 +121,7 @@ internal fun NavigationRailMaterial(
                     NavigationIconWithBadge(
                         icon = if (selected) selectedIcon else unselectedIcon,
                         contentDescription = appearanceLabel(label),
-                        badge = badgeFor(index, navigationBadge),
+                        badge = badgeFor(destination.ordinal, navigationBadge),
                     )
                 },
                 label = { Text(appearanceLabel(label)) }

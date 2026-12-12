@@ -15,11 +15,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.LocalMainPagerState
@@ -52,13 +50,10 @@ fun BottomBarMiuix(
     navigationBadge: NavigationBadgeState,
     modifier: Modifier,
 ) {
-    val fullFeatured = Natives.isFullFeatured()
-    if (!fullFeatured) return
-
     val mainState = LocalMainPagerState.current
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
 
-    val items = BottomBarDestination.entries.map { destination ->
+    val items = mainState.destinations.map { destination ->
         NavigationItem(
             label = appearanceLabel(destination.label),
             icon = destination.icon,
@@ -73,7 +68,7 @@ fun BottomBarMiuix(
                 GlassNavigationItem(
                     icon = item.icon,
                     label = item.label,
-                    badge = rememberNavigationBadge(index, navigationBadge),
+                    badge = rememberNavigationBadge(mainState.destinations[index].ordinal, navigationBadge),
                 )
             },
             selectedIndex = mainState.selectedPage,
@@ -103,7 +98,7 @@ fun BottomBarMiuix(
                 ) {
                     // Icon and label take LocalContentColor so the FloatingBottomBar backdrop copy
                     // can recolor them to the accent tone inside the indicator pill.
-                    val badge = navigationBadgeFor(index, navigationBadge, floating = true)
+                    val badge = navigationBadgeFor(mainState.destinations[index].ordinal, navigationBadge, floating = true)
                     val icon: @Composable () -> Unit = {
                         Icon(
                             imageVector = item.icon,

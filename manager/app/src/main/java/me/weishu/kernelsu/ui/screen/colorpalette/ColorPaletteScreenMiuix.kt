@@ -60,6 +60,7 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearancePreview
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceSection
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceTabs
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
+import me.weishu.kernelsu.ui.screen.home.HomeUiState
 import me.weishu.kernelsu.ui.component.miuix.ScaleDialog
 import me.weishu.kernelsu.ui.theme.AppSettings
 import me.weishu.kernelsu.ui.theme.ColorMode
@@ -103,6 +104,7 @@ import kotlin.math.roundToInt
 fun ColorPaletteScreenMiuix(
     state: ColorPaletteUiState,
     actions: ColorPaletteScreenActions,
+    homeState: HomeUiState,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlurState = LocalEnableBlur.current
@@ -152,13 +154,13 @@ fun ColorPaletteScreenMiuix(
                 overscrollEffect = null,
             ) {
                 item(key = "appearancePreview") {
-                    AppearancePreview("Miuix", Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp))
+                    AppearancePreview(homeState, Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp))
                 }
                 item(key = "appearanceCategories") {
                     Column(Modifier.padding(horizontal = 12.dp)) { AppearanceTabs(section) { section = it } }
                 }
                 if (section == AppearanceSection.Labels || section == AppearanceSection.Home) item {
-                    AppearanceControls(section, Modifier.padding(horizontal = 12.dp))
+                    AppearanceControls(section, homeState, Modifier.padding(horizontal = 12.dp))
                 }
                 if (section == AppearanceSection.Colors) item(key = "themePreviews") {
                     ThemeModePreviews(state, wide, actions.onSetThemeMode)

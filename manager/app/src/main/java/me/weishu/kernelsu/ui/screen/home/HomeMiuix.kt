@@ -17,12 +17,10 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,7 +46,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.weishu.kernelsu.KernelVersion
-import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.WarningLevel
 import me.weishu.kernelsu.ui.component.bottombar.LocalRailCenterObstructionStart
@@ -132,10 +129,10 @@ fun HomePagerMiuix(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         val appearance = AppearancePreferences.get(LocalContext.current)
-                        StatusStickerLayer { StatusCard(state, actions) }
+                        StatusCardMiuix(state, actions)
                         if (state.isRootPreview) {
                             WarningCard(stringResource(R.string.home_root_preview), level = WarningLevel.Notice)
-                            HomePreviewCount(state.previewModuleCount, actions.onOpenAppearance)
+                            HomePreviewCount(state.previewModuleCount)
                         }
                         if (state.checkUpdateEnabled && !appearance.hideNotices) {
                             UpdateCard(state = state, actions = actions)
@@ -173,17 +170,12 @@ fun HomePagerMiuix(
                         if (state.showRootWarning) {
                             WarningCard(stringResource(id = R.string.grant_root_failed))
                         }
-                        InfoCard(
+                        InfoCardMiuix(
                             systemInfo = state.systemInfo,
                             completeStatus = appearance.completeStatus,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        Spacer(
-                            Modifier.height(
-                                bottomInnerPadding + if (!Natives.isFullFeatured())
-                                    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
-                            )
-                        )
+                        Spacer(Modifier.height(bottomInnerPadding))
                     }
                 }
             }
@@ -247,9 +239,9 @@ private fun TopBar(
 }
 
 @Composable
-private fun StatusCard(
+internal fun StatusCardMiuix(
     state: HomeUiState,
-    actions: HomeActions,
+    actions: HomeActions? = null,
 ) {
     Column {
         when {
@@ -285,15 +277,11 @@ private fun StatusCard(
                             },
                             contentColor = if (isDynamicColor) colorScheme.onSecondaryContainerVariant else colorScheme.onSurfaceContainer,
                         ),
-                        onClick = {
-                            if (!state.isLateLoadMode) {
-                                actions.onInstallClick()
-                            }
-                        },
-                        showIndication = !state.isLateLoadMode,
+                        onClick = actions?.onInstallClick?.takeUnless { state.isLateLoadMode },
+                        showIndication = actions != null && !state.isLateLoadMode,
                         pressFeedbackType = PressFeedbackType.Tilt
                     ) {
-                        Box {
+                        StatusStickerLayer {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -379,35 +367,34 @@ private fun StatusCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Card(
                         modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (!state.isLateLoadMode) {
-                                actions.onInstallClick()
-                            }
-                        },
-                        showIndication = !state.isLateLoadMode,
+                        onClick = actions?.onInstallClick?.takeUnless { state.isLateLoadMode },
+                        showIndication = actions != null && !state.isLateLoadMode,
                         pressFeedbackType = PressFeedbackType.Tilt
                     ) {
-                        BasicComponent(
-                            title = appearanceLabel(R.string.home_not_installed),
-                            summary = appearanceLabel(R.string.home_click_to_install),
-                            startAction = {
-                                Icon(
-                                    Icons.Rounded.ErrorOutline,
-                                    appearanceLabel(R.string.home_not_installed),
-                                    modifier = Modifier.padding(end = 6.dp),
-                                    tint = colorScheme.onBackground,
-                                )
-                            },
-                            endActions = {
-                                if (state.isSELinuxPermissive) {
-                                    TextButton(
-                                        text = stringResource(R.string.home_jailbreak),
-                                        onClick = actions.onJailbreakClick,
-                                        colors = ButtonDefaults.textButtonColorsPrimary()
+                        StatusStickerLayer {
+                            BasicComponent(
+                                title = appearanceLabel(R.string.home_not_installed),
+                                summary = appearanceLabel(R.string.home_click_to_install),
+                                startAction = {
+                                    Icon(
+                                        Icons.Rounded.ErrorOutline,
+                                        appearanceLabel(R.string.home_not_installed),
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        tint = colorScheme.onBackground,
                                     )
+                                },
+                                endActions = {
+                                    if (state.isSELinuxPermissive) {
+                                        TextButton(
+                                            text = stringResource(R.string.home_jailbreak),
+                                            onClick = { actions?.onJailbreakClick?.invoke() },
+                                            enabled = actions != null,
+                                            colors = ButtonDefaults.textButtonColorsPrimary()
+                                        )
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
             }
@@ -419,28 +406,26 @@ private fun StatusCard(
                     } else {
                         CardDefaults.defaultColors()
                     },
-                    onClick = {
-                        if (!state.isLateLoadMode) {
-                            actions.onInstallClick()
-                        }
-                    },
-                    showIndication = !state.isLateLoadMode,
+                    onClick = actions?.onInstallClick?.takeUnless { state.isLateLoadMode },
+                    showIndication = actions != null && !state.isLateLoadMode,
                     pressFeedbackType = PressFeedbackType.Tilt
                 ) {
-                    BasicComponent(
-                        title = appearanceLabel(R.string.home_unsupported),
-                        titleColor = if (isDynamicColor) BasicComponentDefaults.titleColor(colorScheme.onErrorContainer) else BasicComponentDefaults.titleColor(),
-                        summary = stringResource(R.string.home_unsupported_reason),
-                        summaryColor = if (isDynamicColor) BasicComponentDefaults.summaryColor(colorScheme.onErrorContainer) else BasicComponentDefaults.summaryColor(),
-                        startAction = {
-                            Icon(
-                                Icons.Rounded.ErrorOutline,
-                                appearanceLabel(R.string.home_unsupported),
-                                modifier = Modifier.padding(end = 16.dp),
-                                tint = if (isDynamicColor) colorScheme.error else colorScheme.onBackground,
-                            )
-                        }
-                    )
+                    StatusStickerLayer {
+                        BasicComponent(
+                            title = appearanceLabel(R.string.home_unsupported),
+                            titleColor = if (isDynamicColor) BasicComponentDefaults.titleColor(colorScheme.onErrorContainer) else BasicComponentDefaults.titleColor(),
+                            summary = stringResource(R.string.home_unsupported_reason),
+                            summaryColor = if (isDynamicColor) BasicComponentDefaults.summaryColor(colorScheme.onErrorContainer) else BasicComponentDefaults.summaryColor(),
+                            startAction = {
+                                Icon(
+                                    Icons.Rounded.ErrorOutline,
+                                    appearanceLabel(R.string.home_unsupported),
+                                    modifier = Modifier.padding(end = 16.dp),
+                                    tint = if (isDynamicColor) colorScheme.error else colorScheme.onBackground,
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -448,7 +433,7 @@ private fun StatusCard(
 }
 
 @Composable
-private fun InfoCard(
+internal fun InfoCardMiuix(
     systemInfo: SystemInfo,
     completeStatus: Boolean = true,
     modifier: Modifier = Modifier,
@@ -555,7 +540,7 @@ private fun InfoCard(
 @Preview(name = "Activated")
 @Composable
 private fun StatusCardActivatedPreview() {
-    StatusCard(
+    StatusCardMiuix(
         state = previewHomeScreenState(ksuVersion = 12345, lkmMode = true),
         actions = HomeActions({}, {})
     )
@@ -564,13 +549,13 @@ private fun StatusCardActivatedPreview() {
 @Preview(name = "Not Activated")
 @Composable
 private fun StatusCardNotActivatedPreview() {
-    StatusCard(state = previewHomeScreenState(ksuVersion = null, lkmMode = null), actions = HomeActions({}, {}))
+    StatusCardMiuix(state = previewHomeScreenState(ksuVersion = null, lkmMode = null), actions = HomeActions({}, {}))
 }
 
 @Preview(name = "Permissive")
 @Composable
 private fun StatusCardPermissivePreview() {
-    StatusCard(
+    StatusCardMiuix(
         state = previewHomeScreenState(ksuVersion = null, lkmMode = null, selinuxStatus = "Permissive"),
         actions = HomeActions({}, {})
     )
@@ -579,7 +564,7 @@ private fun StatusCardPermissivePreview() {
 @Preview(name = "Jailbreak")
 @Composable
 private fun StatusCardJailbreakPreview() {
-    StatusCard(
+    StatusCardMiuix(
         state = previewHomeScreenState(ksuVersion = 12345, lkmMode = true, isLateLoadMode = true),
         actions = HomeActions({}, {})
     )
@@ -613,7 +598,7 @@ private fun HomeScreenPreviewContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val actions = HomeActions({}, {})
-            StatusCard(
+            StatusCardMiuix(
                 state = previewHomeScreenState(
                     ksuVersion = ksuVersion,
                     lkmMode = lkmMode,
@@ -623,7 +608,7 @@ private fun HomeScreenPreviewContent(
                 ),
                 actions = actions
             )
-            InfoCard(
+            InfoCardMiuix(
                 systemInfo = previewSystemInfo.copy(selinuxStatus = selinuxStatus),
                 modifier = Modifier.fillMaxWidth(),
             )

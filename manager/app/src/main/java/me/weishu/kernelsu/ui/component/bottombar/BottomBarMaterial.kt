@@ -24,18 +24,13 @@ import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.LocalMainPagerState
 
 @Composable
 fun BottomBarMaterial(navigationBadge: NavigationBadgeState) {
-    val fullFeatured = Natives.isFullFeatured()
-    if (!fullFeatured) return
-
     val mainPagerState = LocalMainPagerState.current
 
     val items = listOf(
@@ -51,7 +46,8 @@ fun BottomBarMaterial(navigationBadge: NavigationBadgeState) {
             WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
         )
     ) {
-        items.forEachIndexed { index, (label, selectedIcon, unselectedIcon) ->
+        mainPagerState.destinations.forEachIndexed { index, destination ->
+            val (label, selectedIcon, unselectedIcon) = items[destination.ordinal]
             val selected = mainPagerState.selectedPage == index
             ShortNavigationBarItem(
                 selected = selected,
@@ -64,7 +60,7 @@ fun BottomBarMaterial(navigationBadge: NavigationBadgeState) {
                     NavigationIconWithBadge(
                         icon = if (selected) selectedIcon else unselectedIcon,
                         contentDescription = appearanceLabel(label),
-                        badge = badgeFor(index, navigationBadge),
+                        badge = badgeFor(destination.ordinal, navigationBadge),
                     )
                 },
                 label = {

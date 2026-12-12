@@ -49,6 +49,7 @@ import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
+import me.weishu.kernelsu.ui.screen.home.HomeUiState
 
 internal enum class AppearanceSection(@param:StringRes val label: Int) {
     Colors(R.string.appearance_colors), Labels(R.string.appearance_actions), Home(R.string.appearance_home),
@@ -81,7 +82,7 @@ private fun AppearanceSwitch(title: Int, checked: Boolean, onChange: (Boolean) -
 }
 
 @Composable
-internal fun AppearanceControls(section: AppearanceSection, modifier: Modifier = Modifier) {
+internal fun AppearanceControls(section: AppearanceSection, homeState: HomeUiState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val prefs = AppearancePreferences.get(context)
     val navigator = LocalNavigator.current
@@ -100,7 +101,7 @@ internal fun AppearanceControls(section: AppearanceSection, modifier: Modifier =
                         AppearanceSwitch(R.string.appearance_hide_notices, prefs.hideNotices, prefs::updateHideNotices,
                             R.string.appearance_hide_notices_summary)
                     }
-                    StickerEditor(prefs) { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+                    StickerEditor(prefs, homeState) { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
                 }
                 else -> Unit
             }

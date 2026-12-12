@@ -23,6 +23,7 @@ import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
 class MainPagerState(
     val pagerState: PagerState,
+    val destinations: List<BottomBarDestination>,
     private val coroutineScope: CoroutineScope,
     private val animatePageChanges: () -> Boolean,
 ) {
@@ -71,14 +72,22 @@ class MainPagerState(
 @Composable
 fun rememberMainPagerState(
     pagerState: PagerState,
+    destinations: List<BottomBarDestination>,
     coroutineScope: CoroutineScope = rememberCoroutineScope(),
     animatePageChanges: () -> Boolean = { true },
 ): MainPagerState {
     val latest = androidx.compose.runtime.rememberUpdatedState(animatePageChanges)
-    return remember(pagerState, coroutineScope) {
-        MainPagerState(pagerState, coroutineScope) { latest.value() }
+    return remember(pagerState, destinations, coroutineScope) {
+        MainPagerState(pagerState, destinations, coroutineScope) { latest.value() }
     }
 }
+
+internal fun mainPagerDestinations(fullFeatured: Boolean): List<BottomBarDestination> =
+    if (fullFeatured) BottomBarDestination.entries
+    else listOf(BottomBarDestination.Home, BottomBarDestination.Setting)
+
+internal fun List<BottomBarDestination>.indexForSavedPage(page: Int): Int =
+    indexOfFirst { it.ordinal == page }.coerceAtLeast(0)
 
 @Immutable
 data class NavigationBadgeState(

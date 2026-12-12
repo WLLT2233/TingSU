@@ -71,15 +71,17 @@ internal class AppearancePreferences private constructor(context: Context) {
 
     fun updateStickers(value: List<StatusSticker>, persist: Boolean = true) {
         stickers = value.take(MAX_STICKERS)
-        if (persist) {
-            val data = JSONArray()
-            stickers.forEach { sticker ->
-                data.put(JSONObject().put("file", sticker.filename)
-                    .put("x", sticker.x.toDouble()).put("y", sticker.y.toDouble())
-                    .put("scale", sticker.scale.toDouble()).put("angle", sticker.rotation.toDouble()))
-            }
-            prefs.edit().putString("stickers", data.toString()).apply()
+        if (persist) persistStickers()
+    }
+
+    fun persistStickers() {
+        val data = JSONArray()
+        stickers.forEach { sticker ->
+            data.put(JSONObject().put("file", sticker.filename)
+                .put("x", sticker.x.toDouble()).put("y", sticker.y.toDouble())
+                .put("scale", sticker.scale.toDouble()).put("angle", sticker.rotation.toDouble()))
         }
+        prefs.edit().putString("stickers", data.toString()).apply()
     }
 
     fun setIcon(icon: Int, themed: Boolean) {
@@ -99,8 +101,8 @@ internal class AppearancePreferences private constructor(context: Context) {
             val item = array.getJSONObject(index)
             val filename = item.getString("file").takeIf(::isAppearanceImageName) ?: return@mapNotNull null
             StatusSticker(filename,
-                item.getDouble("x").toFloat().coerceIn(0.12f, 0.88f),
-                item.getDouble("y").toFloat().coerceIn(0.2f, 0.8f),
+                item.getDouble("x").toFloat().coerceIn(0f, 1f),
+                item.getDouble("y").toFloat().coerceIn(0f, 1f),
                 item.getDouble("scale").toFloat().coerceIn(0.4f, 2.5f),
                 item.getDouble("angle").toFloat())
         }

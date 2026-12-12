@@ -97,6 +97,7 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearancePreview
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceSection
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceTabs
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
+import me.weishu.kernelsu.ui.screen.home.HomeUiState
 import androidx.compose.runtime.saveable.rememberSaveable
 import me.weishu.kernelsu.ui.component.bottombar.useNavigationRail
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
@@ -120,6 +121,7 @@ import kotlin.math.roundToInt
 fun ColorPaletteScreenMaterial(
     state: ColorPaletteUiState,
     actions: ColorPaletteScreenActions,
+    homeState: HomeUiState,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     var section by rememberSaveable { mutableStateOf(AppearanceSection.Colors) }
@@ -181,10 +183,10 @@ fun ColorPaletteScreenMaterial(
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            item { AppearancePreview("Material", Modifier.padding(horizontal = 16.dp)) }
+            item { AppearancePreview(homeState, Modifier.padding(horizontal = 16.dp)) }
             item { Column(Modifier.padding(horizontal = 16.dp)) { AppearanceTabs(section) { section = it } } }
             if (section == AppearanceSection.Labels || section == AppearanceSection.Home) item {
-                AppearanceControls(section, Modifier.padding(horizontal = 16.dp))
+                AppearanceControls(section, homeState, Modifier.padding(horizontal = 16.dp))
             }
             if (section == AppearanceSection.Colors) item { ThemePreviewCard() }
 

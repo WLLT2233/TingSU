@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,11 +68,14 @@ import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.bottombar.BottomBar
+import me.weishu.kernelsu.ui.component.bottombar.BottomBarDestination
 import me.weishu.kernelsu.ui.component.bottombar.MainPagerState
 import me.weishu.kernelsu.ui.component.bottombar.NavigationBadgeState
 import me.weishu.kernelsu.ui.component.bottombar.NavigationRailMaterial
 import me.weishu.kernelsu.ui.component.bottombar.NavigationRailMiuix
 import me.weishu.kernelsu.ui.component.bottombar.WithMiuixPageRailInsets
+import me.weishu.kernelsu.ui.component.bottombar.indexForSavedPage
+import me.weishu.kernelsu.ui.component.bottombar.mainPagerDestinations
 import me.weishu.kernelsu.ui.component.bottombar.rememberMainPagerState
 import me.weishu.kernelsu.ui.component.bottombar.rememberMaterialNavigationRailState
 import me.weishu.kernelsu.ui.component.bottombar.rememberMiuixNavigationRailState
@@ -114,7 +118,7 @@ import me.weishu.kernelsu.ui.util.install
 import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
 import me.weishu.kernelsu.ui.util.rememberContentReady
 import me.weishu.kernelsu.ui.viewmodel.MainActivityViewModel
-import me.weishu.kernelsu.ui.viewmodel.MainPagerConfig
+import me.weishu.kernelsu.ui.viewmodel.HomeViewModel
 import me.weishu.kernelsu.ui.viewmodel.ModuleViewModel
 import me.weishu.kernelsu.ui.viewmodel.SuperUserViewModel
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -156,6 +160,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel = viewModel<MainActivityViewModel>()
             val moduleViewModel = viewModel<ModuleViewModel>()
+            val homeViewModel = viewModel<HomeViewModel>()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val selectedMainPage by viewModel.selectedMainPage.collectAsStateWithLifecycle()
             val appSettings = uiState.appSettings
@@ -226,6 +231,7 @@ class MainActivity : ComponentActivity() {
                             MainScreen(
                                 initialPage = selectedMainPage,
                                 moduleViewModel = moduleViewModel,
+                                homeViewModel = homeViewModel,
                                 pagerInterceptionMode = uiState.pagerInterceptionMode,
                                 onPageChanged = viewModel::setSelectedMainPage,
                             )
@@ -254,7 +260,7 @@ class MainActivity : ComponentActivity() {
                             entry<Route.Sulog>(swipeDismiss = swipeDismiss) { key ->
                                 GlassSearchRoute(active = navigator.current() == key) { SulogScreen() }
                             }
-                            entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { ColorPaletteScreen() }
+                            entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { ColorPaletteScreen(homeViewModel) }
                             entry<Route.AppearanceText>(swipeDismiss = swipeDismiss) { AppearanceTextScreen() }
                             entry<Route.AppearanceIcons>(swipeDismiss = swipeDismiss) { AppearanceIconScreen() }
                             entry<Route.AppProfileTemplate>(swipeDismiss = swipeDismiss) { AppProfileTemplateScreen() }
@@ -347,6 +353,7 @@ val LocalMainPagerState = staticCompositionLocalOf<MainPagerState> { error("Loca
 fun MainScreen(
     initialPage: Int = 0,
     moduleViewModel: ModuleViewModel,
+    homeViewModel: HomeViewModel,
     pagerInterceptionMode: Int = PagerInterceptionMode.CrossAxis.ordinal,
     onPageChanged: (Int) -> Unit = {},
 ) {
@@ -356,12 +363,12 @@ fun MainScreen(
     val useNavigationRail = useNavigationRail(enableFloatingBottomBar)
     val uiMode = LocalUiMode.current
     val isFullFeatured = Natives.isFullFeatured()
-    val glassRailState = if (useNavigationRail && uiMode == UiMode.Miuix && isFullFeatured) {
+    val glassRailState = if (useNavigationRail && uiMode == UiMode.Miuix) {
         rememberMiuixNavigationRailState()
     } else {
         null
     }
-    val materialRailState = if (useNavigationRail && uiMode == UiMode.Material && isFullFeatured) {
+    val materialRailState = if (useNavigationRail && uiMode == UiMode.Material) {
         rememberMaterialNavigationRailState()
     } else {
         null
@@ -373,9 +380,13 @@ fun MainScreen(
             else -> null
         }
     }
-    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { MainPagerConfig.PAGE_COUNT })
+    val destinations = mainPagerDestinations(isFullFeatured)
+    val pagerState = key(isFullFeatured) {
+        rememberPagerState(initialPage = destinations.indexForSavedPage(initialPage), pageCount = { destinations.size })
+    }
     val mainPagerState = rememberMainPagerState(
         pagerState = pagerState,
+        destinations = destinations,
         animatePageChanges = { glassRailState?.let { !it.expanded } ?: !useNavigationRail },
     )
     val pagerMode = PagerInterceptionMode.entries.getOrElse(pagerInterceptionMode) {
@@ -439,8 +450,8 @@ fun MainScreen(
     val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
 
     val settledPage = mainPagerState.pagerState.settledPage
-    LaunchedEffect(settledPage) {
-        onPageChanged(settledPage)
+    LaunchedEffect(destinations, settledPage) {
+        onPageChanged(destinations[settledPage].ordinal)
     }
 
     val currentPage = mainPagerState.pagerState.currentPage
@@ -471,7 +482,7 @@ fun MainScreen(
                         )
                         .then(if (enableFloatingBottomBar && isRuntimeShaderSupported()) Modifier.layerBackdrop(backdrop) else Modifier),
                     state = mainPagerState.pagerState,
-                    beyondViewportPageCount = if (contentReady) 3 else 0,
+                    beyondViewportPageCount = if (contentReady) destinations.lastIndex else 0,
                     overscrollEffect = null,
                     userScrollEnabled = userScrollEnabled && !interceptPagerGestures,
                     pageNestedScrollConnection = if (interceptPagerGestures) {
@@ -486,11 +497,11 @@ fun MainScreen(
                 ) { page ->
                     val isCurrentPage = page == settledPage
                     MainPagerPage(page, uiMode, railAnimating) {
-                        when (page) {
-                            0 -> if (contentReady || isCurrentPage) HomePager(navController, bottomInnerPadding, isCurrentPage)
-                            1 -> if (contentReady || isCurrentPage) SuperUserPager(navController, bottomInnerPadding, isCurrentPage)
-                            2 -> if (contentReady || isCurrentPage) ModulePager(bottomInnerPadding, isCurrentPage, moduleViewModel)
-                            3 -> if (contentReady || isCurrentPage) SettingPager(navController, bottomInnerPadding, isCurrentPage)
+                        when (destinations[page]) {
+                            BottomBarDestination.Home -> if (contentReady || isCurrentPage) HomePager(navController, bottomInnerPadding, isCurrentPage, homeViewModel)
+                            BottomBarDestination.SuperUser -> if (contentReady || isCurrentPage) SuperUserPager(navController, bottomInnerPadding, isCurrentPage)
+                            BottomBarDestination.Module -> if (contentReady || isCurrentPage) ModulePager(bottomInnerPadding, isCurrentPage, moduleViewModel)
+                            BottomBarDestination.Setting -> if (contentReady || isCurrentPage) SettingPager(navController, bottomInnerPadding, isCurrentPage)
                         }
                     }
                 }
