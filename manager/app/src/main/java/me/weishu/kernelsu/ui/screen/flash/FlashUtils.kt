@@ -1,7 +1,6 @@
 package me.weishu.kernelsu.ui.screen.flash
 
 import android.net.Uri
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Parcelable
@@ -22,10 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import me.weishu.kernelsu.R
@@ -36,10 +33,6 @@ import me.weishu.kernelsu.ui.util.flashModule
 import me.weishu.kernelsu.ui.util.installBoot
 import me.weishu.kernelsu.ui.util.restoreBoot
 import me.weishu.kernelsu.ui.util.uninstallPermanently
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 
 enum class FlashingStatus {
@@ -182,12 +175,15 @@ fun FlashEffect(
                 mainHandler.post {
                     onTextUpdate(currentText)
                 }
-                logContent.append(it).append("\n")
+                synchronized(logContent) { logContent.append(it).append("\n") }
             }, onStderr = {
-                logContent.append(it).append("\n")
+                synchronized(logContent) { logContent.append(it).append("\n") }
             }).apply {
                 if (code != 0) {
                     currentText += "Error code: $code.\n $err Please save and check the log.\n"
+                    synchronized(logContent) {
+                        logContent.append("Error code: ").append(code).append('\n').append(err).append('\n')
+                    }
                     mainHandler.post {
                         onTextUpdate(currentText)
                     }
@@ -203,25 +199,6 @@ fun FlashEffect(
                     onFlashingStatusChange(if (code == 0) FlashingStatus.SUCCESS else FlashingStatus.FAILED)
                 }
             }
-        }
-    }
-}
-
-fun saveLog(
-    logContent: StringBuilder,
-    scope: CoroutineScope,
-    showMessage: (String) -> Unit
-): () -> Unit {
-    return {
-        scope.launch {
-            val format = SimpleDateFormat("yyyy-MM-dd-HH-mm-ss", Locale.getDefault())
-            val date = format.format(Date())
-            val file = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                "KernelSU_install_log_${date}.log"
-            )
-            file.writeText(logContent.toString())
-            showMessage("Log saved to ${file.absolutePath}")
         }
     }
 }

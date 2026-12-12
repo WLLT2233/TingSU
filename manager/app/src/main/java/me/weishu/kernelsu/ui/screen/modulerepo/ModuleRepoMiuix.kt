@@ -76,6 +76,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.data.model.RepoModule
 import me.weishu.kernelsu.data.model.RepoRelease
 import me.weishu.kernelsu.ui.component.ScrollToTopOnChange
@@ -175,7 +176,7 @@ fun ModuleRepoScreenMiuix(
                     contentModifier = Modifier.glassSearchBarTransition(searchStatus.shouldExpand(), enableBlur) { 1f },
                     backdrop = backdrop,
                     progressiveBlur = true,
-                    title = stringResource(R.string.module_repos),
+                    title = appearanceLabel(R.string.module_repos),
                     actions = {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             GlassSearchButton(searchStatus.label) {

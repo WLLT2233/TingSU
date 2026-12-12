@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
 import me.weishu.kernelsu.ui.theme.LocalEnableBlur
 import me.weishu.kernelsu.ui.util.LkmSelection
@@ -356,7 +357,7 @@ private fun TopBar(
         expandable = !shouldShowSplitPane(),
         backdrop = backdrop,
         progressiveBlur = true,
-        title = stringResource(R.string.install),
+        title = appearanceLabel(R.string.install),
         navigationIcon = {
             GlassIconButton(
                 onClick = onBack

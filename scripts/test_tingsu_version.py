@@ -25,6 +25,12 @@ class VersionTest(unittest.TestCase):
             with self.subTest(tag=tag), self.assertRaises(ValueError):
                 select_tag(self.seed, self.sha, ['v0.0.1-001-000000000000', tag], tag)
 
+    def test_artifact_only_tags_share_the_release_counter(self):
+        test_tag = f'test/{self.first}'
+        self.assertEqual(select_tag(self.seed, self.sha, [test_tag], test_tag), test_tag)
+        self.assertEqual(select_tag(self.seed, self.sha, [test_tag]), self.second)
+        self.assertEqual(select_tag(self.seed, self.sha, [test_tag], preview=True), self.first)
+
     def test_decimal_rollover_and_new_series(self):
         tags = ['v0.0.1-009-000000000000']
         self.assertEqual(select_tag(self.seed, self.sha, tags), f'v0.0.1-010-{self.sha}')

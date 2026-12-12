@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.UiMode
 import me.weishu.kernelsu.ui.component.KsuIsValid
 import me.weishu.kernelsu.ui.component.bottombar.LocalRailCenterObstructionStart
@@ -68,7 +69,7 @@ fun SettingPagerMiuix(
                 defaultWindowInsetsPadding = false,
                 backdrop = backdrop,
                 progressiveBlur = true,
-                title = stringResource(R.string.settings),
+                title = appearanceLabel(R.string.settings),
                 scrollBehavior = scrollBehavior
             )
         },
@@ -94,14 +95,14 @@ fun SettingPagerMiuix(
                             .fillMaxWidth(),
                     ) {
                         SwitchPreference(
-                            title = stringResource(id = R.string.settings_check_update),
+                            title = appearanceLabel(R.string.settings_check_update),
                             summary = stringResource(id = R.string.settings_check_update_summary),
                             checked = uiState.checkUpdate,
                             onCheckedChange = actions.onSetCheckUpdate
                         )
                         KsuIsValid {
                             SwitchPreference(
-                                title = stringResource(id = R.string.settings_module_check_update),
+                                title = appearanceLabel(R.string.settings_module_check_update),
                                 summary = stringResource(id = R.string.settings_check_update_summary),
                                 checked = uiState.checkModuleUpdate,
                                 onCheckedChange = actions.onSetCheckModuleUpdate
@@ -116,14 +117,14 @@ fun SettingPagerMiuix(
                     ) {
                         GlassDropdownPreference(
                             backdrop = LocalPageBackdrop.current,
-                            title = stringResource(id = R.string.settings_ui_mode),
+                            title = appearanceLabel(R.string.settings_ui_mode),
                             summary = stringResource(id = R.string.settings_ui_mode_summary),
                             items = UiMode.entries.map { it.name },
                             selectedIndex = if (uiState.uiMode == UiMode.Material.value) 1 else 0,
                             onSelectedIndexChange = actions.onSetUiModeIndex
                         )
                         ArrowPreference(
-                            title = stringResource(id = R.string.settings_theme),
+                            title = appearanceLabel(R.string.settings_theme),
                             summary = stringResource(id = R.string.settings_theme_summary),
                             onClick = actions.onOpenTheme
                         )
@@ -135,7 +136,7 @@ fun SettingPagerMiuix(
                                 .padding(top = 12.dp)
                                 .fillMaxWidth(),
                         ) {
-                            val profileTemplate = stringResource(id = R.string.settings_profile_template)
+                            val profileTemplate = appearanceLabel(R.string.settings_profile_template)
                             ArrowPreference(
                                 title = profileTemplate,
                                 summary = stringResource(id = R.string.settings_profile_template_summary),
@@ -311,7 +312,7 @@ fun SettingPagerMiuix(
                             onDismissRequest = { showSendLogDialog.value = false },
                             loadingDialog = loadingDialog
                         )
-                        val about = stringResource(id = R.string.about)
+                        val about = appearanceLabel(R.string.about)
                         ArrowPreference(
                             title = about,
                             onClick = actions.onOpenAbout,

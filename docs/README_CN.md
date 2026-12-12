@@ -26,7 +26,7 @@ TingSu 跟踪 `tiann/KernelSU` 的 `main` 分支。如果还没有配置 `upstre
 
 版本起点是 [`v0.0.1-001`](../kernel/TINGSU_VERSION)。完整名称为 `v0.0.1-001-<Git 短提交号>`，管理器和 LKM 使用相同的版本名。测试版和正式版共用序号，发布时根据同一大版本的已有标签自动加一，例如测试版 `001`、正式版 `002`、测试版 `003`。不需要逐次改文件。到 `999` 或切换大版本时，将 `kernel/TINGSU_VERSION` 改为新系列的起点，如 `v0.0.2-001`。括号内的版本码和 UAPI 数字仍按 KernelSU 的规则生成，同一次提交的两个发行版版本码相同。
 
-- 测试版：在 GitHub Actions 的 **Publish TingSu** 中，从 `main` 或 `dev` 选择 `test`，生成 GitHub Pre-release。
+- 测试版：执行 `git fetch origin --tags`，再为待测提交推送 `python scripts/tingsu_version.py --test-tag` 输出的 `test/v...` 标签。下载对应 Actions 任务的 `manager` 产物。它用正式签名和 `ft.ting` 包名，不会发布 GitHub Release；不要安装 `intermediate-manager-not-for-install` 中的中间包。若确实要公开预发布，才在 `main` 或 `dev` 手动运行 `Publish TingSu` 并选择 `test`。
 - 正式版：在 `main` 选择 `stable`。也可先用 `git fetch origin --tags` 同步标签，再推送 `python scripts/tingsu_version.py` 输出的完整标签。不要删除或复用历史发行标签。
 - 两种发行都使用 Actions 的 `KEYSTORE`（Base64）、`KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD`。LKM 校验对应的 APK 签名证书，测试版与正式版用同一密钥可覆盖更新。
 

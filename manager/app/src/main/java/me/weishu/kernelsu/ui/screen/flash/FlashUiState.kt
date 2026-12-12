@@ -17,6 +17,7 @@ data class FlashUiState(
 data class FlashScreenActions(
     val onBack: () -> Unit,
     val onSaveLog: () -> Unit,
+    val onShareLog: () -> Unit,
     val onReboot: () -> Unit,
     val onClose: () -> Unit = {},
     val onConfirmJailbreakWarning: () -> Unit,

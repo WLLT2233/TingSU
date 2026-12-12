@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.LocalMainPagerState
 
 @Composable
@@ -62,13 +63,13 @@ fun BottomBarMaterial(navigationBadge: NavigationBadgeState) {
                 icon = {
                     NavigationIconWithBadge(
                         icon = if (selected) selectedIcon else unselectedIcon,
-                        contentDescription = stringResource(label),
+                        contentDescription = appearanceLabel(label),
                         badge = badgeFor(index, navigationBadge),
                     )
                 },
                 label = {
                     Text(
-                        stringResource(label),
+                        appearanceLabel(label),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

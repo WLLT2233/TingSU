@@ -6,6 +6,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.dropUnlessResumed
 import me.weishu.kernelsu.BuildConfig
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.LocalUiMode
 import me.weishu.kernelsu.ui.UiMode
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
@@ -21,7 +22,7 @@ fun AboutScreen() {
     )
     val upstreamVersion = stringResource(R.string.about_kernelsu_base_version, BuildConfig.KERNELSU_BASE_VERSION)
     val state = AboutUiState(
-        title = stringResource(R.string.about),
+        title = appearanceLabel(R.string.about),
         appName = stringResource(R.string.app_name),
         versionText = "${BuildConfig.VERSION_NAME}\n$upstreamVersion",
         links = extractLinks(htmlString),

@@ -1,5 +1,10 @@
 package me.weishu.kernelsu.ui.screen.home
 
+import androidx.compose.ui.platform.LocalContext
+import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
+import me.weishu.kernelsu.ui.screen.appearance.StatusStickerLayer
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -90,7 +95,13 @@ fun HomePagerMaterial(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            if (state.checkUpdateEnabled) {
+            val appearance = AppearancePreferences.get(LocalContext.current)
+            StatusStickerLayer { StatusCard(state, actions) }
+            if (state.isRootPreview) {
+                WarningCard(stringResource(R.string.home_root_preview), level = WarningLevel.Notice)
+                HomePreviewCount(state.previewModuleCount, actions.onOpenAppearance)
+            }
+            if (state.checkUpdateEnabled && !appearance.hideNotices) {
                 UpdateCard(state = state, actions = actions)
             }
             if (state.showManagerPrBuildWarning) {
@@ -116,7 +127,7 @@ fun HomePagerMaterial(
                     )
                 )
             }
-            if (state.showLkmUpdate) {
+            if (state.showLkmUpdate && !appearance.hideNotices) {
                 WarningCard(
                     message = stringResource(R.string.home_lkm_update_available),
                     level = WarningLevel.Notice,
@@ -126,11 +137,7 @@ fun HomePagerMaterial(
             if (state.showRootWarning) {
                 WarningCard(stringResource(id = R.string.grant_root_failed))
             }
-            StatusCard(
-                state = state,
-                actions = actions,
-            )
-            InfoCard(systemInfo = state.systemInfo)
+            InfoCard(systemInfo = state.systemInfo, completeStatus = appearance.completeStatus)
             Spacer(
                 Modifier.height(
                     bottomInnerPadding + if (!Natives.isFullFeatured())
@@ -179,7 +186,7 @@ private fun TopBar(
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     LargeFlexibleTopAppBar(
-        title = { Text(stringResource(R.string.app_name)) },
+        title = { Text(appearanceLabel(R.string.app_name)) },
         actions = { RebootListPopup() },
         colors = expressiveTopAppBarColors(),
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
@@ -209,13 +216,13 @@ private fun StatusCard(
             else -> Icons.Rounded.Block
         }
         val statusTitle = when {
-            ksuActive -> stringResource(R.string.home_working)
-            notInstalled -> stringResource(R.string.home_not_installed)
-            else -> stringResource(R.string.home_unsupported)
+            ksuActive -> appearanceLabel(R.string.home_working)
+            notInstalled -> appearanceLabel(R.string.home_not_installed)
+            else -> appearanceLabel(R.string.home_unsupported)
         }
         val statusSummary = when {
             ksuActive -> stringResource(R.string.home_working_version, "${state.ksuVersion}-${state.kernelUAPIVersion}")
-            notInstalled -> stringResource(R.string.home_click_to_install)
+            notInstalled -> appearanceLabel(R.string.home_click_to_install)
             else -> stringResource(R.string.home_unsupported_reason)
         }
         val workingMode = if (ksuActive) {
@@ -276,7 +283,7 @@ private fun StatusCard(
                         if (state.showCustomLkmBadge) {
                             Spacer(Modifier.width(8.dp))
                             StatusTag(
-                                label = stringResource(R.string.home_lkm_custom),
+                                label = appearanceLabel(R.string.home_lkm_custom),
                                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                                 backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
                             )
@@ -301,7 +308,7 @@ private fun StatusCard(
                         if (ksuActive && state.isSafeMode) {
                             Spacer(Modifier.width(8.dp))
                             StatusTag(
-                                label = stringResource(id = R.string.safe_mode),
+                                label = appearanceLabel(R.string.safe_mode),
                                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
                                 backgroundColor = MaterialTheme.colorScheme.errorContainer
                             )
@@ -354,6 +361,7 @@ private fun WarningCard(
 @Composable
 private fun InfoCard(
     systemInfo: SystemInfo,
+    completeStatus: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     @Composable
@@ -399,44 +407,44 @@ private fun InfoCard(
             item {
                 InfoCardItem(
                     icon = Icons.Filled.Tag,
-                    label = stringResource(R.string.home_manager_version),
+                    label = appearanceLabel(R.string.home_manager_version),
                     content = managerVersionWithBase(systemInfo.managerVersion),
                 )
             }
             item {
                 InfoCardItem(
                     icon = Icons.Filled.DeveloperBoard,
-                    label = stringResource(R.string.home_kernel),
+                    label = appearanceLabel(R.string.home_kernel),
                     content = systemInfo.kernelVersion,
                 )
             }
             item {
                 InfoCardItem(
                     icon = Icons.Filled.Smartphone,
-                    label = stringResource(R.string.home_device_model),
+                    label = appearanceLabel(R.string.home_device_model),
                     content = systemInfo.deviceModel,
                 )
             }
-            item {
+            if (completeStatus) item {
                 InfoCardItem(
                     icon = Icons.Filled.Fingerprint,
-                    label = stringResource(R.string.home_fingerprint),
+                    label = appearanceLabel(R.string.home_fingerprint),
                     content = systemInfo.fingerprint,
                 )
             }
         }
-        SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
+        if (completeStatus) SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
             item {
                 InfoCardItem(
                     icon = Icons.Filled.Security,
-                    label = stringResource(R.string.home_selinux_status),
+                    label = appearanceLabel(R.string.home_selinux_status),
                     content = selinuxDisplay,
                 )
             }
             item {
                 InfoCardItem(
                     icon = Icons.Filled.FilterList,
-                    label = stringResource(R.string.home_seccomp_status),
+                    label = appearanceLabel(R.string.home_seccomp_status),
                     content = seccompDisplay,
                 )
             }

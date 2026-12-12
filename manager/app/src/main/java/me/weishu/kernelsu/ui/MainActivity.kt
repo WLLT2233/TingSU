@@ -86,6 +86,8 @@ import me.weishu.kernelsu.ui.navigation3.Route
 import me.weishu.kernelsu.ui.navigation3.rememberNavigator
 import me.weishu.kernelsu.ui.screen.about.AboutScreen
 import me.weishu.kernelsu.ui.screen.appprofile.AppProfileScreen
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceIconScreen
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceTextScreen
 import me.weishu.kernelsu.ui.screen.colorpalette.ColorPaletteScreen
 import me.weishu.kernelsu.ui.screen.executemoduleaction.ExecuteModuleActionScreen
 import me.weishu.kernelsu.ui.screen.flash.FlashScreen
@@ -253,6 +255,8 @@ class MainActivity : ComponentActivity() {
                                 GlassSearchRoute(active = navigator.current() == key) { SulogScreen() }
                             }
                             entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { ColorPaletteScreen() }
+                            entry<Route.AppearanceText>(swipeDismiss = swipeDismiss) { AppearanceTextScreen() }
+                            entry<Route.AppearanceIcons>(swipeDismiss = swipeDismiss) { AppearanceIconScreen() }
                             entry<Route.AppProfileTemplate>(swipeDismiss = swipeDismiss) { AppProfileTemplateScreen() }
                             entry<Route.TemplateEditor>(swipeDismiss = swipeDismiss) { key -> TemplateEditorScreen(key.template, key.readOnly) }
                             entry<Route.AppProfile>(swipeDismiss = swipeDismiss) { key -> AppProfileScreen(key.uid) }

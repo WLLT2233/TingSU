@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="flash_share_log">Share log</string>
+    <string name="flash_log_export_failed">Couldn\'t export the installation log</string>
+    <string name="appearance_text">Customize interface text</string>
+    <string name="appearance_default_text">Default: %1$s</string>
+    <string name="appearance_reset_text">Restore all default labels?</string>
+    <string name="appearance_actions">Appearance</string>
+    <string name="appearance_home">Home card</string>
+    <string name="appearance_colors">Colors</string>
+    <string name="appearance_preview">Live preview · %1$s</string>
+    <string name="appearance_preview_summary">Changes appear here immediately. Tap to enlarge.</string>
+    <string name="appearance_icons">App icons</string>
+    <string name="appearance_complete_status">Show complete device status</string>
+    <string name="appearance_hide_notices">Hide optional home notices</string>
+    <string name="appearance_hide_notices_summary">Hides update reminders, not safety or preview notices.</string>
+    <string name="appearance_home_group">Home content</string>
+    <string name="appearance_navigation_group">Page titles</string>
+    <string name="appearance_settings_group">Settings labels</string>
+    <string name="home_root_preview">TingSu isn\'t recognized by the kernel. Root is available; this is a read-only preview and kernel controls are unavailable.</string>
+    <string name="home_preview_module_count">Installed modules</string>
+    <string name="home_preview_module_count_unknown">Module count unavailable</string>
+    <string name="appearance_stickers">Status card stickers</string>
+    <string name="appearance_sticker_summary">%1$d / 5 · Drag, pinch and rotate on the card to adjust.</string>
+    <string name="appearance_add_sticker">Add sticker</string>
+    <string name="appearance_remove_sticker">Remove sticker</string>
+    <string name="appearance_sticker">Sticker %1$d</string>
+    <string name="appearance_import_failed">No supported image could be imported, or the file exceeds the size limit.</string>
+    <string name="appearance_themed_icons">Dynamic icon colors</string>
+    <string name="appearance_themed_icons_summary">Uses wallpaper colors on supported Android 13+ launchers.</string>
+    <string name="appearance_builtin_icons">Built-in icons</string>
+    <string name="appearance_default_icon">TingSu</string>
+    <string name="appearance_classic_icon">Classic</string>
+    <string name="appearance_import_icons">Import icon ZIP</string>
+    <string name="appearance_import_icons_summary">PNG, WebP or JPEG · Up to 12 icons</string>
+    <string name="appearance_no_icons">No custom icons yet</string>
+    <string name="appearance_shortcut">Add to launcher</string>
+    <string name="appearance_shortcut_summary">Imported icons are home screen shortcuts; they don\'t replace the app\'s launcher icon.</string>
+    <string name="appearance_launcher_unsupported">This launcher doesn\'t support adding shortcuts from TingSu.</string>
+    <string name="appearance_icon_number">Custom icon %1$d</string>
+</resources>

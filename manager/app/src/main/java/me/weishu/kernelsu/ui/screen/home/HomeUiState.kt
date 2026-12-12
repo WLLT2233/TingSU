@@ -24,7 +24,11 @@ data class HomeUiState(
     val latestVersionInfo: LatestVersionInfo,
     val currentManagerVersionCode: Long,
     val systemInfo: SystemInfo,
+    val previewModuleCount: Int? = null,
 ) {
+    val isRootPreview: Boolean
+        get() = !isManager && isRootAvailable
+
     val isSELinuxPermissive: Boolean
         get() = systemInfo.selinuxStatus == "Permissive"
 
@@ -64,4 +68,5 @@ data class HomeActions(
     val onInstallClick: () -> Unit,
     val onOpenUrl: (String) -> Unit,
     val onJailbreakClick: () -> Unit = {},
+    val onOpenAppearance: () -> Unit = {},
 )

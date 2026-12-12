@@ -1,0 +1,127 @@
+package me.weishu.kernelsu.ui.screen.appearance
+
+import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import org.json.JSONArray
+import org.json.JSONObject
+
+@Immutable
+internal data class StatusSticker(
+    val filename: String,
+    val x: Float = 0.65f,
+    val y: Float = 0.48f,
+    val scale: Float = 1f,
+    val rotation: Float = 0f,
+)
+
+internal class AppearancePreferences private constructor(context: Context) {
+    private val prefs = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
+    private val labels = mutableStateMapOf<String, String>().apply {
+        prefs.all.forEach { (key, value) -> if (key.startsWith("label_") && value is String) put(key, value) }
+    }
+    var completeStatus by mutableStateOf(prefs.getBoolean("complete_status", true))
+        private set
+    var hideNotices by mutableStateOf(prefs.getBoolean("hide_notices", false))
+        private set
+    var stickers by mutableStateOf(readStickers())
+        private set
+    var launcherIcon by mutableStateOf(prefs.getInt("launcher_icon", 0))
+        private set
+    var themedIcon by mutableStateOf(prefs.getBoolean("themed_icon", true))
+        private set
+    var customIcons by mutableStateOf(prefs.getStringSet("custom_icons", emptySet()).orEmpty().sorted())
+        private set
+
+    fun getLabel(key: String) = labels["label_$key"]
+
+    fun setLabel(key: String, value: String) {
+        val pref = "label_$key"
+        val label = value.trim().take(160)
+        if (label.isEmpty()) {
+            labels.remove(pref)
+            prefs.edit().remove(pref).apply()
+        } else {
+            labels[pref] = label
+            prefs.edit().putString(pref, label).apply()
+        }
+    }
+
+    fun resetLabels() {
+        prefs.edit().also { editor -> labels.keys.forEach { editor.remove(it) } }.apply()
+        labels.clear()
+    }
+
+    fun updateCompleteStatus(value: Boolean) {
+        completeStatus = value
+        prefs.edit().putBoolean("complete_status", value).apply()
+    }
+
+    fun updateHideNotices(value: Boolean) {
+        hideNotices = value
+        prefs.edit().putBoolean("hide_notices", value).apply()
+    }
+
+    fun updateStickers(value: List<StatusSticker>, persist: Boolean = true) {
+        stickers = value.take(MAX_STICKERS)
+        if (persist) {
+            val data = JSONArray()
+            stickers.forEach { sticker ->
+                data.put(JSONObject().put("file", sticker.filename)
+                    .put("x", sticker.x.toDouble()).put("y", sticker.y.toDouble())
+                    .put("scale", sticker.scale.toDouble()).put("angle", sticker.rotation.toDouble()))
+            }
+            prefs.edit().putString("stickers", data.toString()).apply()
+        }
+    }
+
+    fun setIcon(icon: Int, themed: Boolean) {
+        launcherIcon = icon
+        themedIcon = themed
+        prefs.edit().putInt("launcher_icon", icon).putBoolean("themed_icon", themed).apply()
+    }
+
+    fun updateCustomIcons(value: List<String>) {
+        customIcons = value.take(MAX_CUSTOM_ICONS)
+        prefs.edit().putStringSet("custom_icons", customIcons.toSet()).apply()
+    }
+
+    private fun readStickers(): List<StatusSticker> = runCatching {
+        val array = JSONArray(prefs.getString("stickers", "[]") ?: "[]")
+        (0 until minOf(array.length(), MAX_STICKERS)).mapNotNull { index ->
+            val item = array.getJSONObject(index)
+            val filename = item.getString("file").takeIf(::isAppearanceImageName) ?: return@mapNotNull null
+            StatusSticker(filename,
+                item.getDouble("x").toFloat().coerceIn(0.12f, 0.88f),
+                item.getDouble("y").toFloat().coerceIn(0.2f, 0.8f),
+                item.getDouble("scale").toFloat().coerceIn(0.4f, 2.5f),
+                item.getDouble("angle").toFloat())
+        }
+    }.getOrDefault(emptyList())
+
+    companion object {
+        const val MAX_STICKERS = 5
+        const val MAX_CUSTOM_ICONS = 12
+
+        @Volatile private var instance: AppearancePreferences? = null
+
+        fun get(context: Context): AppearancePreferences = instance ?: synchronized(this) {
+            instance ?: AppearancePreferences(context.applicationContext).also { instance = it }
+        }
+    }
+}
+
+@Composable
+internal fun appearanceLabel(@StringRes id: Int): String {
+    val context = LocalContext.current
+    val default = stringResource(id)
+    val key = context.resources.getResourceEntryName(id)
+    return AppearancePreferences.get(context).getLabel(key) ?: default
+}

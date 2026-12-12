@@ -1,5 +1,10 @@
 package me.weishu.kernelsu.ui.screen.home
 
+import androidx.compose.ui.platform.LocalContext
+import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
+import me.weishu.kernelsu.ui.screen.appearance.StatusStickerLayer
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -126,7 +131,13 @@ fun HomePagerMiuix(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        if (state.checkUpdateEnabled) {
+                        val appearance = AppearancePreferences.get(LocalContext.current)
+                        StatusStickerLayer { StatusCard(state, actions) }
+                        if (state.isRootPreview) {
+                            WarningCard(stringResource(R.string.home_root_preview), level = WarningLevel.Notice)
+                            HomePreviewCount(state.previewModuleCount, actions.onOpenAppearance)
+                        }
+                        if (state.checkUpdateEnabled && !appearance.hideNotices) {
                             UpdateCard(state = state, actions = actions)
                         }
                         if (state.showManagerPrBuildWarning) {
@@ -152,7 +163,7 @@ fun HomePagerMiuix(
                                 )
                             )
                         }
-                        if (state.showLkmUpdate) {
+                        if (state.showLkmUpdate && !appearance.hideNotices) {
                             WarningCard(
                                 message = stringResource(R.string.home_lkm_update_available),
                                 level = WarningLevel.Notice,
@@ -162,12 +173,9 @@ fun HomePagerMiuix(
                         if (state.showRootWarning) {
                             WarningCard(stringResource(id = R.string.grant_root_failed))
                         }
-                        StatusCard(
-                            state = state,
-                            actions = actions,
-                        )
                         InfoCard(
                             systemInfo = state.systemInfo,
+                            completeStatus = appearance.completeStatus,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(
@@ -230,7 +238,7 @@ private fun TopBar(
         defaultWindowInsetsPadding = false,
         backdrop = backdrop,
         progressiveBlur = true,
-        title = stringResource(R.string.app_name),
+        title = appearanceLabel(R.string.app_name),
         actions = {
             RebootListPopupMiuix()
         },
@@ -248,7 +256,7 @@ private fun StatusCard(
             state.ksuVersion != null -> {
                 val workingState = buildString {
                     if (state.isSafeMode) {
-                        append(" [${stringResource(id = R.string.safe_mode)}]")
+                        append(" [${appearanceLabel(R.string.safe_mode)}]")
                     }
                     if (state.isLateLoadMode) {
                         append(" [${stringResource(id = R.string.jailbreak_mode)}]")
@@ -259,7 +267,7 @@ private fun StatusCard(
                     true -> "LKM"
                     else -> "GKI"
                 }
-                val workingText = "${stringResource(id = R.string.home_working)}$workingState"
+                val workingText = "${appearanceLabel(R.string.home_working)}$workingState"
 
                 Row(
                     modifier = Modifier
@@ -342,7 +350,7 @@ private fun StatusCard(
                                         if (state.showCustomLkmBadge) {
                                             Spacer(Modifier.width(8.dp))
                                             StatusTag(
-                                                label = stringResource(R.string.home_lkm_custom),
+                                                label = appearanceLabel(R.string.home_lkm_custom),
                                                 contentColor = if (isDynamicColor) {
                                                     colorScheme.onTertiaryContainer
                                                 } else if (isInDarkTheme()) {
@@ -380,12 +388,12 @@ private fun StatusCard(
                         pressFeedbackType = PressFeedbackType.Tilt
                     ) {
                         BasicComponent(
-                            title = stringResource(R.string.home_not_installed),
-                            summary = stringResource(R.string.home_click_to_install),
+                            title = appearanceLabel(R.string.home_not_installed),
+                            summary = appearanceLabel(R.string.home_click_to_install),
                             startAction = {
                                 Icon(
                                     Icons.Rounded.ErrorOutline,
-                                    stringResource(R.string.home_not_installed),
+                                    appearanceLabel(R.string.home_not_installed),
                                     modifier = Modifier.padding(end = 6.dp),
                                     tint = colorScheme.onBackground,
                                 )
@@ -420,14 +428,14 @@ private fun StatusCard(
                     pressFeedbackType = PressFeedbackType.Tilt
                 ) {
                     BasicComponent(
-                        title = stringResource(R.string.home_unsupported),
+                        title = appearanceLabel(R.string.home_unsupported),
                         titleColor = if (isDynamicColor) BasicComponentDefaults.titleColor(colorScheme.onErrorContainer) else BasicComponentDefaults.titleColor(),
                         summary = stringResource(R.string.home_unsupported_reason),
                         summaryColor = if (isDynamicColor) BasicComponentDefaults.summaryColor(colorScheme.onErrorContainer) else BasicComponentDefaults.summaryColor(),
                         startAction = {
                             Icon(
                                 Icons.Rounded.ErrorOutline,
-                                stringResource(R.string.home_unsupported),
+                                appearanceLabel(R.string.home_unsupported),
                                 modifier = Modifier.padding(end = 16.dp),
                                 tint = if (isDynamicColor) colorScheme.error else colorScheme.onBackground,
                             )
@@ -442,6 +450,7 @@ private fun StatusCard(
 @Composable
 private fun InfoCard(
     systemInfo: SystemInfo,
+    completeStatus: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     @Composable
@@ -504,37 +513,37 @@ private fun InfoCard(
             Column(modifier = Modifier.padding(16.dp)) {
                 InfoText(
                     icon = MiuixIcons.Symbol.Tags.toImageVector(weight = SymbolWeights.Medium),
-                    title = stringResource(R.string.home_manager_version),
+                    title = appearanceLabel(R.string.home_manager_version),
                     content = managerVersionWithBase(systemInfo.managerVersion),
                 )
                 InfoText(
                     icon = MiuixIcons.Symbol.Processor.toImageVector(weight = SymbolWeights.Medium),
-                    title = stringResource(R.string.home_kernel),
+                    title = appearanceLabel(R.string.home_kernel),
                     content = systemInfo.kernelVersion,
                 )
                 InfoText(
                     icon = MiuixIcons.Symbol.PhoneBackupRestore.toImageVector(weight = SymbolWeights.Medium),
-                    title = stringResource(R.string.home_device_model),
+                    title = appearanceLabel(R.string.home_device_model),
                     content = systemInfo.deviceModel,
                 )
-                InfoText(
+                if (completeStatus) InfoText(
                     icon = MiuixIcons.Symbol.FingerprintFacePassword.toImageVector(weight = SymbolWeights.Regular),
-                    title = stringResource(R.string.home_fingerprint),
+                    title = appearanceLabel(R.string.home_fingerprint),
                     content = systemInfo.fingerprint,
                     bottomPadding = 0.dp,
                 )
             }
         }
-        Card(modifier = Modifier.fillMaxWidth()) {
+        if (completeStatus) Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 InfoText(
                     icon = MiuixIcons.Symbol.Security2.toImageVector(weight = SymbolWeights.Medium),
-                    title = stringResource(R.string.home_selinux_status),
+                    title = appearanceLabel(R.string.home_selinux_status),
                     content = selinuxDisplay,
                 )
                 InfoText(
                     icon = MiuixIcons.Symbol.Filter.toImageVector(weight = SymbolWeights.Medium),
-                    title = stringResource(R.string.home_seccomp_status),
+                    title = appearanceLabel(R.string.home_seccomp_status),
                     content = seccompDisplay,
                     bottomPadding = 0.dp,
                 )

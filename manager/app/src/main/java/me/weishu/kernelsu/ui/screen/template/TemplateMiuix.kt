@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.data.model.TemplateInfo
 import me.weishu.kernelsu.ui.component.miuix.GlassMenuButton
 import me.weishu.kernelsu.ui.component.miuix.GlassMenuItem
@@ -370,7 +371,7 @@ private fun TopBar(
         expandable = !shouldShowSplitPane(),
         backdrop = backdrop,
         progressiveBlur = true,
-        title = stringResource(R.string.settings_profile_template),
+        title = appearanceLabel(R.string.settings_profile_template),
         navigationIcon = {
             GlassIconButton(
                 onClick = onBack

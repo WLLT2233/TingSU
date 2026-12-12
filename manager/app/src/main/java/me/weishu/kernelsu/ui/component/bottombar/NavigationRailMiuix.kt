@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.ui.LocalMainPagerState
 import me.weishu.kernelsu.ui.component.miuix.GlassSearchHost
@@ -128,7 +129,7 @@ internal fun NavigationRailMiuix(
             items = BottomBarDestination.entries.mapIndexed { index, destination ->
                 GlassNavigationItem(
                     icon = destination.icon,
-                    label = stringResource(destination.label),
+                    label = appearanceLabel(destination.label),
                     badge = rememberNavigationBadge(index, navigationBadge),
                 )
             },

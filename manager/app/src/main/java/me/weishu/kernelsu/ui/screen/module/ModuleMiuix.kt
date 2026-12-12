@@ -83,6 +83,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.data.model.Module
 import me.weishu.kernelsu.data.model.ModuleUpdateInfo
 import me.weishu.kernelsu.data.repository.isSoftRebootPreferred
@@ -259,7 +260,7 @@ fun ModulePagerMiuix(
                     centerObstructionStart = LocalRailCenterObstructionStart.current(),
                     backdrop = backdrop,
                     progressiveBlur = true,
-                    title = stringResource(R.string.module),
+                    title = appearanceLabel(R.string.module),
                     actions = {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!uiState.magiskInstalled) {

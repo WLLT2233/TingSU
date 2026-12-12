@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.data.model.AppInfo
 import me.weishu.kernelsu.ui.component.AppIconImage
 import me.weishu.kernelsu.ui.component.ScrollToTopOnChange
@@ -119,7 +120,7 @@ fun SuperUserPagerMiuix(
                     centerObstructionStart = LocalRailCenterObstructionStart.current(),
                     backdrop = backdrop,
                     progressiveBlur = true,
-                    title = stringResource(R.string.superuser),
+                    title = appearanceLabel(R.string.superuser),
                     navigationIcon = {
                         GlassIconButton(
                             onClick = actions.onOpenSulog,

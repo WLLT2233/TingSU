@@ -22,7 +22,9 @@ The manager links to upstream release notes. To update an installed TingSu manag
 
 ## Building and publishing TingSu
 
-Run **Publish TingSu** with `test` on `main` or `dev`, or `stable` on `main`. Both channels share a three-digit counter, starting at `v0.0.1-001-<short Git SHA>`. Keep the release tags: the workflow uses them to pick the next number. Only change `kernel/TINGSU_VERSION` when starting another series (for example, `v0.0.2-001`). Pushing the exact tag printed by `python scripts/tingsu_version.py` also triggers a stable release. Configure `KEYSTORE` (Base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` before publishing.
+For a test APK without a GitHub Release, first fetch tags, then push the `test/v...` tag printed by `python scripts/tingsu_version.py --test-tag`. Download the verified APK from the run's `manager` artifact, not the intermediate Gradle artifact. A public prerelease still uses **Publish TingSu** with `test` on `main` or `dev`; use `stable` on `main` for a stable release.
+
+Test and release tags share a three-digit counter, starting at `v0.0.1-001-<short Git SHA>`. Keep the tags, and only change `kernel/TINGSU_VERSION` when starting another series. Pushing the exact tag printed by `python scripts/tingsu_version.py` triggers a stable release. Configure `KEYSTORE` (Base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` to sign both test and stable APKs with the same certificate.
 
 On Windows, use a full clone, Python 3, JDK 21 or newer, Android SDK 37.2, Build Tools 37.0.0, NDK r30, CMake and Rust with `aarch64-linux-android`. Run `pwsh -NoProfile -File scripts/build-preview.ps1 -Test` to build a debug-signed ARM64 APK in `dist/` without allocating a release number.
 

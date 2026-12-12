@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="flash_share_log">分享日志</string>
+    <string name="flash_log_export_failed">无法导出安装日志</string>
+    <string name="appearance_text">界面文本自定义</string>
+    <string name="appearance_default_text">默认：%1$s</string>
+    <string name="appearance_reset_text">恢复所有界面文字为默认值？</string>
+    <string name="appearance_actions">图标与文本</string>
+    <string name="appearance_home">首页卡片</string>
+    <string name="appearance_colors">颜色</string>
+    <string name="appearance_preview">实时预览 · %1$s</string>
+    <string name="appearance_preview_summary">设置会立即反映在预览中，点击可放大。</string>
+    <string name="appearance_icons">应用图标</string>
+    <string name="appearance_complete_status">显示完整状态</string>
+    <string name="appearance_hide_notices">隐藏可选的首页提示</string>
+    <string name="appearance_hide_notices_summary">隐藏更新提示，保留安全警告和预览模式说明。</string>
+    <string name="appearance_home_group">主页内容</string>
+    <string name="appearance_navigation_group">页面标题</string>
+    <string name="appearance_settings_group">设置项</string>
+    <string name="home_root_preview">内核未识别 TingSu。设备已有 Root 权限，当前为只读预览；内核相关功能不可用。</string>
+    <string name="home_preview_module_count">已安装模块</string>
+    <string name="home_preview_module_count_unknown">暂时无法读取模块数量</string>
+    <string name="appearance_stickers">状态卡贴纸</string>
+    <string name="appearance_sticker_summary">已添加 %1$d / 5 张 · 可拖动、双指缩放和旋转。</string>
+    <string name="appearance_add_sticker">添加贴纸</string>
+    <string name="appearance_remove_sticker">移除贴纸</string>
+    <string name="appearance_sticker">贴纸 %1$d</string>
+    <string name="appearance_import_failed">未能导入支持的图片，或文件超出限制。</string>
+    <string name="appearance_themed_icons">动态取色</string>
+    <string name="appearance_themed_icons_summary">在支持的 Android 13 及以上桌面上使用壁纸颜色。</string>
+    <string name="appearance_builtin_icons">内置图标</string>
+    <string name="appearance_default_icon">TingSu</string>
+    <string name="appearance_classic_icon">经典</string>
+    <string name="appearance_import_icons">导入图标包</string>
+    <string name="appearance_import_icons_summary">支持 PNG、WebP 或 JPG 的 ZIP，最多 12 个图标。</string>
+    <string name="appearance_no_icons">还没有自定义图标</string>
+    <string name="appearance_shortcut">添加到桌面</string>
+    <string name="appearance_shortcut_summary">导入的图标以桌面快捷方式添加，不会替换系统中的应用图标。</string>
+    <string name="appearance_launcher_unsupported">当前桌面不支持从 TingSu 添加快捷方式。</string>
+    <string name="appearance_icon_number">自定义图标 %1$d</string>
+</resources>

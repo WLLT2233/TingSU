@@ -20,30 +20,14 @@ on:
       - 'userspace/**'
       - 'Cargo.lock'
       - 'Cargo.toml'
-  pull_request:
-    branches: [ "main", "dev" ]
-    paths:
-      - '.github/workflows/build-manager.yml'
-      - '.github/workflows/build-lkm.yml'
-      - '.github/workflows/ddk-lkm.yml'
-      - '.github/scripts/build-ddk-lkm.sh'
-      - '.github/workflows/ksud.yml'
-      - '.github/workflows/ksud-extra.yml'
-      - '.github/workflows/ksuinit.yml'
-      - '.github/scripts/setup-rust-build.sh'
-      - '.github/riscv64-cargo.toml'
-      - 'repack_apk.py'
-      - 'scripts/prepare_ksud_assets.py'
-      - 'manager/**'
-      - 'kernel/**'
-      - 'userspace/**'
-      - 'Cargo.lock'
-      - 'Cargo.toml'
   workflow_call:
     inputs:
       tingsu_version:
         type: string
         default: ''
+      artifact_only:
+        type: boolean
+        default: false
 
 jobs:
   generate-key:
@@ -151,6 +135,7 @@ jobs:
       cert_hash: ${{ needs.generate-key.outputs.expected_hash }}
   
   build-ksud-extra:
+    if: ${{ !inputs.artifact_only }}
     needs: [build-lkm, build-ksuinit, generate-key]
     strategy:
       matrix:
@@ -247,7 +232,7 @@ jobs:
         if: ${{ github.event_name == 'pull_request' || (github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) || github.ref_type == 'tag' }}
         uses: actions/upload-artifact@v7
         with:
-          name: manager-gradle
+          name: intermediate-manager-not-for-install
           path: manager/app/build/outputs/apk/release/*.apk
 
       - name: Upload mappings
@@ -280,7 +265,7 @@ jobs:
       - name: Download gradle manager artifact
         uses: actions/download-artifact@v8
         with:
-          name: manager-gradle
+          name: intermediate-manager-not-for-install
           path: artifacts/manager-gradle
 
       - name: Download arm64 ksud
@@ -362,16 +347,37 @@ jobs:
             -S "$SIGN_KEY_PASSWORD" \
             --strip
 
+      - name: Download LKM and init assets for final APK verification
+        uses: actions/download-artifact@v8
+        with:
+          pattern: "{*-android*-lkm,ksuinit-*}"
+          path: artifacts
+
+      - name: Verify the final signed APK
+        env:
+          CERT_HASH: ${{ needs.generate-key.outputs.expected_hash }}
+          PACKAGE_NAME: ${{ needs.generate-key.outputs.package_name }}
+        run: |
+          cargo build --locked --release --manifest-path scripts/verify-embedded/Cargo.toml
+          sdk_tools=$(find "${ANDROID_HOME:?}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          python3 scripts/verify_manager_apk.py \
+            --aapt "$sdk_tools/aapt" --apksigner "$sdk_tools/apksigner" \
+            --cert-hash "$CERT_HASH" --package-name "$PACKAGE_NAME" \
+            --artifacts artifacts --encoder scripts/verify-embedded/target/release/verify-embedded \
+            dist/*.apk
+
       - name: Upload build artifact
         if: ${{ github.event_name == 'pull_request' || (github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) || github.ref_type == 'tag' }}
         uses: actions/upload-artifact@v7
         with:
           name: manager
-          path: dist/*.apk
+          path: |
+            dist/*.apk
+            dist/*.apk.sha256
           if-no-files-found: error
 
       - name: Upload to telegram
-        if: github.event_name != 'pull_request' && steps.need_upload.outputs.UPLOAD == 'true'
+        if: github.event_name != 'pull_request' && !inputs.artifact_only && steps.need_upload.outputs.UPLOAD == 'true'
         env:
           CHAT_ID: ${{ secrets.CHAT_ID }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}

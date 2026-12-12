@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -49,6 +51,7 @@ import me.weishu.kernelsu.ui.theme.LocalEnableBlur
 import me.weishu.kernelsu.ui.util.overScrollTopAppBar
 import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -129,7 +132,8 @@ fun FlashScreenMiuix(
             TopBar(
                 state.flashingStatus,
                 onBack = actions.onBack,
-                onSave = actions.onSaveLog,
+                actions = actions,
+                hasLog = state.text.isNotEmpty(),
                 backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
                 isContentScrolled = scrollState.canScrollBackward,
@@ -188,12 +192,18 @@ fun FlashScreenMiuix(
                     scrollState.animateScrollTo(scrollState.maxValue)
                 }
                 Spacer(Modifier.height(innerPadding.calculateTopPadding()))
-                Text(
-                    modifier = Modifier.padding(8.dp),
-                    text = state.text,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                )
+                if (state.text.isNotEmpty()) {
+                    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        SelectionContainer {
+                            Text(
+                                modifier = Modifier.padding(14.dp),
+                                text = state.text,
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        }
+                    }
+                }
                 Spacer(
                     Modifier.height(
                         12.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
@@ -210,7 +220,8 @@ fun FlashScreenMiuix(
 private fun TopBar(
     status: FlashingStatus,
     onBack: () -> Unit = {},
-    onSave: () -> Unit = {},
+    actions: FlashScreenActions,
+    hasLog: Boolean,
     backdrop: LayerBackdrop?,
     scrollBehavior: ScrollBehavior,
     isContentScrolled: Boolean,
@@ -244,15 +255,15 @@ private fun TopBar(
             }
         },
         actions = {
-            GlassIconButton(
-                onClick = onSave
-            ) {
-                Icon(
-                    modifier = Modifier.size(28.dp),
-                    imageVector = MiuixIcons.Symbol.Share.toImageVector(),
-                    contentDescription = stringResource(id = R.string.save_log),
-                    tint = colorScheme.onBackground
-                )
+            FlashLogMenu(hasLog, actions) { onClick ->
+                GlassIconButton(onClick = onClick) {
+                    Icon(
+                        modifier = Modifier.size(28.dp),
+                        imageVector = MiuixIcons.Symbol.Share.toImageVector(),
+                        contentDescription = stringResource(id = R.string.flash_share_log),
+                        tint = colorScheme.onBackground.copy(alpha = if (hasLog) 1f else 0.38f)
+                    )
+                }
             }
         },
     )

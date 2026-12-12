@@ -49,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.UiMode
 import me.weishu.kernelsu.ui.component.KsuIsValid
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
@@ -101,7 +102,7 @@ fun SettingPagerMaterial(
                         {
                             SegmentedSwitchItem(
                                 icon = Icons.Filled.SystemUpdate,
-                                title = stringResource(id = R.string.settings_check_update),
+                                title = appearanceLabel(R.string.settings_check_update),
                                 summary = stringResource(id = R.string.settings_check_update_summary),
                                 checked = uiState.checkUpdate,
                                 onCheckedChange = actions.onSetCheckUpdate
@@ -110,7 +111,7 @@ fun SettingPagerMaterial(
                         {
                             SegmentedSwitchItem(
                                 icon = Icons.Filled.SystemUpdateAlt,
-                                title = stringResource(id = R.string.settings_module_check_update),
+                                title = appearanceLabel(R.string.settings_module_check_update),
                                 summary = stringResource(id = R.string.settings_check_update_summary),
                                 checked = uiState.checkModuleUpdate,
                                 onCheckedChange = actions.onSetCheckModuleUpdate
@@ -126,7 +127,7 @@ fun SettingPagerMaterial(
                     add {
                         SegmentedDropdownItem(
                             icon = Icons.Filled.DisplaySettings,
-                            title = stringResource(id = R.string.settings_ui_mode),
+                            title = appearanceLabel(R.string.settings_ui_mode),
                             summary = stringResource(id = R.string.settings_ui_mode_summary),
                             items = UiMode.entries.map { it.name },
                             selectedIndex = if (uiState.uiMode == UiMode.Material.value) 1 else 0,
@@ -136,9 +137,9 @@ fun SettingPagerMaterial(
                     add {
                         SegmentedListItem(
                             onClick = actions.onOpenTheme,
-                            headlineContent = { Text(stringResource(id = R.string.settings_theme)) },
+                            headlineContent = { Text(appearanceLabel(R.string.settings_theme)) },
                             supportingContent = { Text(stringResource(id = R.string.settings_theme_summary)) },
-                            leadingContent = { Icon(Icons.Filled.Palette, stringResource(id = R.string.settings_theme)) },
+                            leadingContent = { Icon(Icons.Filled.Palette, appearanceLabel(R.string.settings_theme)) },
                             trailingContent = {
                                 Icon(
                                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -150,7 +151,7 @@ fun SettingPagerMaterial(
                 }
             )
 
-            val profileTemplate = stringResource(id = R.string.settings_profile_template)
+            val profileTemplate = appearanceLabel(R.string.settings_profile_template)
             KsuIsValid {
                 SegmentedColumn(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
@@ -361,11 +362,11 @@ fun SettingPagerMaterial(
                     {
                         SegmentedListItem(
                             onClick = actions.onOpenAbout,
-                            headlineContent = { Text(stringResource(id = R.string.about)) },
+                            headlineContent = { Text(appearanceLabel(R.string.about)) },
                             leadingContent = {
                                 Icon(
                                     Icons.Filled.Info,
-                                    stringResource(id = R.string.about)
+                                    appearanceLabel(R.string.about)
                                 )
                             },
                         )
@@ -391,7 +392,7 @@ private fun TopBar(
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     LargeFlexibleTopAppBar(
-        title = { Text(stringResource(R.string.settings)) },
+        title = { Text(appearanceLabel(R.string.settings)) },
         colors = expressiveTopAppBarColors(),
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         scrollBehavior = scrollBehavior

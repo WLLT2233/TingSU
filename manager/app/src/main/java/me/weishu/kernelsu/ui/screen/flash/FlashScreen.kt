@@ -1,6 +1,10 @@
 package me.weishu.kernelsu.ui.screen.flash
 
+import android.content.ClipData
+import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -12,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.core.content.FileProvider
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -25,6 +30,10 @@ import me.weishu.kernelsu.ui.LocalUiMode
 import me.weishu.kernelsu.ui.UiMode
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.util.reboot
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun FlashScreen(
@@ -68,6 +77,23 @@ fun FlashScreen(
         }
     }
 
+    fun snapshotLog() = synchronized(logContent) { logContent.toString() }.ifEmpty { text }
+    val filename = remember {
+        val timestamp = SimpleDateFormat("yyyy-MM-dd-HH-mm-ss", Locale.ROOT).format(Date())
+        "TingSu_install_log_$timestamp.log"
+    }
+    val saveLog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) scope.launch {
+            val log = snapshotLog()
+            val written = withContext(Dispatchers.IO) {
+                runCatching {
+                    checkNotNull(context.contentResolver.openOutputStream(uri)).bufferedWriter().use { it.write(log) }
+                }.isSuccess
+            }
+            showMessage(context.getString(if (written) R.string.log_saved else R.string.flash_log_export_failed))
+        }
+    }
+
     FlashEffect(
         flashIt = flashIt,
         text = text,
@@ -91,7 +117,33 @@ fun FlashScreen(
     )
     val actions = FlashScreenActions(
         onBack = dropUnlessResumed { if (backEnabled) navigator.pop() },
-        onSaveLog = saveLog(logContent, scope) { showMessage(it) },
+        onSaveLog = { saveLog.launch(filename) },
+        onShareLog = {
+            scope.launch {
+                val log = snapshotLog()
+                try {
+                    val file = withContext(Dispatchers.IO) {
+                        val dir = File(context.cacheDir, "flash-logs")
+                        dir.mkdirs()
+                        dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 24 * 60 * 60 * 1000L }
+                            ?.forEach { it.delete() }
+                        File(dir, filename).apply { writeText(log) }
+                    }
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        clipData = ClipData.newRawUri(filename, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(share, context.getString(R.string.flash_share_log)))
+                } catch (_: java.io.IOException) {
+                    showMessage(context.getString(R.string.flash_log_export_failed))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    showMessage(context.getString(R.string.flash_log_export_failed))
+                }
+            }
+        },
         onReboot = {
             actionInProgress = true
             scope.launch {

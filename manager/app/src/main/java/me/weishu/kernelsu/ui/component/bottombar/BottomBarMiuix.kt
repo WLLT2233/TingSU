@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.LocalMainPagerState
 import me.weishu.kernelsu.ui.component.FloatingBottomBar
 import me.weishu.kernelsu.ui.component.FloatingBottomBarItem
@@ -59,7 +60,7 @@ fun BottomBarMiuix(
 
     val items = BottomBarDestination.entries.map { destination ->
         NavigationItem(
-            label = stringResource(destination.label),
+            label = appearanceLabel(destination.label),
             icon = destination.icon,
         )
     }

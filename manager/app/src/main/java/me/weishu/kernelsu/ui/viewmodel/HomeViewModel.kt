@@ -25,7 +25,9 @@ import me.weishu.kernelsu.ui.util.checkNewVersion
 import me.weishu.kernelsu.ui.util.getSELinuxStatusRaw
 import me.weishu.kernelsu.ui.util.module.LatestVersionInfo
 import me.weishu.kernelsu.ui.util.resolveDeviceName
+import me.weishu.kernelsu.ui.util.listModules
 import me.weishu.kernelsu.ui.util.rootAvailable
+import org.json.JSONArray
 
 class HomeViewModel(
     private val settingsRepo: SettingsRepository = SettingsRepositoryImpl()
@@ -44,7 +46,12 @@ class HomeViewModel(
 
     fun refresh() {
         viewModelScope.launch {
-            val baseState = withContext(Dispatchers.IO) { buildState() }
+            val baseState = withContext(Dispatchers.IO) {
+                val state = buildState()
+                if (!state.isRootPreview) state else state.copy(previewModuleCount = runCatching {
+                    JSONArray(listModules(requireSuccess = true)).length()
+                }.getOrNull())
+            }
             _uiState.update { baseState.copy(latestVersionInfo = it.latestVersionInfo) }
             if (!baseState.checkUpdateEnabled || updateCheckInProgress ||
                 SystemClock.elapsedRealtime() < nextUpdateCheckAt

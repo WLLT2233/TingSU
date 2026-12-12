@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.data.model.TemplateInfo
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
 import me.weishu.kernelsu.ui.component.material.SegmentedItem
@@ -270,7 +271,7 @@ private fun TopBar(
     val haptic = LocalHapticFeedback.current
     LargeFlexibleTopAppBar(
         title = {
-            Text(stringResource(R.string.settings_profile_template))
+            Text(appearanceLabel(R.string.settings_profile_template))
         },
         navigationIcon = {
             TopBarBackButton(onClick = onBack)

@@ -55,6 +55,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.materialkolor.dynamiccolor.ColorSpec
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceControls
+import me.weishu.kernelsu.ui.screen.appearance.AppearancePreview
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceSection
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceTabs
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.component.miuix.ScaleDialog
 import me.weishu.kernelsu.ui.theme.AppSettings
 import me.weishu.kernelsu.ui.theme.ColorMode
@@ -102,6 +107,7 @@ fun ColorPaletteScreenMiuix(
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlurState = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlurState)
+    var section by rememberSaveable { mutableStateOf(AppearanceSection.Colors) }
     val uiState = state.uiState
     val wide = shouldShowSplitPane()
 
@@ -111,7 +117,7 @@ fun ColorPaletteScreenMiuix(
                 backdrop = backdrop,
                 progressiveBlur = true,
                 expandable = !wide,
-                title = stringResource(R.string.settings_theme),
+                title = appearanceLabel(R.string.settings_theme),
                 navigationIcon = {
                     GlassIconButton(
                         onClick = actions.onBack
@@ -145,10 +151,19 @@ fun ColorPaletteScreenMiuix(
                 contentPadding = innerPadding,
                 overscrollEffect = null,
             ) {
-                item(key = "themePreviews") {
+                item(key = "appearancePreview") {
+                    AppearancePreview("Miuix", Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp))
+                }
+                item(key = "appearanceCategories") {
+                    Column(Modifier.padding(horizontal = 12.dp)) { AppearanceTabs(section) { section = it } }
+                }
+                if (section == AppearanceSection.Labels || section == AppearanceSection.Home) item {
+                    AppearanceControls(section, Modifier.padding(horizontal = 12.dp))
+                }
+                if (section == AppearanceSection.Colors) item(key = "themePreviews") {
                     ThemeModePreviews(state, wide, actions.onSetThemeMode)
                 }
-                item(key = "themePreferences") {
+                if (section == AppearanceSection.Colors) item(key = "themePreferences") {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -230,7 +245,7 @@ fun ColorPaletteScreenMiuix(
                         }
                     }
                 }
-                item(key = "interface") {
+                if (section == AppearanceSection.Interface) item(key = "interface") {
                     ThemeSettingsGroup(R.string.settings_theme_group_interface) {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             SwitchPreference(
@@ -244,7 +259,7 @@ fun ColorPaletteScreenMiuix(
                         }
                         var sliderValue by remember(uiState.pageScale) { mutableFloatStateOf(uiState.pageScale) }
                         ArrowPreference(
-                            title = stringResource(id = R.string.settings_page_scale),
+                            title = appearanceLabel(R.string.settings_page_scale),
                             summary = stringResource(id = R.string.settings_page_scale_summary),
                             endActions = {
                                 Text(
@@ -270,7 +285,7 @@ fun ColorPaletteScreenMiuix(
                         )
                     }
                 }
-                item(key = "navigation") {
+                if (section == AppearanceSection.Navigation) item(key = "navigation") {
                     ThemeSettingsGroup(R.string.settings_theme_group_navigation) {
                         val bottomBarStyles = listOf(stringResource(R.string.profile_default), "iOS")
                         val bottomBarStyle = if (uiState.enableFloatingBottomBar) 1 else 0
@@ -282,21 +297,21 @@ fun ColorPaletteScreenMiuix(
                             onSelectedIndexChange = { actions.onSetEnableFloatingBottomBar(it == 1) },
                         )
                         SwitchPreference(
-                            title = stringResource(id = R.string.settings_navigation_badge),
+                            title = appearanceLabel(R.string.settings_navigation_badge),
                             summary = stringResource(id = R.string.settings_navigation_badge_summary),
                             checked = uiState.enableNavigationBadge,
                             onCheckedChange = actions.onSetEnableNavigationBadge,
                         )
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                             SwitchPreference(
-                                title = stringResource(id = R.string.settings_enable_predictive_back),
+                                title = appearanceLabel(R.string.settings_enable_predictive_back),
                                 summary = stringResource(id = R.string.settings_enable_predictive_back_summary),
                                 checked = uiState.enablePredictiveBack,
                                 onCheckedChange = actions.onSetEnablePredictiveBack,
                             )
                         }
                         SwitchPreference(
-                            title = stringResource(id = R.string.settings_enable_swipe_dismiss),
+                            title = appearanceLabel(R.string.settings_enable_swipe_dismiss),
                             summary = stringResource(id = R.string.settings_enable_swipe_dismiss_summary),
                             checked = uiState.enableSwipeDismiss,
                             onCheckedChange = actions.onSetEnableSwipeDismiss,
@@ -314,7 +329,7 @@ fun ColorPaletteScreenMiuix(
                     }
                 }
 
-                item(key = "module") {
+                if (section == AppearanceSection.Details) item(key = "module") {
                     ThemeSettingsGroup(R.string.module) {
                         var linesValue by remember(uiState.moduleDescriptionMaxLines) { mutableIntStateOf(uiState.moduleDescriptionMaxLines) }
                         BasicComponent(

@@ -92,6 +92,12 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceControls
+import me.weishu.kernelsu.ui.screen.appearance.AppearancePreview
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceSection
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceTabs
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
+import androidx.compose.runtime.saveable.rememberSaveable
 import me.weishu.kernelsu.ui.component.bottombar.useNavigationRail
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
 import me.weishu.kernelsu.ui.component.material.ExpressiveToggleButton
@@ -116,6 +122,7 @@ fun ColorPaletteScreenMaterial(
     actions: ColorPaletteScreenActions,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    var section by rememberSaveable { mutableStateOf(AppearanceSection.Colors) }
     val uiState = state.uiState
     val currentColorMode = state.currentColorMode
     val currentKeyColor = uiState.keyColor
@@ -130,7 +137,7 @@ fun ColorPaletteScreenMaterial(
                 navigationIcon = {
                     TopBarBackButton(onClick = actions.onBack)
                 },
-                title = { Text(stringResource(R.string.settings_theme)) },
+                title = { Text(appearanceLabel(R.string.settings_theme)) },
                 colors = expressiveTopAppBarColors(),
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 scrollBehavior = scrollBehavior
@@ -174,11 +181,14 @@ fun ColorPaletteScreenMaterial(
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            item {
-                ThemePreviewCard()
+            item { AppearancePreview("Material", Modifier.padding(horizontal = 16.dp)) }
+            item { Column(Modifier.padding(horizontal = 16.dp)) { AppearanceTabs(section) { section = it } } }
+            if (section == AppearanceSection.Labels || section == AppearanceSection.Home) item {
+                AppearanceControls(section, Modifier.padding(horizontal = 16.dp))
             }
+            if (section == AppearanceSection.Colors) item { ThemePreviewCard() }
 
-            item {
+            if (section == AppearanceSection.Colors) item {
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = 16.dp),
@@ -206,7 +216,7 @@ fun ColorPaletteScreenMaterial(
                 }
             }
 
-            item {
+            if (section == AppearanceSection.Colors) item {
                 val options = listOf(
                     listOf(ColorMode.SYSTEM) to stringResource(R.string.settings_theme_mode_system),
                     listOf(ColorMode.LIGHT) to stringResource(R.string.settings_theme_mode_light),
@@ -260,7 +270,7 @@ fun ColorPaletteScreenMaterial(
                 }
             }
 
-            item {
+            if (section == AppearanceSection.Colors) item {
                 SegmentedColumn(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     content = listOf(
@@ -295,14 +305,14 @@ fun ColorPaletteScreenMaterial(
                 )
             }
 
-            item {
+            if (section == AppearanceSection.Navigation) item {
                 SegmentedColumn(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     content = listOf(
                         {
                             SegmentedSwitchItem(
                                 icon = Icons.Rounded.Pin,
-                                title = stringResource(id = R.string.settings_navigation_badge),
+                                title = appearanceLabel(R.string.settings_navigation_badge),
                                 summary = stringResource(id = R.string.settings_navigation_badge_summary),
                                 checked = uiState.enableNavigationBadge,
                                 onCheckedChange = actions.onSetEnableNavigationBadge
@@ -312,7 +322,7 @@ fun ColorPaletteScreenMaterial(
                 )
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            if (section == AppearanceSection.Navigation && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 item {
                     SegmentedColumn(
                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -320,7 +330,7 @@ fun ColorPaletteScreenMaterial(
                             {
                                 SegmentedSwitchItem(
                                     icon = Icons.AutoMirrored.Rounded.MenuOpen,
-                                    title = stringResource(id = R.string.settings_enable_predictive_back),
+                                    title = appearanceLabel(R.string.settings_enable_predictive_back),
                                     summary = stringResource(id = R.string.settings_enable_predictive_back_summary),
                                     checked = uiState.enablePredictiveBack,
                                     onCheckedChange = actions.onSetEnablePredictiveBack
@@ -331,14 +341,14 @@ fun ColorPaletteScreenMaterial(
                 }
             }
 
-            item {
+            if (section == AppearanceSection.Navigation) item {
                 SegmentedColumn(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     content = listOf(
                         {
                             SegmentedSwitchItem(
                                 icon = Icons.Rounded.Swipe,
-                                title = stringResource(id = R.string.settings_enable_swipe_dismiss),
+                                title = appearanceLabel(R.string.settings_enable_swipe_dismiss),
                                 summary = stringResource(id = R.string.settings_enable_swipe_dismiss_summary),
                                 checked = uiState.enableSwipeDismiss,
                                 onCheckedChange = actions.onSetEnableSwipeDismiss,
@@ -360,7 +370,7 @@ fun ColorPaletteScreenMaterial(
                 )
             }
 
-            item {
+            if (section == AppearanceSection.Interface) item {
                 TonalCard(modifier = Modifier.padding(horizontal = 16.dp)) {
                     val sliderState = rememberSliderState(
                         value = uiState.pageScale,
@@ -377,7 +387,7 @@ fun ColorPaletteScreenMaterial(
                         ) {
                             Icon(
                                 Icons.Rounded.AspectRatio,
-                                contentDescription = stringResource(id = R.string.settings_page_scale),
+                                contentDescription = appearanceLabel(R.string.settings_page_scale),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.width(12.dp))
@@ -385,7 +395,7 @@ fun ColorPaletteScreenMaterial(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(
-                                    text = stringResource(R.string.settings_page_scale),
+                                    text = appearanceLabel(R.string.settings_page_scale),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -412,7 +422,7 @@ fun ColorPaletteScreenMaterial(
                 }
             }
 
-            item {
+            if (section == AppearanceSection.Details) item {
                 TonalCard(modifier = Modifier.padding(horizontal = 16.dp)) {
                     val sliderState = rememberSliderState(
                         value = uiState.moduleDescriptionMaxLines.toFloat(),

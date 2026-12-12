@@ -1,0 +1,11 @@
+[package]
+name = "verify-embedded"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+# Match the encoder used by rust-embed / include-flate-compress in Cargo.lock.
+libflate = "=2.3.2"
