@@ -437,7 +437,7 @@ private fun InfoCard(
                 InfoCardItem(
                     icon = Icons.Filled.Tag,
                     label = stringResource(R.string.home_manager_version),
-                    content = systemInfo.managerVersion,
+                    content = managerVersionWithBase(systemInfo.managerVersion),
                 )
             }
             item {

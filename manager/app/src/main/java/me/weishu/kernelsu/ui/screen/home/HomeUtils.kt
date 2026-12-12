@@ -1,8 +1,12 @@
 package me.weishu.kernelsu.ui.screen.home
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.pm.PackageInfoCompat
+import me.weishu.kernelsu.BuildConfig
+import me.weishu.kernelsu.R
 
 @Immutable
 data class ManagerVersion(
@@ -19,6 +23,12 @@ data class SystemInfo(
     val selinuxStatus: String,
     val seccompStatus: Int
 )
+
+@Composable
+internal fun managerVersionWithBase(managerVersion: String): String {
+    val upstreamVersion = stringResource(R.string.about_kernelsu_base_version, BuildConfig.KERNELSU_BASE_VERSION)
+    return "$managerVersion\n$upstreamVersion"
+}
 
 fun getManagerVersion(context: Context): ManagerVersion {
     val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)!!

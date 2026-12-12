@@ -549,7 +549,7 @@ private fun InfoCard(
                 InfoText(
                     icon = MiuixIcons.Symbol.Tags.toImageVector(weight = SymbolWeights.Medium),
                     title = stringResource(R.string.home_manager_version),
-                    content = systemInfo.managerVersion,
+                    content = managerVersionWithBase(systemInfo.managerVersion),
                 )
                 InfoText(
                     icon = MiuixIcons.Symbol.Processor.toImageVector(weight = SymbolWeights.Medium),
