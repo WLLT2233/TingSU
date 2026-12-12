@@ -65,6 +65,7 @@ import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import me.weishu.kernelsu.ui.screen.appearance.appPageColor
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
@@ -111,6 +112,7 @@ fun AboutScreenMiuix(
     val barBlurBackdrop = rememberBlurBackdrop(enableBlur)
 
     Scaffold(
+        containerColor = appPageColor(),
         topBar = {
             GlassTopAppBar(
                 backdrop = barBlurBackdrop,
@@ -278,7 +280,7 @@ private fun AboutContent(
                         scaleX = 1 - (iconProgress * 0.05f)
                         scaleY = 1 - (iconProgress * 0.05f)
                     }
-                    .background(Color.White)
+                    .background(androidx.compose.ui.res.colorResource(R.color.ic_launcher_background))
                     .onGloballyPositioned { coordinates ->
                         if (iconY != 0f) return@onGloballyPositioned
                         val y = coordinates.positionInWindow().y

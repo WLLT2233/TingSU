@@ -2,7 +2,6 @@ package me.weishu.kernelsu.ui.screen.home
 
 import androidx.compose.ui.platform.LocalContext
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
-import me.weishu.kernelsu.ui.screen.appearance.HomeBackgroundLayer
 import me.weishu.kernelsu.ui.screen.appearance.HomeDisplayItem
 import me.weishu.kernelsu.ui.screen.appearance.defaultHomeDisplay
 import me.weishu.kernelsu.ui.screen.appearance.homeInfoGroupsShown
@@ -91,14 +90,12 @@ fun HomePagerMaterial(
         topBar = { TopBar(scrollBehavior = scrollBehavior) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { innerPadding ->
-        Box(Modifier.fillMaxSize()) {
-        HomeBackgroundLayer(appearance)
         Column(
             modifier = Modifier
                 .padding(innerPadding)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(if (appearance.compactHome) 6.dp else 13.dp)
         ) {
             StatusCardMaterial(state, actions)
@@ -144,7 +141,6 @@ fun HomePagerMaterial(
             }
             InfoCardMaterial(systemInfo = state.systemInfo, display = appearance.homeDisplay)
             Spacer(Modifier.height(bottomInnerPadding))
-        }
         }
     }
 }

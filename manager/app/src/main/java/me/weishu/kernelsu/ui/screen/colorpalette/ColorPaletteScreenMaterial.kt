@@ -96,6 +96,8 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceControls
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreview
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceSection
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceTabs
+import me.weishu.kernelsu.ui.screen.appearance.StartupAnimationSetting
+import me.weishu.kernelsu.ui.screen.appearance.AppearancePanel
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.screen.home.HomeUiState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -183,8 +185,10 @@ fun ColorPaletteScreenMaterial(
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            item { AppearancePreview(homeState, Modifier.padding(horizontal = 16.dp)) }
             item { Column(Modifier.padding(horizontal = 16.dp)) { AppearanceTabs(section) { section = it } } }
+            if (section == AppearanceSection.Colors || section == AppearanceSection.Home) item {
+                AppearancePreview(homeState, Modifier.padding(horizontal = 16.dp))
+            }
             if (section == AppearanceSection.Labels || section == AppearanceSection.Home) item {
                 AppearanceControls(section, homeState, Modifier.padding(horizontal = 16.dp))
             }
@@ -372,6 +376,11 @@ fun ColorPaletteScreenMaterial(
                 )
             }
 
+            if (section == AppearanceSection.Interface) item(key = "startup") {
+                AppearancePanel(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    StartupAnimationSetting()
+                }
+            }
             if (section == AppearanceSection.Interface) item {
                 TonalCard(modifier = Modifier.padding(horizontal = 16.dp)) {
                     val sliderState = rememberSliderState(

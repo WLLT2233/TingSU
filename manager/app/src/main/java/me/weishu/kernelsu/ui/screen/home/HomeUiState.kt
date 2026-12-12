@@ -24,8 +24,11 @@ data class HomeUiState(
     val latestVersionInfo: LatestVersionInfo,
     val currentManagerVersionCode: Long,
     val systemInfo: SystemInfo,
-    val previewModuleCount: Int? = null,
+    val previewModules: List<PreviewModule>? = null,
 ) {
+    val previewModuleCount: Int?
+        get() = previewModules?.size
+
     val isRootPreview: Boolean
         get() = !isManager && isRootAvailable
 
@@ -62,6 +65,7 @@ data class HomeUiState(
     val hasUpdate: Boolean
         get() = latestVersionInfo.versionCode > currentManagerVersionCode
 }
+
 
 @Immutable
 data class HomeActions(

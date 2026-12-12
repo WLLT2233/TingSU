@@ -88,8 +88,8 @@ fun rememberMainPagerState(
     }
 }
 
-internal fun mainPagerDestinations(fullFeatured: Boolean): List<BottomBarDestination> =
-    if (fullFeatured) BottomBarDestination.entries
+internal fun mainPagerDestinations(fullFeatured: Boolean, preview: Boolean = false): List<BottomBarDestination> =
+    if (fullFeatured || preview) BottomBarDestination.entries
     else listOf(BottomBarDestination.Home, BottomBarDestination.Setting)
 
 internal fun List<BottomBarDestination>.indexForSavedPage(page: Int): Int =
@@ -143,7 +143,7 @@ fun BottomBar(
             }
         }
         UiStyle.Miuix -> BottomBarMiuix(blurBackdrop, backdrop, navigationBadge, modifier)
-        UiStyle.Material -> BottomBarMaterial(navigationBadge)
+        UiStyle.Material -> BottomBarMaterial(navigationBadge, modifier)
     }
 }
 

@@ -59,6 +59,7 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceControls
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreview
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceSection
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceTabs
+import me.weishu.kernelsu.ui.screen.appearance.StartupAnimationSetting
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.screen.home.HomeUiState
 import me.weishu.kernelsu.ui.component.miuix.ScaleDialog
@@ -79,6 +80,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import me.weishu.kernelsu.ui.screen.appearance.appPageColor
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -114,6 +116,7 @@ fun ColorPaletteScreenMiuix(
     val wide = shouldShowSplitPane()
 
     Scaffold(
+        containerColor = appPageColor(),
         topBar = {
             GlassTopAppBar(
                 backdrop = backdrop,
@@ -151,13 +154,16 @@ fun ColorPaletteScreenMiuix(
                     .overScrollTopAppBar(scrollBehavior)
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = innerPadding,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 overscrollEffect = null,
             ) {
-                item(key = "appearancePreview") {
-                    AppearancePreview(homeState, Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp))
-                }
                 item(key = "appearanceCategories") {
-                    Column(Modifier.padding(horizontal = 12.dp)) { AppearanceTabs(section) { section = it } }
+                    Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
+                        AppearanceTabs(section) { section = it }
+                    }
+                }
+                if (section == AppearanceSection.Colors || section == AppearanceSection.Home) item(key = "appearancePreview") {
+                    AppearancePreview(homeState, Modifier.padding(horizontal = 12.dp))
                 }
                 if (section == AppearanceSection.Labels || section == AppearanceSection.Home) item {
                     AppearanceControls(section, homeState, Modifier.padding(horizontal = 12.dp))
@@ -249,6 +255,7 @@ fun ColorPaletteScreenMiuix(
                 }
                 if (section == AppearanceSection.Interface) item(key = "interface") {
                     ThemeSettingsGroup(R.string.settings_theme_group_interface) {
+                        StartupAnimationSetting()
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_enable_blur),

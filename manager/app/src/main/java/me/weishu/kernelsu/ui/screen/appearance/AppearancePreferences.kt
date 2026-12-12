@@ -48,6 +48,8 @@ internal class AppearancePreferences private constructor(context: Context) {
         private set
     var launcherIcon by mutableStateOf(prefs.getInt("launcher_icon", 0))
         private set
+    var startupAnimation by mutableStateOf(prefs.getBoolean("startup_animation", true))
+        private set
     var themedIcon by mutableStateOf(prefs.getBoolean("themed_icon", true))
         private set
     var customIcons by mutableStateOf(prefs.getStringSet("custom_icons", emptySet()).orEmpty().sorted())
@@ -90,6 +92,11 @@ internal class AppearancePreferences private constructor(context: Context) {
     fun setBackgroundFit(fit: Boolean) {
         fitHomeBackground = fit
         prefs.edit().putBoolean("home_background_fit", fit).apply()
+    }
+
+    fun updateStartupAnimation(enabled: Boolean) {
+        startupAnimation = enabled
+        prefs.edit().putBoolean("startup_animation", enabled).apply()
     }
 
     fun updateCompactHome(compact: Boolean) {

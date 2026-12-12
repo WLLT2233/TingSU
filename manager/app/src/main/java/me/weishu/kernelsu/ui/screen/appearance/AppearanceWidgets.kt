@@ -1,18 +1,25 @@
 package me.weishu.kernelsu.ui.screen.appearance
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import me.weishu.kernelsu.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -92,6 +99,7 @@ internal fun AppearanceChoice(
             enabled = enabled, onClick = onClick)
         UiStyle.Material -> ListItem(
             modifier = if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier,
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             leadingContent = leading, supportingContent = summary?.let { { Text(it) } },
             content = { Text(title) },
         )
@@ -102,15 +110,28 @@ internal fun AppearanceChoice(
 internal fun AppearanceToggle(title: String, checked: Boolean, onChange: (Boolean) -> Unit,
     summary: String? = null, enabled: Boolean = true) {
     when (LocalUiStyle.current) {
-        UiStyle.Coui -> CouiComponent(title = title, summary = summary, enabled = enabled,
+        UiStyle.Coui -> CouiComponent(title = title, summary = summary, enabled = enabled, onClick = { onChange(!checked) },
             endActions = { CouiSwitch(checked, onChange, enabled = enabled) })
         UiStyle.Miuix -> SwitchPreference(title = title, summary = summary, checked = checked, onCheckedChange = onChange, enabled = enabled)
         UiStyle.Material -> ListItem(
+            modifier = Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             supportingContent = summary?.let { { Text(it) } },
-            trailingContent = { Switch(checked, onChange, enabled = enabled) },
+            trailingContent = { Switch(checked, null, enabled = enabled) },
             content = { Text(title) },
         )
     }
+}
+
+@Composable
+internal fun StartupAnimationSetting() {
+    val prefs = AppearancePreferences.get(LocalContext.current)
+    AppearanceToggle(
+        title = stringResource(R.string.appearance_startup_animation),
+        summary = stringResource(R.string.appearance_startup_animation_summary),
+        checked = prefs.startupAnimation,
+        onChange = prefs::updateStartupAnimation,
+    )
 }
 
 @Composable

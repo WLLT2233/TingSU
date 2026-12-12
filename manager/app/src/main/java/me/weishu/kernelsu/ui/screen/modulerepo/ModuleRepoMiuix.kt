@@ -114,6 +114,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.RefreshState
 import top.yukonga.miuix.kmp.basic.Scaffold
+import me.weishu.kernelsu.ui.screen.appearance.appPageColor
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -168,6 +169,7 @@ fun ModuleRepoScreenMiuix(
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
+            containerColor = appPageColor(),
             modifier = searchStatus.searchPageModifier(),
             topBar = {
                 val overlap = rememberTopBarOverlap(lazyListState, scrollBehavior, contentReady && !isLoading)
@@ -1174,6 +1176,7 @@ fun ModuleRepoDetailScreenMiuix(
     val scrollBehavior = MiuixScrollBehavior()
 
     Scaffold(
+        containerColor = appPageColor(),
         topBar = {
             val page = pagerState.currentPage
             val pageOverlap = List(tabs.size) { index ->

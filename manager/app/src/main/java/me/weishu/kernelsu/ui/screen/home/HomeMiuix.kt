@@ -8,7 +8,6 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearancePanel
 
 import androidx.compose.ui.platform.LocalContext
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
-import me.weishu.kernelsu.ui.screen.appearance.HomeBackgroundLayer
 import me.weishu.kernelsu.ui.screen.appearance.HomeDisplayItem
 import me.weishu.kernelsu.ui.screen.appearance.defaultHomeDisplay
 import me.weishu.kernelsu.ui.screen.appearance.homeInfoGroupsShown
@@ -80,6 +79,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import me.weishu.kernelsu.ui.screen.appearance.appPageColor
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -112,6 +112,7 @@ fun HomePagerMiuix(
     val backdrop = rememberBlurBackdrop(enableBlur)
     val appearance = AppearancePreferences.get(LocalContext.current)
     Scaffold(
+        containerColor = appPageColor(),
         topBar = {
             TopBar(
                 scrollBehavior = scrollBehavior,
@@ -122,7 +123,6 @@ fun HomePagerMiuix(
         contentWindowInsets = miuixPageHorizontalInsets()
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
-            HomeBackgroundLayer(appearance)
             LazyColumn(
                 modifier = Modifier
                     .focusRestorer()

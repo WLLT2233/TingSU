@@ -72,6 +72,7 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
+import me.weishu.kernelsu.ui.screen.appearance.appPageColor
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
@@ -138,6 +139,7 @@ fun AppProfileTemplateScreenMiuix(
     val backdrop = rememberBlurBackdrop(enableBlur)
 
     Scaffold(
+        containerColor = appPageColor(),
         topBar = {
             TopBar(
                 onBack = actions.onBack,

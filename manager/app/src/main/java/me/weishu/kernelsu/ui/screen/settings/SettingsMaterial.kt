@@ -94,6 +94,7 @@ fun SettingPagerMaterial(
                 .padding(paddingValues)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
+                .padding(top = 12.dp)
         ) {
             KsuIsValid {
                 SegmentedColumn(

@@ -1,6 +1,11 @@
 package me.weishu.kernelsu.ui.screen.settings
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +30,7 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceChoice
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceToggle
 import me.weishu.kernelsu.ui.screen.appearance.CouiChoicePreference
 import io.github.suqi8.coui.kmp.basic.SmallTopAppBar as CouiTopAppBar
+import io.github.suqi8.coui.kmp.basic.Scaffold as CouiScaffold
 import me.weishu.kernelsu.ui.component.KsuIsValid
 import me.weishu.kernelsu.ui.component.bottombar.LocalRailCenterObstructionStart
 import me.weishu.kernelsu.ui.component.bottombar.LocalRailTitleAlpha
@@ -40,6 +46,7 @@ import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
 import me.weishu.kernelsu.ui.util.shouldShowSplitPane
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import me.weishu.kernelsu.ui.screen.appearance.appPageColor
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
@@ -56,41 +63,24 @@ fun SettingPagerMiuix(
     actions: SettingsScreenActions,
     bottomInnerPadding: Dp,
 ) {
+    val isCoui = LocalUiStyle.current == UiStyle.Coui
     val scrollBehavior = MiuixScrollBehavior()
-    val enableBlur = LocalEnableBlur.current
+    val enableBlur = !isCoui && LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
     val loadingDialog = rememberLoadingDialog()
     val showUninstallDialog = rememberSaveable { mutableStateOf(false) }
     val showSendLogDialog = rememberSaveable { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            if (LocalUiStyle.current == UiStyle.Coui) {
-                CouiTopAppBar(title = appearanceLabel(R.string.settings))
-            } else GlassTopAppBar(
-                expandable = !shouldShowSplitPane(),
-                titleAlpha = LocalRailTitleAlpha.current,
-                centerObstructionStart = LocalRailCenterObstructionStart.current(),
-                contentModifier = Modifier.miuixPageTopBarInsets(),
-                defaultWindowInsetsPadding = false,
-                backdrop = backdrop,
-                progressiveBlur = true,
-                title = appearanceLabel(R.string.settings),
-                scrollBehavior = scrollBehavior
-            )
-        },
-        popupHost = { },
-        contentWindowInsets = miuixPageHorizontalInsets(),
-    ) { innerPadding ->
+    val body: @Composable (PaddingValues) -> Unit = { innerPadding ->
         Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
             LazyColumn(
                 modifier = Modifier
                     .focusRestorer()
                     .fillMaxHeight()
-                    .scrollEndHaptic()
-                    .overScrollTopAppBar(scrollBehavior)
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .padding(horizontal = 12.dp),
+                    .then(if (isCoui) Modifier else Modifier.scrollEndHaptic()
+                        .overScrollTopAppBar(scrollBehavior)
+                        .nestedScroll(scrollBehavior.nestedScrollConnection))
+                    .padding(horizontal = if (isCoui) 16.dp else 12.dp),
                 contentPadding = innerPadding,
                 overscrollEffect = null,
             ) {
@@ -326,6 +316,34 @@ fun SettingPagerMiuix(
                 }
             }
         }
+    }
+    if (isCoui) {
+        CouiScaffold(
+            containerColor = appPageColor(),
+            topBar = { CouiTopAppBar(title = appearanceLabel(R.string.settings)) },
+            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+            content = body,
+        )
+    } else {
+        Scaffold(
+            containerColor = appPageColor(),
+            topBar = {
+                GlassTopAppBar(
+                    expandable = !shouldShowSplitPane(),
+                    titleAlpha = LocalRailTitleAlpha.current,
+                    centerObstructionStart = LocalRailCenterObstructionStart.current(),
+                    contentModifier = Modifier.miuixPageTopBarInsets(),
+                    defaultWindowInsetsPadding = false,
+                    backdrop = backdrop,
+                    progressiveBlur = true,
+                    title = appearanceLabel(R.string.settings),
+                    scrollBehavior = scrollBehavior,
+                )
+            },
+            popupHost = {},
+            contentWindowInsets = miuixPageHorizontalInsets(),
+            content = body,
+        )
     }
 }
 

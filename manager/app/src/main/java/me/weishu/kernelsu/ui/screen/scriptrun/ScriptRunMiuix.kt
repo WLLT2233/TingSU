@@ -77,6 +77,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import me.weishu.kernelsu.ui.screen.appearance.appPageColor
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
@@ -110,6 +111,7 @@ internal fun ScriptRunScreenMiuix(
     val choiceMenu = remember(menu) { ScriptChoiceMenu(menu) }
 
     Scaffold(
+        containerColor = appPageColor(),
         topBar = {
             TopBar(
                 onBack = actions.onBack,

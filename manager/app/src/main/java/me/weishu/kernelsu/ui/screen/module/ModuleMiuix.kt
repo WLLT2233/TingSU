@@ -120,6 +120,7 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
+import me.weishu.kernelsu.ui.screen.appearance.appPageColor
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
@@ -249,6 +250,7 @@ fun ModulePagerMiuix(
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
+            containerColor = appPageColor(),
             modifier = searchStatus.searchPageModifier(),
             topBar = {
                 val overlap = rememberTopBarOverlap(listState, scrollBehavior, !uiState.magiskInstalled && modules.isNotEmpty())

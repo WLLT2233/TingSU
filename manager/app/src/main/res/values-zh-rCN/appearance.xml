@@ -17,7 +17,16 @@
     <string name="appearance_home_group">主页内容</string>
     <string name="appearance_navigation_group">页面标题</string>
     <string name="appearance_settings_group">设置项</string>
-    <string name="home_root_preview">内核未识别 TingSu。设备已有 Root 权限，当前为只读预览；内核相关功能不可用。</string>
+    <string name="home_root_preview">TingSu 已取得 Root 权限，但当前内核未识别它为管理器。</string>
+    <string name="management_preview">预览</string>
+    <string name="preview_superuser_unavailable">当前内核未向 TingSu 提供超级用户授权名单。无法读取不代表没有已授权应用。</string>
+    <string name="preview_modules_unavailable">暂时无法读取已安装的模块列表。</string>
+    <string name="preview_module_enabled">已启用</string>
+    <string name="preview_module_disabled">已停用</string>
+    <string name="preview_module_status_unavailable">状态未知</string>
+    <string name="appearance_back">返回</string>
+    <string name="appearance_startup_animation">启动动画</string>
+    <string name="appearance_startup_animation_summary">冷启动时播放 500 毫秒的猫咪动画。关闭后，Android 仍可能显示系统启动画面。</string>
     <string name="home_preview_module_count">已安装模块</string>
     <string name="home_preview_module_count_unknown">暂时无法读取模块数量</string>
     <string name="appearance_stickers">状态卡贴纸</string>
@@ -29,7 +38,7 @@
     <string name="appearance_themed_icons">动态取色</string>
     <string name="appearance_themed_icons_summary">在支持的 Android 13 及以上桌面上使用壁纸颜色。</string>
     <string name="appearance_builtin_icons">内置图标</string>
-    <string name="appearance_default_icon">TingSu</string>
+    <string name="appearance_default_icon">TingSu 猫咪</string>
     <string name="appearance_classic_icon">经典</string>
     <string name="appearance_import_icons">导入图标包</string>
     <string name="appearance_import_icons_summary">支持 PNG、WebP 或 JPG 的 ZIP，最多 12 个图标。</string>
@@ -39,9 +48,9 @@
     <string name="appearance_launcher_unsupported">当前桌面不支持从 TingSu 添加快捷方式。</string>
     <string name="appearance_icon_number">自定义图标 %1$d</string>
     <string name="appearance_home_display">首页显示内容</string>
-    <string name="appearance_module_count_summary">仅在首页处于只读预览时显示。</string>
-    <string name="appearance_home_background">首页背景</string>
-    <string name="appearance_home_background_summary">从设备选择 PNG、JPEG 或 WebP 图片，仅用于 TingSu 首页。</string>
+    <string name="appearance_module_count_summary">仅在首页处于预览模式时显示。</string>
+    <string name="appearance_home_background">全局背景</string>
+    <string name="appearance_home_background_summary">选择 PNG、JPEG 或 WebP 图片，作为 TingSu 各页面共用的背景。</string>
     <string name="appearance_choose_background">选择图片</string>
     <string name="appearance_remove_background">恢复默认背景</string>
     <string name="appearance_background_strength">图片不透明度：%1$d%%</string>
@@ -50,6 +59,6 @@
     <string name="appearance_compact_home">首页紧凑布局</string>
     <string name="appearance_reset_home_layout">恢复首页默认布局</string>
     <string name="appearance_background_fit">完整显示背景图片</string>
-    <string name="appearance_background_fit_summary">关闭后图片会铺满首页，可能裁掉边缘。</string>
+    <string name="appearance_background_fit_summary">关闭后图片会铺满屏幕，可能裁掉边缘。</string>
     <string name="appearance_sticker_corner">贴纸圆角：%1$d%%</string>
 </resources>

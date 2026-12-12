@@ -5,7 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -91,7 +91,7 @@ internal fun HomeBackgroundControls(prefs: AppearancePreferences) {
                 AppearanceToggle(stringResource(R.string.appearance_background_fit), prefs.fitHomeBackground,
                     prefs::setBackgroundFit, summary = stringResource(R.string.appearance_background_fit_summary))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 AppearanceAction(stringResource(R.string.appearance_choose_background), enabled = !importing, onClick = {
                     pickImage.launch(arrayOf("image/png", "image/jpeg", "image/webp"))
                 })

@@ -9,8 +9,8 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.materialkolor.dynamiccolor.ColorSpec
 import me.weishu.kernelsu.KernelSUApplication
-import me.weishu.kernelsu.ui.LocalUiMode
-import me.weishu.kernelsu.ui.UiMode
+import me.weishu.kernelsu.ui.LocalUiStyle
+import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.theme.ColorMode
 import me.weishu.kernelsu.ui.theme.PaletteStyle
@@ -64,8 +64,9 @@ fun ColorPaletteScreen(homeViewModel: HomeViewModel) {
         onSetModuleDescriptionMaxLines = viewModel::setModuleDescriptionMaxLines,
     )
 
-    when (LocalUiMode.current) {
-        UiMode.Miuix -> ColorPaletteScreenMiuix(state, actions, homeState)
-        UiMode.Material -> ColorPaletteScreenMaterial(state, actions, homeState)
+    when (LocalUiStyle.current) {
+        UiStyle.Coui -> ColorPaletteScreenCoui(state, actions, homeState)
+        UiStyle.Miuix -> ColorPaletteScreenMiuix(state, actions, homeState)
+        UiStyle.Material -> ColorPaletteScreenMaterial(state, actions, homeState)
     }
 }

@@ -77,7 +77,7 @@ fun AboutScreenMaterial(
                         modifier = Modifier
                             .size(80.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White)
+                            .background(androidx.compose.ui.res.colorResource(R.color.ic_launcher_background))
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.ic_launcher_foreground),

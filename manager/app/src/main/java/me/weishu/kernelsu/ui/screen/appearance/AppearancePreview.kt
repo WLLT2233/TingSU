@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -285,7 +286,7 @@ internal fun StickerEditor(prefs: AppearancePreferences, state: HomeUiState, not
             ) {
                 PreviewStatusCard(state)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 stickers.forEachIndexed { index, sticker ->
                     val isSelected = sticker.filename == activeSticker?.filename
                     val border = when (LocalUiStyle.current) {
@@ -306,7 +307,7 @@ internal fun StickerEditor(prefs: AppearancePreferences, state: HomeUiState, not
                     }, persist = false)
                 }, prefs::persistStickers, 0f..50f)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 AppearanceAction(stringResource(R.string.appearance_add_sticker), onClick = { addSticker.launch("image/*") },
                     enabled = !importing && stickers.size < AppearancePreferences.MAX_STICKERS)
                 AppearanceAction(stringResource(R.string.appearance_remove_sticker), onClick = {

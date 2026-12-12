@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -91,9 +92,11 @@ internal fun AppearanceTabs(selected: AppearanceSection, onSelect: (AppearanceSe
     } else {
         Column(Modifier.fillMaxWidth()) {
             AppearanceSection.entries.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { section ->
-                        FilterChip(selected == section, { onSelect(section) }, { Text(stringResource(section.label)) },
+                        FilterChip(selected == section, { onSelect(section) }, {
+                            Text(stringResource(section.label), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        },
                             modifier = Modifier.weight(1f))
                     }
                 }
@@ -260,30 +263,43 @@ internal fun AppearanceIconScreen() {
 }
 
 @Composable
-private fun AppearancePage(
+internal fun AppearancePage(
     @StringRes title: Int,
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     overlay: @Composable () -> Unit = {},
+    onBack: (() -> Unit)? = null,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
     val navigator = LocalNavigator.current
     val backButton = @Composable {
-        AppearanceIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(android.R.string.cancel)) { navigator.pop() }
+        AppearanceIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.appearance_back)) {
+            if (onBack != null) onBack() else navigator.pop()
+        }
     }
     val page = @Composable { padding: androidx.compose.foundation.layout.PaddingValues ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
     }
     when (LocalUiStyle.current) {
         UiStyle.Coui -> CouiScaffold(
+            containerColor = appPageColor(),
+            contentWindowInsets = WindowInsets.safeDrawing,
             topBar = { CouiTopAppBar(title = appearanceLabel(title), navigationIcon = backButton, actions = actions) },
             content = page,
         )
         UiStyle.Miuix -> MiuixScaffold(
+            containerColor = appPageColor(),
+            popupHost = {},
+            contentWindowInsets = WindowInsets.safeDrawing,
             topBar = { GlassTopAppBar(title = appearanceLabel(title), navigationIcon = backButton, actions = actions, expandable = false) },
             content = page,
         )
         UiStyle.Material -> Scaffold(
+            containerColor = appPageColor(),
             topBar = { TopAppBar(title = { Text(appearanceLabel(title)) }, navigationIcon = backButton, actions = actions) },
             contentWindowInsets = WindowInsets.safeDrawing,
             content = page,

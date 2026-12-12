@@ -33,7 +33,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopupMiuix
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
-import me.weishu.kernelsu.ui.screen.appearance.HomeBackgroundLayer
+import me.weishu.kernelsu.ui.screen.appearance.appPageColor
 import me.weishu.kernelsu.ui.screen.appearance.HomeDisplayItem
 import me.weishu.kernelsu.ui.screen.appearance.StatusStickerLayer
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
@@ -43,13 +43,14 @@ import me.weishu.kernelsu.ui.screen.appearance.homeInfoGroupsShown
 internal fun HomePagerCoui(state: HomeUiState, actions: HomeActions, bottomInnerPadding: Dp) {
     val prefs = AppearancePreferences.get(LocalContext.current)
     Scaffold(
+        containerColor = appPageColor(),
         topBar = { SmallTopAppBar(title = appearanceLabel(R.string.app_name), actions = { RebootListPopupMiuix() }) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
-            HomeBackgroundLayer(prefs)
             Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(14.dp),
+                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(if (prefs.compactHome) 6.dp else 12.dp),
             ) {
                 StatusCardCoui(state, actions)

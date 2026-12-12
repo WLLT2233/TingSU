@@ -19,6 +19,7 @@ import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.getKernelVersion
 import me.weishu.kernelsu.ksuApp
 import me.weishu.kernelsu.ui.screen.home.HomeUiState
+import me.weishu.kernelsu.ui.screen.home.parsePreviewModules
 import me.weishu.kernelsu.ui.screen.home.SystemInfo
 import me.weishu.kernelsu.ui.screen.home.getManagerVersion
 import me.weishu.kernelsu.ui.util.checkNewVersion
@@ -27,7 +28,6 @@ import me.weishu.kernelsu.ui.util.module.LatestVersionInfo
 import me.weishu.kernelsu.ui.util.resolveDeviceName
 import me.weishu.kernelsu.ui.util.listModules
 import me.weishu.kernelsu.ui.util.rootAvailable
-import org.json.JSONArray
 
 class HomeViewModel(
     private val settingsRepo: SettingsRepository = SettingsRepositoryImpl()
@@ -48,8 +48,8 @@ class HomeViewModel(
         viewModelScope.launch {
             val baseState = withContext(Dispatchers.IO) {
                 val state = buildState()
-                if (!state.isRootPreview) state else state.copy(previewModuleCount = runCatching {
-                    JSONArray(listModules(requireSuccess = true)).length()
+                if (!state.isRootPreview) state else state.copy(previewModules = runCatching {
+                    parsePreviewModules(listModules(requireSuccess = true))
                 }.getOrNull())
             }
             _uiState.update { baseState.copy(latestVersionInfo = it.latestVersionInfo) }
