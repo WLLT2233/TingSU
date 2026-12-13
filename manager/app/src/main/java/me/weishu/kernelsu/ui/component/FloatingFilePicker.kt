@@ -5,6 +5,7 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -24,22 +25,26 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,7 +54,9 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceChoice
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceCopy
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceToggle
 import me.weishu.kernelsu.ui.screen.appearance.appBackgroundColor
+import me.weishu.kernelsu.ui.theme.LocalEnableBlur
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
+import java.util.function.Consumer
 
 internal enum class ImportFileType(
     val systemMimeTypes: List<String>,
@@ -160,6 +167,7 @@ private fun FloatingFilePicker(
     val landscape = isLandscapeWindow()
     val dismiss by rememberUpdatedState(onDismiss)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val frosted = filePickerBlurEnabled()
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
             Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { dismiss() } })
             Column(
@@ -169,7 +177,7 @@ private fun FloatingFilePicker(
                     .fillMaxWidth()
                     .fillMaxHeight(if (landscape) 1f else 0.67f)
                     .clip(RoundedCornerShape(26.dp))
-                    .background(appBackgroundColor())
+                    .background(appBackgroundColor().copy(alpha = if (frosted) 0.86f else 1f))
                     .pointerInput(Unit) { detectTapGestures { } }
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -215,6 +223,32 @@ private fun FloatingFilePicker(
             }
         }
     }
+}
+
+@Composable
+private fun filePickerBlurEnabled(): Boolean {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    val blur = LocalEnableBlur.current
+    val radius = with(LocalDensity.current) { 20.dp.roundToPx() }.coerceAtMost(100)
+    var frosted by remember(window) { mutableStateOf(false) }
+    DisposableEffect(window, blur, radius) {
+        val manager = window?.windowManager
+        val listener = Consumer<Boolean> { supported ->
+            frosted = blur && supported
+            if (frosted) window?.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            else window?.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window?.let { w -> w.attributes = w.attributes.apply { blurBehindRadius = if (frosted) radius else 0 } }
+        }
+        if (manager != null && blur) {
+            listener.accept(manager.isCrossWindowBlurEnabled)
+            manager.addCrossWindowBlurEnabledListener(listener)
+        } else listener.accept(false)
+        onDispose {
+            if (manager != null && blur) manager.removeCrossWindowBlurEnabledListener(listener)
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        }
+    }
+    return frosted
 }
 
 private fun loadImportEntries(resolver: ContentResolver, tree: Uri, folder: String?, type: ImportFileType): List<ImportEntry> {

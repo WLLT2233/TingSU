@@ -34,6 +34,8 @@
     <string name="appearance_back">Back</string>
     <string name="appearance_startup_animation">Startup animation</string>
     <string name="appearance_startup_animation_summary">Play the 500 ms cat animation on cold launch. Android may still show its system splash screen.</string>
+    <string name="appearance_interface_animation">Interface transitions</string>
+    <string name="appearance_interface_animation_summary">Animate theme changes and switching between portrait and landscape.</string>
     <string name="home_preview_module_count">Installed modules</string>
     <string name="home_open_modules">View modules</string>
     <string name="module_access_pending">Checking module access. Try again after the list loads.</string>
@@ -61,7 +63,12 @@
     <string name="appearance_module_count_summary">Show the installed module count on the home screen.</string>
     <string name="appearance_home_background">App background</string>
     <string name="wallpaper_crop">Crop background</string>
-    <string name="wallpaper_crop_hint">Drag to position and pinch or use the slider to zoom. Saving uses Fill mode.</string>
+    <string name="wallpaper_crop_hint">Drag to position and pinch or use the slider to zoom. Fixed ratios keep the full crop visible by default.</string>
+    <string name="wallpaper_crop_screen">Screen</string>
+    <string name="wallpaper_crop_custom">Custom ratio</string>
+    <string name="wallpaper_crop_width">Width</string>
+    <string name="wallpaper_crop_height">Height</string>
+    <string name="wallpaper_crop_invalid_ratio">Enter a width and height between 1 and 9999.</string>
     <string name="wallpaper_reset_crop">Reset crop</string>
     <string name="wallpaper_blur">Background blur: %d dp</string>
     <string name="wallpaper_top_tint">Top bar overlay: %d%%</string>
@@ -79,7 +86,7 @@
     <string name="appearance_selected_icon">In use</string>
     <string name="appearance_compact_home">Compact home layout</string>
     <string name="appearance_reset_home_layout">Reset home layout</string>
-    <string name="appearance_background_fit">Show the entire background image</string>
-    <string name="appearance_background_fit_summary">When off, the photo fills the screen and its edges may be cropped.</string>
+    <string name="appearance_background_fit">Show the entire background crop</string>
+    <string name="appearance_background_fit_summary">When off, the background fills the screen and its edges may be cropped.</string>
     <string name="appearance_sticker_corner">Sticker corner radius: %1$d%%</string>
 </resources>

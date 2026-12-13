@@ -34,6 +34,8 @@
     <string name="appearance_back">返回</string>
     <string name="appearance_startup_animation">启动动画</string>
     <string name="appearance_startup_animation_summary">冷启动时播放 500 毫秒的猫咪动画。关闭后，Android 仍可能显示系统启动画面。</string>
+    <string name="appearance_interface_animation">界面过渡动画</string>
+    <string name="appearance_interface_animation_summary">切换主题或横竖屏时播放过渡动画。</string>
     <string name="home_preview_module_count">已安装模块</string>
     <string name="home_open_modules">查看模块</string>
     <string name="module_access_pending">正在检查模块权限，请在列表加载后重试。</string>
@@ -61,7 +63,12 @@
     <string name="appearance_module_count_summary">在首页显示已安装模块数量。</string>
     <string name="appearance_home_background">全局背景</string>
     <string name="wallpaper_crop">手动裁切背景</string>
-    <string name="wallpaper_crop_hint">拖动调整位置，双指或滑块缩放。保存后会使用铺满模式。</string>
+    <string name="wallpaper_crop_hint">拖动调整位置，双指或滑块缩放。固定比例默认完整显示裁切区域。</string>
+    <string name="wallpaper_crop_screen">屏幕</string>
+    <string name="wallpaper_crop_custom">自定义比例</string>
+    <string name="wallpaper_crop_width">宽</string>
+    <string name="wallpaper_crop_height">高</string>
+    <string name="wallpaper_crop_invalid_ratio">宽和高请输入 1 到 9999 之间的整数。</string>
     <string name="wallpaper_reset_crop">重置裁切</string>
     <string name="wallpaper_blur">背景模糊：%d dp</string>
     <string name="wallpaper_top_tint">顶栏底色不透明度：%d%%</string>

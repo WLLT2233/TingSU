@@ -97,6 +97,7 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceIconScreen
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceTextScreen
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 import me.weishu.kernelsu.ui.screen.appearance.AppBackground
+import me.weishu.kernelsu.ui.screen.appearance.rememberAppearanceTransition
 import me.weishu.kernelsu.ui.screen.appearance.LocalCouiWallpaperBackdrop
 import me.weishu.kernelsu.ui.screen.appearance.appBackgroundColor
 import me.weishu.kernelsu.ui.util.BackgroundNavTransition
@@ -179,6 +180,7 @@ class MainActivity : ComponentActivity() {
             val uiStyle = uiState.uiStyle
             val uiMode = uiStyle.compatibilityMode
             val darkMode = appSettings.colorMode.isDark || (appSettings.colorMode.isSystem && isSystemInDarkTheme())
+            val appearanceTransition = rememberAppearanceTransition(uiStyle, appSettings, darkMode)
 
             DisposableEffect(darkMode) {
                 enableEdgeToEdge(
@@ -327,7 +329,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    AppBackground { hasWallpaper ->
+                    AppBackground(contentModifier = appearanceTransition) { hasWallpaper ->
                         when (uiMode) {
                             UiMode.Material -> androidx.compose.material3.Scaffold(
                                 containerColor = appPageColor()

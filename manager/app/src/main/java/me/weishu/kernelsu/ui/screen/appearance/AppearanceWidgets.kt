@@ -132,6 +132,12 @@ internal fun StartupAnimationSetting() {
         checked = prefs.startupAnimation,
         onChange = prefs::updateStartupAnimation,
     )
+    AppearanceToggle(
+        title = stringResource(R.string.appearance_interface_animation),
+        summary = stringResource(R.string.appearance_interface_animation_summary),
+        checked = prefs.interfaceAnimation,
+        onChange = prefs::updateInterfaceAnimation,
+    )
 }
 
 @Composable

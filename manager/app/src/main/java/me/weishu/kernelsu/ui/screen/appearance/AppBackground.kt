@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -74,13 +75,21 @@ internal fun WallpaperImage(
     blur: Float = 0f,
 ) {
     Canvas(modifier.clipToBounds().blur(blur.dp, BlurredEdgeTreatment.Rectangle)) {
-        val placement = wallpaperPlacement(size.width, size.height, bitmap.width, bitmap.height, fit, framing)
-        drawImage(
-            image = bitmap,
-            dstOffset = IntOffset(placement.left.roundToInt(), placement.top.roundToInt()),
-            dstSize = IntSize(placement.width.roundToInt().coerceAtLeast(1), placement.height.roundToInt().coerceAtLeast(1)),
-            alpha = alpha,
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
+        val crop = framing.ratio?.let { wallpaperCropViewport(size.width, size.height, it.aspect, fit) }
+            ?: WallpaperPlacement(size.width, size.height, 0f, 0f)
+        val placement = wallpaperPlacement(
+            crop.width, crop.height, bitmap.width, bitmap.height,
+            fit = fit && framing.ratio == null, frame = framing,
         )
+        clipRect(crop.left, crop.top, crop.left + crop.width, crop.top + crop.height) {
+            drawImage(
+                image = bitmap,
+                dstOffset = IntOffset((crop.left + placement.left).roundToInt(), (crop.top + placement.top).roundToInt()),
+                dstSize = IntSize(placement.width.roundToInt().coerceAtLeast(1), placement.height.roundToInt().coerceAtLeast(1)),
+                alpha = alpha,
+            )
+        }
     }
 }
 
@@ -92,15 +101,15 @@ internal fun appBackgroundColor(): Color = when (LocalUiStyle.current) {
 }
 
 @Composable
-internal fun AppBackground(content: @Composable (hasWallpaper: Boolean) -> Unit) {
+internal fun AppBackground(contentModifier: Modifier = Modifier, content: @Composable (hasWallpaper: Boolean) -> Unit) {
     val prefs = AppearancePreferences.get(LocalContext.current)
     val orientation = currentWallpaperOrientation()
     val wallpaper = prefs.activeWallpaper(orientation)
     val bitmap = rememberAppearanceBitmap(wallpaper.filename)
     val baseColor = appBackgroundColor()
     val style = LocalUiStyle.current
-    val hasMiuixPages = style == UiStyle.Miuix || (style == UiStyle.Coui && LocalEnableBlur.current)
-    val wallpaperBackdrop = if (bitmap != null && hasMiuixPages && isRuntimeShaderSupported()) {
+    val needsMiuixBackdrop = style == UiStyle.Miuix || LocalEnableBlur.current
+    val wallpaperBackdrop = if (bitmap != null && needsMiuixBackdrop && isRuntimeShaderSupported()) {
         rememberLayerBackdrop()
     } else null
     val couiWallpaperBackdrop = if (bitmap != null && style == UiStyle.Coui &&
@@ -128,7 +137,7 @@ internal fun AppBackground(content: @Composable (hasWallpaper: Boolean) -> Unit)
             LocalWallpaperBackdrop provides wallpaperBackdrop,
             LocalCouiWallpaperBackdrop provides couiWallpaperBackdrop,
         ) {
-            content(bitmap != null)
+            Box(contentModifier.fillMaxSize()) { content(bitmap != null) }
         }
     }
 }

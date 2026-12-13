@@ -54,6 +54,8 @@ internal class AppearancePreferences private constructor(context: Context) {
         private set
     var startupAnimation by mutableStateOf(prefs.getBoolean("startup_animation", true))
         private set
+    var interfaceAnimation by mutableStateOf(prefs.getBoolean("interface_animation", true))
+        private set
     var themedIcon by mutableStateOf(prefs.getBoolean("themed_icon", true))
         private set
     var customIcons by mutableStateOf(prefs.getStringSet("custom_icons", emptySet()).orEmpty().sorted())
@@ -102,7 +104,9 @@ internal class AppearancePreferences private constructor(context: Context) {
             .putBoolean("home_background_fit$suffix", value.fit)
             .putFloat("wallpaper_zoom$suffix", value.framing.zoom)
             .putFloat("wallpaper_x$suffix", value.framing.x)
-            .putFloat("wallpaper_y$suffix", value.framing.y).apply()
+            .putFloat("wallpaper_y$suffix", value.framing.y)
+            .putInt("wallpaper_crop_width$suffix", value.framing.ratio?.width ?: 0)
+            .putInt("wallpaper_crop_height$suffix", value.framing.ratio?.height ?: 0).apply()
     }
 
     private fun readWallpaper(orientation: WallpaperOrientation): WallpaperOptions {
@@ -114,6 +118,10 @@ internal class AppearancePreferences private constructor(context: Context) {
                 prefs.getFloat("wallpaper_zoom$suffix", 1f).coerceIn(1f, 4f),
                 prefs.getFloat("wallpaper_x$suffix", 0f).coerceIn(-1f, 1f),
                 prefs.getFloat("wallpaper_y$suffix", 0f).coerceIn(-1f, 1f),
+                WallpaperRatio.create(
+                    prefs.getInt("wallpaper_crop_width$suffix", 0),
+                    prefs.getInt("wallpaper_crop_height$suffix", 0),
+                ),
             ),
         )
     }
@@ -138,6 +146,11 @@ internal class AppearancePreferences private constructor(context: Context) {
     fun updateStartupAnimation(enabled: Boolean) {
         startupAnimation = enabled
         prefs.edit().putBoolean("startup_animation", enabled).apply()
+    }
+
+    fun updateInterfaceAnimation(enabled: Boolean) {
+        interfaceAnimation = enabled
+        prefs.edit().putBoolean("interface_animation", enabled).apply()
     }
 
     fun updateCompactHome(compact: Boolean) {

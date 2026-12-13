@@ -52,16 +52,20 @@ import me.weishu.kernelsu.ui.component.WarningLevel
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceAction
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 import me.weishu.kernelsu.ui.screen.appearance.HomeDisplayItem
+import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
 import me.weishu.kernelsu.ui.screen.appearance.StatusStickerLayer
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.screen.appearance.hasAppWallpaper
 import me.weishu.kernelsu.ui.screen.appearance.homeInfoGroupsShown
 import me.weishu.kernelsu.ui.theme.isInDarkTheme
+import me.weishu.kernelsu.ui.theme.LocalEnableBlur
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.blur.blur
+import top.yukonga.miuix.kmp.blur.drawBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
@@ -364,9 +368,22 @@ internal fun DashboardNotice(
 }
 
 @Composable
-private fun Modifier.dashboardSurface(color: Color, click: (() -> Unit)? = null): Modifier =
-    clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = if (hasAppWallpaper()) 0.85f else 1f))
+private fun Modifier.dashboardSurface(color: Color, click: (() -> Unit)? = null): Modifier {
+    val shape = RoundedCornerShape(18.dp)
+    val backdrop = LocalWallpaperBackdrop.current.takeIf { LocalEnableBlur.current }
+    val fill = if (backdrop == null) {
+        Modifier.background(color.copy(alpha = if (hasAppWallpaper()) 0.85f else 1f))
+    } else {
+        Modifier.drawBackdrop(
+            backdrop = backdrop,
+            shape = { shape },
+            effects = { blur(14.dp.toPx(), 14.dp.toPx()) },
+            onDrawSurface = { drawRect(color.copy(alpha = 0.72f)) },
+        )
+    }
+    return clip(shape).then(fill)
         .then(if (click == null) Modifier else Modifier.clickable(role = Role.Button, onClick = click))
+}
 
 @Composable
 private fun DashboardTag(label: String, color: Color, overImage: Boolean) {
