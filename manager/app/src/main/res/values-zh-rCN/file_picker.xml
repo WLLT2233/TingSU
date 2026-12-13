@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_picker_system">系统文件</string>
+    <string name="file_picker_folder">选择文件夹</string>
+    <string name="file_picker_parent">上一级</string>
+    <string name="file_picker_hint">授权一个文件夹后可直接在这里浏览，也可以使用系统文件选择器。</string>
+    <string name="file_picker_directory">文件夹</string>
+    <string name="file_picker_loading">正在读取文件夹…</string>
+    <string name="file_picker_unreadable">无法读取此文件夹，请重新选择文件夹或使用系统文件选择器。</string>
+    <string name="file_picker_empty">没有符合条件的文件或文件夹。</string>
+</resources>

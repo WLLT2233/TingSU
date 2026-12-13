@@ -1,8 +1,6 @@
 package me.weishu.kernelsu.ui.screen.appearance
 
 import android.graphics.BitmapFactory
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,6 +57,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.component.ImportFileType
+import me.weishu.kernelsu.ui.component.rememberFloatingSingleFilePicker
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
@@ -202,8 +202,8 @@ internal fun StickerEditor(prefs: AppearancePreferences, state: HomeUiState, not
     val scope = rememberCoroutineScope()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
-    val addSticker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null && prefs.stickers.size < AppearancePreferences.MAX_STICKERS && !importing) scope.launch {
+    val addSticker = rememberFloatingSingleFilePicker(R.string.appearance_add_sticker, ImportFileType.Image) { uri ->
+        if (prefs.stickers.size < AppearancePreferences.MAX_STICKERS && !importing) scope.launch {
             importing = true
             try {
                 val name = withContext(Dispatchers.IO) { runCatching { importSticker(context, uri) }.getOrNull() }
@@ -228,9 +228,9 @@ internal fun StickerEditor(prefs: AppearancePreferences, state: HomeUiState, not
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppearanceCopy(stringResource(R.string.appearance_stickers), title = true)
             AppearanceCopy(stringResource(R.string.appearance_sticker_summary, stickers.size))
-            Box(
-                Modifier.fillMaxWidth()
-                    .pointerInput(activeSticker?.filename) {
+            HomeStatusHero(
+                state,
+                modifier = Modifier.pointerInput(activeSticker?.filename) {
                         val target = activeSticker?.filename ?: return@pointerInput
                         detectTransformGestures { _, pan, zoom, rotate ->
                             if (size.width <= 0 || size.height <= 0) return@detectTransformGestures
@@ -243,10 +243,8 @@ internal fun StickerEditor(prefs: AppearancePreferences, state: HomeUiState, not
                                 )
                             }, persist = false)
                         }
-                    }
-            ) {
-                HomeStatusHero(state)
-            }
+                    },
+            )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 stickers.forEachIndexed { index, sticker ->
                     val isSelected = sticker.filename == activeSticker?.filename
@@ -269,7 +267,7 @@ internal fun StickerEditor(prefs: AppearancePreferences, state: HomeUiState, not
                 }, prefs::persistStickers, 0f..50f)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                AppearanceAction(stringResource(R.string.appearance_add_sticker), onClick = { addSticker.launch("image/*") },
+                AppearanceAction(stringResource(R.string.appearance_add_sticker), onClick = addSticker,
                     enabled = !importing && stickers.size < AppearancePreferences.MAX_STICKERS)
                 AppearanceAction(stringResource(R.string.appearance_remove_sticker), onClick = {
                     val name = activeSticker?.filename ?: return@AppearanceAction

@@ -2,8 +2,6 @@ package me.weishu.kernelsu.ui.screen.appearance
 
 import android.os.Build
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +44,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.component.ImportFileType
+import me.weishu.kernelsu.ui.component.rememberFloatingSingleFilePicker
 import io.github.suqi8.coui.kmp.basic.Icon as CouiIcon
 import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
 import io.github.suqi8.coui.kmp.basic.Scaffold as CouiScaffold
@@ -201,8 +201,8 @@ internal fun AppearanceIconScreen() {
     val scope = rememberCoroutineScope()
     var importing by remember { mutableStateOf(false) }
     fun notify(id: Int) { Toast.makeText(context, id, Toast.LENGTH_SHORT).show() }
-    val importZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && !importing) scope.launch {
+    val importZip = rememberFloatingSingleFilePicker(R.string.appearance_import_icons, ImportFileType.Zip) { uri ->
+        if (!importing) scope.launch {
             importing = true
             try {
                 val remaining = AppearancePreferences.MAX_CUSTOM_ICONS - prefs.customIcons.size
@@ -241,9 +241,7 @@ internal fun AppearanceIconScreen() {
         item { AppearancePanel {
             val enabled = !importing && prefs.customIcons.size < AppearancePreferences.MAX_CUSTOM_ICONS
             AppearanceChoice(stringResource(R.string.appearance_import_icons), stringResource(R.string.appearance_import_icons_summary),
-                enabled = enabled, onClick = {
-                    importZip.launch(arrayOf("application/zip", "application/x-zip", "application/x-zip-compressed", "application/octet-stream"))
-                })
+                enabled = enabled, onClick = importZip)
         } }
         item { AppearancePanel {
             if (prefs.customIcons.isEmpty()) AppearanceChoice(stringResource(R.string.appearance_no_icons))

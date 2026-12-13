@@ -2,6 +2,7 @@ package me.weishu.kernelsu.ui.screen.superuser
 
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,12 +101,13 @@ fun SuperUserPager(
     )
 
     when (LocalUiStyle.current) {
-        UiStyle.Coui -> SuperUserPagerCoui(uiState, actions, bottomInnerPadding)
-        UiStyle.Miuix -> SuperUserPagerMiuix(
-            uiState = uiState,
-            actions = actions,
-            bottomInnerPadding = bottomInnerPadding,
-        )
+        UiStyle.Coui, UiStyle.Miuix -> CompositionLocalProvider(LocalUiStyle provides UiStyle.Miuix) {
+            SuperUserPagerMiuix(
+                uiState = uiState,
+                actions = actions,
+                bottomInnerPadding = bottomInnerPadding,
+            )
+        }
 
         UiStyle.Material -> SuperUserPagerMaterial(
             uiState = uiState,

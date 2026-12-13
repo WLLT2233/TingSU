@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -29,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -52,10 +56,14 @@ import me.weishu.kernelsu.ui.screen.appearance.StatusStickerLayer
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.screen.appearance.hasAppWallpaper
 import me.weishu.kernelsu.ui.screen.appearance.homeInfoGroupsShown
+import me.weishu.kernelsu.ui.theme.isInDarkTheme
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 private data class DashboardColors(
     val surface: Color, val text: Color, val secondary: Color, val accent: Color,
@@ -86,30 +94,59 @@ internal fun HomeDashboard(
 ) {
     val prefs = AppearancePreferences.get(LocalContext.current)
     val spacing = if (prefs.compactHome) 6.dp else 12.dp
+    val updates = homeUpdateNotices(state, actions, prefs.hideNotices)
+    val working = state.ksuVersion != null
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
         if (showTitle) {
             DashboardText(appearanceLabel(R.string.app_name), 32, dashboardColors().text, Modifier.padding(horizontal = 6.dp))
         }
-        HomeStatusHero(state, actions)
+        HomeStatusHero(state, actions, updates = if (working) updates else emptyList())
         DashboardStats(state, actions, prefs)
-        HomeWarnings(state, actions, prefs)
+        HomeWarnings(state, actions, updates = if (working) emptyList() else updates)
         DashboardInformation(state.systemInfo, prefs.homeDisplay, spacing)
     }
 }
 
 @Composable
-internal fun HomeStatusHero(state: HomeUiState, actions: HomeActions? = null) {
+internal fun HomeStatusHero(
+    state: HomeUiState,
+    actions: HomeActions? = null,
+    modifier: Modifier = Modifier,
+    updates: List<HomeUpdateNotice> = emptyList(),
+) {
     val prefs = AppearancePreferences.get(LocalContext.current)
     val colors = dashboardColors()
     val working = state.ksuVersion != null
     val supported = state.kernelVersion.isGKI()
-    val statusColor = if (working) colors.success else colors.error
+    val style = LocalUiStyle.current
+    val square = working && style == UiStyle.Miuix
+    val landscape = isLandscapeWindow()
+    val dynamicMiuix = square && MiuixTheme.isDynamicColor
+    val statusColor = when {
+        dynamicMiuix -> MiuixTheme.colorScheme.primary
+        working -> colors.success
+        else -> colors.error
+    }
     val hasWallpaper = hasAppWallpaper()
-    val heroInk = if (hasWallpaper) Color.White else colors.heroText
-    val heroWash = if (hasWallpaper) Color(0xFF10141B) else colors.hero
+    val heroInk = when {
+        hasWallpaper -> Color.White
+        dynamicMiuix -> MiuixTheme.colorScheme.onSecondaryContainerVariant
+        square -> MiuixTheme.colorScheme.onSurfaceContainer
+        else -> colors.heroText
+    }
+    val statusWash = when {
+        dynamicMiuix -> MiuixTheme.colorScheme.secondaryContainerVariant
+        square -> if (isInDarkTheme()) Color(0xFF1A3825) else Color(0xFFDFFAE4)
+        else -> colors.hero
+    }
+    val heroWash = when {
+        !hasWallpaper -> statusWash
+        square -> lerp(Color(0xFF10141B), statusWash, if (isInDarkTheme()) 0.65f else 0.14f)
+        else -> Color(0xFF10141B)
+    }
     val heroHeight = when {
         prefs.compactHome -> 112.dp
-        isLandscapeWindow() -> 132.dp
+        landscape -> 132.dp
         else -> 184.dp
     }
     val title = when {
@@ -123,43 +160,109 @@ internal fun HomeStatusHero(state: HomeUiState, actions: HomeActions? = null) {
         else -> stringResource(R.string.home_unsupported_reason)
     }
     val install = actions?.onInstallClick?.takeUnless { state.isLateLoadMode }
-    Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-            .background(Brush.verticalGradient(listOf(
+    val cardSize = if (square) {
+        Modifier.widthIn(max = if (landscape) 280.dp else 440.dp).fillMaxWidth().aspectRatio(1f)
+    } else Modifier.fillMaxWidth()
+    val cardFill = if (square && !hasWallpaper) {
+        Modifier.background(heroWash)
+    } else {
+        Modifier.background(
+            Brush.verticalGradient(listOf(
                 heroWash.copy(alpha = if (hasWallpaper) 0.30f else 1f),
                 heroWash.copy(alpha = if (hasWallpaper) 0.82f else 0.92f),
-            )))
-            .then(if (install == null) Modifier else Modifier.clickable(role = Role.Button, onClick = install)),
-    ) {
-        StatusStickerLayer {
-            Box(Modifier.matchParentSize()) {
-                DashboardIcon(
-                    if (working) Icons.Rounded.CheckCircleOutline else Icons.Rounded.ErrorOutline,
-                    statusColor.copy(alpha = if (hasWallpaper) 0.72f else 0.58f),
-                    Modifier.align(Alignment.BottomEnd).offset(14.dp, 15.dp)
-                        .size(if (heroHeight < 150.dp) 96.dp else 126.dp),
-                )
-            }
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = heroHeight)
-                    .padding(start = 18.dp, end = 48.dp, top = 14.dp, bottom = 16.dp),
-            ) {
-                if (working) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        state.lkmMode?.let { DashboardTag(if (it) "LKM" else "GKI", heroInk, hasWallpaper) }
-                        if (state.showCustomLkmBadge) DashboardTag(appearanceLabel(R.string.home_lkm_custom), heroInk, hasWallpaper)
-                        val warningInk = if (hasWallpaper) Color(0xFFFFC4BF) else colors.error
-                        if (state.isSafeMode) DashboardTag(appearanceLabel(R.string.safe_mode), warningInk, hasWallpaper)
-                        if (state.isLateLoadMode) DashboardTag(stringResource(R.string.jailbreak_mode), warningInk, hasWallpaper)
+            )),
+        )
+    }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        DashboardHeroFrame(cardSize.then(modifier), cardFill, tilted = working && style != UiStyle.Material, onClick = install) {
+            StatusStickerLayer {
+                Box(Modifier.matchParentSize()) {
+                    DashboardIcon(
+                        if (working) Icons.Rounded.CheckCircleOutline else Icons.Rounded.ErrorOutline,
+                        statusColor.copy(alpha = if (hasWallpaper) 0.72f else 0.58f),
+                        Modifier.align(Alignment.BottomEnd).offset(14.dp, 15.dp)
+                            .size(if (square) 144.dp else if (heroHeight < 150.dp) 96.dp else 126.dp),
+                    )
+                }
+                Column(
+                    Modifier.fillMaxWidth()
+                        .then(if (square) Modifier.fillMaxHeight() else Modifier.heightIn(min = heroHeight))
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                ) {
+                    if (working) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            FlowRow(
+                                Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                state.lkmMode?.let { DashboardTag(if (it) "LKM" else "GKI", heroInk, hasWallpaper) }
+                                if (state.showCustomLkmBadge) DashboardTag(appearanceLabel(R.string.home_lkm_custom), heroInk, hasWallpaper)
+                                val warningInk = if (hasWallpaper) Color(0xFFFFC4BF) else colors.error
+                                if (state.isSafeMode) DashboardTag(appearanceLabel(R.string.safe_mode), warningInk, hasWallpaper)
+                                if (state.isLateLoadMode) DashboardTag(stringResource(R.string.jailbreak_mode), warningInk, hasWallpaper)
+                            }
+                            updates.forEach { update -> DashboardUpdateIcon(update, heroInk, hasWallpaper) }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp).weight(1f))
+                    Column(Modifier.padding(end = 30.dp)) {
+                        DashboardText(title, if (!square && heroHeight < 150.dp) 24 else 30, heroInk, weight = FontWeight.SemiBold)
+                        DashboardText(description, 14, heroInk.copy(alpha = 0.9f))
+                        if (!working && supported && state.isSELinuxPermissive && actions != null) {
+                            AppearanceAction(stringResource(R.string.home_jailbreak), actions.onJailbreakClick)
+                        }
                     }
                 }
-                Spacer(Modifier.height(8.dp).weight(1f))
-                DashboardText(title, if (heroHeight < 150.dp) 24 else 30, heroInk, weight = FontWeight.SemiBold)
-                DashboardText(description, 14, heroInk.copy(alpha = 0.9f))
-                if (!working && supported && state.isSELinuxPermissive && actions != null) {
-                    AppearanceAction(stringResource(R.string.home_jailbreak), actions.onJailbreakClick)
-                }
             }
+        }
+    }
+}
+
+@Composable
+private fun DashboardHeroFrame(
+    modifier: Modifier,
+    background: Modifier,
+    tilted: Boolean,
+    onClick: (() -> Unit)?,
+    content: @Composable () -> Unit,
+) {
+    if (tilted) {
+        Card(
+            modifier = modifier,
+            cornerRadius = 22.dp,
+            colors = CardDefaults.defaultColors(color = Color.Transparent),
+            onClick = onClick,
+            showIndication = onClick != null,
+            pressFeedbackType = PressFeedbackType.Tilt,
+        ) {
+            Box(Modifier.fillMaxWidth().then(background)) { content() }
+        }
+    } else {
+        Box(
+            modifier.clip(RoundedCornerShape(22.dp)).then(background)
+                .then(if (onClick == null) Modifier else Modifier.clickable(
+                    onClickLabel = stringResource(R.string.install),
+                    role = Role.Button,
+                    onClick = onClick,
+                )),
+        ) { content() }
+    }
+}
+
+@Composable
+private fun DashboardUpdateIcon(update: HomeUpdateNotice, color: Color, overImage: Boolean) {
+    Box(
+        Modifier.size(48.dp).clip(CircleShape)
+            .then(if (update.onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = update.onClick)),
+        contentAlignment = Alignment.Center,
+    ) {
+        val badge = if (overImage) Color.Black.copy(alpha = 0.58f) else color.copy(alpha = 0.13f)
+        Box(Modifier.size(40.dp).background(badge, CircleShape), contentAlignment = Alignment.Center) {
+            DashboardIcon(update.icon, color, Modifier.size(22.dp), contentDescription = update.message)
         }
     }
 }
@@ -287,10 +390,10 @@ private fun DashboardText(
 }
 
 @Composable
-private fun DashboardIcon(icon: ImageVector, color: Color, modifier: Modifier) {
+private fun DashboardIcon(icon: ImageVector, color: Color, modifier: Modifier, contentDescription: String? = null) {
     when (LocalUiStyle.current) {
-        UiStyle.Coui -> CouiIcon(icon, null, modifier, tint = color)
-        UiStyle.Miuix -> MiuixIcon(icon, null, modifier, tint = color)
-        UiStyle.Material -> androidx.compose.material3.Icon(icon, null, modifier, tint = color)
+        UiStyle.Coui -> CouiIcon(icon, contentDescription, modifier, tint = color)
+        UiStyle.Miuix -> MiuixIcon(icon, contentDescription, modifier, tint = color)
+        UiStyle.Material -> androidx.compose.material3.Icon(icon, contentDescription, modifier, tint = color)
     }
 }

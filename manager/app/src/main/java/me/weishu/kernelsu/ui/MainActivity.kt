@@ -417,7 +417,7 @@ fun MainScreen(
         PagerInterceptionMode.Native
     }
     val interceptPagerGestures = pagerMode == PagerInterceptionMode.CrossAxis
-    val userScrollEnabled = isFullFeatured || isPreview
+    val userScrollEnabled = destinations.size > 1
 
     val enableNavigationBadge = LocalEnableNavigationBadge.current
     val badgeEnabled = enableNavigationBadge && isFullFeatured

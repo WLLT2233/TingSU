@@ -5,8 +5,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -124,6 +122,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.component.ImportFileType
+import me.weishu.kernelsu.ui.component.rememberFloatingFilePicker
+import me.weishu.kernelsu.ui.component.rememberFloatingSingleFilePicker
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.data.model.Module
 import me.weishu.kernelsu.data.model.ModuleUpdateInfo
@@ -215,10 +216,10 @@ fun ModulePagerMaterial(
         showShortcutDialog.value = true
     }
 
-    val pickShortcutIconLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+    val pickShortcutIcon = rememberFloatingSingleFilePicker(
+        R.string.module_shortcut_icon_pick, ImportFileType.Image,
     ) { uri ->
-        shortcutState.updateIconUri(uri?.toString())
+        shortcutState.updateIconUri(uri.toString())
     }
 
     fun onModuleAddShortcut(module: Module, type: ShortcutType) {
@@ -359,13 +360,13 @@ fun ModulePagerMaterial(
         },
         floatingActionButton = {
             val moduleInstall = stringResource(R.string.module_install)
-            val selectZipLauncher = rememberLauncherForActivityResult(
-                ActivityResultContracts.GetMultipleContents(), actions.onOpenFlash
+            val selectZip = rememberFloatingFilePicker(
+                R.string.module_install, ImportFileType.Zip, multiple = true, onPicked = actions.onOpenFlash,
             )
             SmallExtendedFloatingActionButton(
                 modifier = Modifier.padding(bottom = bottomInnerPadding),
                 expanded = fabExpanded,
-                onClick = { actions.onInstallClick { selectZipLauncher.launch("application/zip") } },
+                onClick = { actions.onInstallClick(selectZip) },
                 icon = { Icon(Icons.Filled.Add, moduleInstall) },
                 text = { Text(text = moduleInstall) },
             )
@@ -437,7 +438,7 @@ fun ModulePagerMaterial(
         show = showShortcutDialog.value,
         shortcutState = shortcutState,
         onDismiss = { showShortcutDialog.value = false },
-        onPickShortcutIcon = { pickShortcutIconLauncher.launch("image/*") },
+        onPickShortcutIcon = pickShortcutIcon,
         onDeleteShortcut = {
             shortcutState.deleteShortcut(context)
             showShortcutDialog.value = false

@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -239,14 +240,15 @@ fun ModulePager(
 
     val confirm = uiState.confirmDialogState.takeIf { moduleActionsAllowed }
     when (style) {
-        UiStyle.Coui -> ModulePagerCoui(uiState, confirm, viewModel.moduleEvent, actions, bottomInnerPadding)
-        UiStyle.Miuix -> ModulePagerMiuix(
-            uiState = uiState,
-            confirmDialogState = confirm,
-            moduleEvent = viewModel.moduleEvent,
-            actions = actions,
-            bottomInnerPadding = bottomInnerPadding,
-        )
+        UiStyle.Coui, UiStyle.Miuix -> CompositionLocalProvider(LocalUiStyle provides UiStyle.Miuix) {
+            ModulePagerMiuix(
+                uiState = uiState,
+                confirmDialogState = confirm,
+                moduleEvent = viewModel.moduleEvent,
+                actions = actions,
+                bottomInnerPadding = bottomInnerPadding,
+            )
+        }
 
         UiStyle.Material -> ModulePagerMaterial(
             uiState = uiState,

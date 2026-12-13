@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_picker_system">System files</string>
+    <string name="file_picker_folder">Choose folder</string>
+    <string name="file_picker_parent">Parent folder</string>
+    <string name="file_picker_hint">Choose a folder to browse here, or select a file using the system picker.</string>
+    <string name="file_picker_directory">Folder</string>
+    <string name="file_picker_loading">Reading folder…</string>
+    <string name="file_picker_unreadable">This folder is unavailable. Choose another folder or use the system picker.</string>
+    <string name="file_picker_empty">No matching files or folders.</string>
+</resources>

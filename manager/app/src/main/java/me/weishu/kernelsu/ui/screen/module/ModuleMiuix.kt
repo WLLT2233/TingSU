@@ -9,8 +9,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -84,6 +82,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.component.ImportFileType
+import me.weishu.kernelsu.ui.component.rememberFloatingFilePicker
+import me.weishu.kernelsu.ui.component.rememberFloatingSingleFilePicker
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.data.model.Module
 import me.weishu.kernelsu.data.model.ModuleUpdateInfo
@@ -191,10 +192,10 @@ fun ModulePagerMiuix(
     val shortcutState = rememberModuleShortcutState(context)
     val showShortcutDialog = remember { mutableStateOf(false) }
 
-    val pickShortcutIconLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+    val pickShortcutIcon = rememberFloatingSingleFilePicker(
+        R.string.module_shortcut_icon_pick, ImportFileType.Image,
     ) { uri ->
-        shortcutState.updateIconUri(uri?.toString())
+        shortcutState.updateIconUri(uri.toString())
     }
 
     LaunchedEffect(confirmDialogState) {
@@ -318,8 +319,8 @@ fun ModulePagerMiuix(
                 val confirmTitle = stringResource(R.string.module)
                 var zipUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
                 val confirmDialog = rememberConfirmDialog(onConfirm = { actions.onOpenFlash(zipUris) })
-                val selectZipLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.GetMultipleContents()
+                val selectZip = rememberFloatingFilePicker(
+                    R.string.module_install, ImportFileType.Zip, multiple = true,
                 ) { uris ->
                     if (uris.size == 1) {
                         actions.onOpenFlash(uris)
@@ -332,7 +333,7 @@ fun ModulePagerMiuix(
                 GlassFloatingActionButton(
                     backdrop = backdrop,
                     modifier = Modifier.padding(bottom = bottomInnerPadding + 20.dp, end = 20.dp),
-                    onClick = { actions.onInstallClick { selectZipLauncher.launch("application/zip") } },
+                    onClick = { actions.onInstallClick(selectZip) },
                     content = {
                         Icon(
                             Icons.Rounded.Add,
@@ -461,7 +462,7 @@ fun ModulePagerMiuix(
         show = showShortcutDialog.value,
         onDismissRequest = { showShortcutDialog.value = false },
         shortcutState = shortcutState,
-        onPickShortcutIcon = { pickShortcutIconLauncher.launch("image/*") },
+        onPickShortcutIcon = pickShortcutIcon,
         onDeleteShortcut = {
             shortcutState.deleteShortcut(context)
             showShortcutDialog.value = false

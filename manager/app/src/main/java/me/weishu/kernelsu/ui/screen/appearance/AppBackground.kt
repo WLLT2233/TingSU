@@ -99,7 +99,8 @@ internal fun AppBackground(content: @Composable (hasWallpaper: Boolean) -> Unit)
     val bitmap = rememberAppearanceBitmap(wallpaper.filename)
     val baseColor = appBackgroundColor()
     val style = LocalUiStyle.current
-    val wallpaperBackdrop = if (bitmap != null && style == UiStyle.Miuix && isRuntimeShaderSupported()) {
+    val hasMiuixPages = style == UiStyle.Miuix || (style == UiStyle.Coui && LocalEnableBlur.current)
+    val wallpaperBackdrop = if (bitmap != null && hasMiuixPages && isRuntimeShaderSupported()) {
         rememberLayerBackdrop()
     } else null
     val couiWallpaperBackdrop = if (bitmap != null && style == UiStyle.Coui &&
@@ -110,11 +111,9 @@ internal fun AppBackground(content: @Composable (hasWallpaper: Boolean) -> Unit)
     } else null
     Box(Modifier.fillMaxSize().background(baseColor)) {
         if (bitmap != null) {
-            val capture = when {
-                couiWallpaperBackdrop != null -> Modifier.couiLayerBackdrop(couiWallpaperBackdrop)
-                wallpaperBackdrop != null -> Modifier.layerBackdrop(wallpaperBackdrop)
-                else -> Modifier
-            }
+            val capture = Modifier
+                .then(if (couiWallpaperBackdrop != null) Modifier.couiLayerBackdrop(couiWallpaperBackdrop) else Modifier)
+                .then(if (wallpaperBackdrop != null) Modifier.layerBackdrop(wallpaperBackdrop) else Modifier)
             Box(Modifier.matchParentSize().then(capture).background(baseColor)) {
                 WallpaperImage(
                     bitmap, modifier = Modifier.matchParentSize(),

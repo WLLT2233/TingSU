@@ -1,10 +1,6 @@
 package me.weishu.kernelsu.ui.screen.install
 
-import android.app.Activity
-import android.content.Intent
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +20,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.component.ImportFileType
+import me.weishu.kernelsu.ui.component.rememberFloatingSingleFilePicker
 import me.weishu.kernelsu.getKernelVersion
 import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
@@ -194,28 +192,16 @@ fun InstallScreen() {
         onDismiss = { downloadDialogShown = false }
     )
 
-    val selectLkmLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) {
-        if (it.resultCode == Activity.RESULT_OK) {
-            it.data?.data?.let { uri ->
-                if (isKoFile(context, uri)) {
-                    lkmSelection = LkmSelection.LkmUri(uri)
-                } else {
-                    lkmSelection = LkmSelection.KmiNone
-                    showMessage(resources.getString(R.string.install_only_support_ko_file))
-                }
-            }
+    val selectLkm = rememberFloatingSingleFilePicker(R.string.install_upload_lkm_file, ImportFileType.Lkm) { uri ->
+        if (isKoFile(context, uri)) {
+            lkmSelection = LkmSelection.LkmUri(uri)
+        } else {
+            lkmSelection = LkmSelection.KmiNone
+            showMessage(resources.getString(R.string.install_only_support_ko_file))
         }
     }
-    val selectImageLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) {
-        if (it.resultCode == Activity.RESULT_OK) {
-            it.data?.data?.let { uri ->
-                installMethod = InstallMethod.SelectFile(uri, summary = if (isGkiDevice) selectFileTip else selectFileTipNoGki)
-            }
-        }
+    val selectImage = rememberFloatingSingleFilePicker(R.string.select_file, ImportFileType.BootImage) { uri ->
+        installMethod = InstallMethod.SelectFile(uri, summary = if (isGkiDevice) selectFileTip else selectFileTipNoGki)
     }
 
     val state = InstallUiState(
@@ -241,12 +227,8 @@ fun InstallScreen() {
         onBack = dropUnlessResumed { navigator.pop() },
         onSelectMethod = { method -> installMethod = method },
         onDownloadFile = { downloadDialogShown = true },
-        onSelectBootImage = {
-            selectImageLauncher.launch(Intent(Intent.ACTION_GET_CONTENT).apply { type = "application/octet-stream" })
-        },
-        onUploadLkm = {
-            selectLkmLauncher.launch(Intent(Intent.ACTION_GET_CONTENT).apply { type = "application/octet-stream" })
-        },
+        onSelectBootImage = selectImage,
+        onUploadLkm = selectLkm,
         onClearLkm = { lkmSelection = LkmSelection.KmiNone },
         onSelectPartition = { index ->
             hasCustomSelected = true

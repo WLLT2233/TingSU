@@ -1,8 +1,6 @@
 package me.weishu.kernelsu.ui.screen.appearance
 
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -35,6 +33,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.component.ImportFileType
+import me.weishu.kernelsu.ui.component.rememberFloatingSingleFilePicker
 import kotlin.math.roundToInt
 
 @Composable
@@ -101,8 +101,8 @@ private fun WallpaperSlotControls(prefs: AppearancePreferences, orientation: Wal
         if (orientation == WallpaperOrientation.Landscape) R.string.wallpaper_landscape else R.string.wallpaper_portrait,
     )
     val wallpaper = prefs.wallpaper(orientation)
-    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null || importing) return@rememberLauncherForActivityResult
+    val pickImage = rememberFloatingSingleFilePicker(R.string.appearance_choose_background, ImportFileType.Wallpaper) { uri ->
+        if (importing) return@rememberFloatingSingleFilePicker
         scope.launch {
             importing = true
             var imported: String? = null
@@ -141,9 +141,7 @@ private fun WallpaperSlotControls(prefs: AppearancePreferences, orientation: Wal
             }, summary = stringResource(R.string.appearance_background_fit_summary))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            AppearanceAction(stringResource(R.string.appearance_choose_background), enabled = !importing, onClick = {
-                pickImage.launch(arrayOf("image/png", "image/jpeg", "image/webp"))
-            })
+            AppearanceAction(stringResource(R.string.appearance_choose_background), pickImage, enabled = !importing)
             if (wallpaper.filename != null) {
                 AppearanceAction(stringResource(R.string.wallpaper_crop), { cropping = true }, enabled = !importing)
                 AppearanceAction(

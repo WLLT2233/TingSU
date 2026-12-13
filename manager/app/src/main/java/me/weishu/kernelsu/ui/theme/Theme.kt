@@ -6,6 +6,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.materialkolor.dynamiccolor.ColorSpec
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.COUIThemeColor
@@ -151,12 +152,27 @@ private fun CouiKernelSUTheme(settings: AppSettings, content: @Composable () -> 
     val dark = isInDarkTheme()
     // COUI 2.1.0's seed calculator uses MaterialKolor 5. Reuse the app's
     // MaterialKolor 6 palette and apply its accent through COUI's own color tokens.
-    val accent = if (settings.colorMode.isMonet) MiuixTheme.colorScheme.primary else null
+    val accent = if (settings.colorMode.isMonet) MiuixTheme.colorScheme.primary
+        else if (dark) Color(0xFF82B7FA) else Color(0xFF2469C1)
     val pureBlack = dark && settings.colorMode.isMonet && settings.miuixPureBlack
     val colors = remember(dark, accent, pureBlack) {
         val base = if (dark) couiDarkScheme() else couiLightScheme()
-        val themed = if (accent != null) base.withThemeColor(COUIThemeColor.fromColor(accent)) else base
-        if (pureBlack) themed.copy(background = Color.Black, backgroundWithCard = Color.Black) else themed
+        val themed = base.withThemeColor(COUIThemeColor.fromColor(accent))
+        val page = when {
+            pureBlack -> Color.Black
+            dark -> Color(0xFF171A20)
+            else -> Color(0xFFF3F5F8)
+        }
+        val card = if (dark) Color(0xFF23272F) else Color.White
+        themed.copy(
+            background = page,
+            backgroundWithCard = page,
+            surface = card,
+            card = card,
+            cardBackground = card,
+            bottomBar = card,
+            containerTheme = lerp(card, accent, if (dark) 0.17f else 0.11f),
+        )
     }
     COUITheme(colors = colors, content = content)
 }
