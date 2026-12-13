@@ -66,3 +66,9 @@ class VersionTest(unittest.TestCase):
                 self.assertEqual(select_tag(self.seed, self.sha, [*tags, stable], pushed_tag=stable), stable)
                 self.assertEqual(select_tag(self.seed, self.sha, tags, test=True),
                                  f'test/{previous}-026-{self.sha}')
+
+    def test_failed_build_reserves_only_the_serial(self):
+        failed = f'v0.0.2-014-{self.sha}'
+        tags = ['v0.0.1-013-225b03be5cd8', failed, f'failed-release/{failed}']
+        self.assertEqual(select_tag(self.seed, self.sha, tags), f'v0.0.2-015-{self.sha}')
+        self.assertEqual(select_tag(self.seed, self.sha, tags, preview=True), f'v0.0.1-015-{self.sha}')

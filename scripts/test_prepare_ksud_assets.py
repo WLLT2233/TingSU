@@ -79,3 +79,21 @@ class AssetMatrixTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_split_ddk_module_without_generation_uses_exact_patch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            module = Path(directory) / "android17-6.18-kg6_kernelsu.ko"
+            signature = "a" * 64
+            for release, valid in (
+                (b"6.18.65", True), (b"6.18.65-4k", True), (b"6.18.650", False),
+                (b"6.18.32", False), (b"6.18.65-android17-5", False),
+            ):
+                with self.subTest(release=release):
+                    module.write_bytes(arm64_module_bytes("ft.ting", signature).replace(
+                        b"5.10.100-android12-1", release
+                    ))
+                    if valid:
+                        assets.validate_elf(module, "aarch64", "android17-6.18-kg6", signature, "ft.ting")
+                    else:
+                        with self.assertRaisesRegex(ValueError, "expected KMI generation 6"):
+                            assets.validate_elf(module, "aarch64", "android17-6.18-kg6", signature, "ft.ting")

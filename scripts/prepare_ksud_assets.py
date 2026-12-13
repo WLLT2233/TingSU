@@ -22,6 +22,9 @@ KMIS = (
 )
 MACHINES = {"aarch64": 183, "x86_64": 62, "riscv64": 243}
 BIN_DIR = Path(__file__).resolve().parents[1] / "userspace" / "ksud" / "bin"
+# DDK 20261202 module releases may omit the Android generation in vermagic.
+# Check the exact kernel patch version from the pinned DDK in that case.
+SPLIT_DDK_PATCHES = {"android17-6.18-kg5": b"6.18.32", "android17-6.18-kg6": b"6.18.65"}
 
 
 def validate_elf(
@@ -46,7 +49,12 @@ def validate_elf(
         if generation:
             expected = generation[0].removeprefix("kg")
             actual = re.search(rb"-android\d+-(\d+)(?:-|\+|\s|$)", vermagic[1])
-            if not actual or actual[1] != expected.encode():
+            build_version = re.match(rb"\d+\.\d+\.\d+(?=-|\+|\s|$)", vermagic[1])
+            if actual:
+                correct_generation = actual[1] == expected.encode()
+            else:
+                correct_generation = build_version is not None and build_version[0] == SPLIT_DDK_PATCHES.get(kmi)
+            if not correct_generation:
                 raise ValueError(f"{path}: expected KMI generation {expected} in vermagic")
         manager = re.search(rb"welcome to KernelSU version [0-9]+, package name ([^\n\x00]*)\n\x00", data)
         if not manager or manager[1] != package_name.encode():

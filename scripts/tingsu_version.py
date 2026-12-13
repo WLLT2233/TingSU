@@ -10,6 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TEST_PREFIX = 'test/'
 # Records an already delivered local APK without starting a remote build.
 LOCAL_TEST_PREFIX = 'local-test/'
+# Reserves a serial for an unpublished CI attempt without advancing the stable version.
+FAILED_RELEASE_PREFIX = 'failed-release/'
 
 
 def git(*args):
@@ -25,17 +27,19 @@ def select_tag(seed, revision, tags, pushed_tag=None, preview=False, test=False)
     latest = 0
     current = None
     stable_series = None
+    abandoned = {tag.removeprefix(FAILED_RELEASE_PREFIX) for tag in tags if tag.startswith(FAILED_RELEASE_PREFIX)}
     for tag in tags:
-        if tag == pushed_tag:
+        if tag == pushed_tag or tag in abandoned:
             continue
-        name = tag.removeprefix(TEST_PREFIX).removeprefix(LOCAL_TEST_PREFIX)
+        name = tag.removeprefix(TEST_PREFIX).removeprefix(LOCAL_TEST_PREFIX).removeprefix(FAILED_RELEASE_PREFIX)
         found = pattern.fullmatch(name)
         if not found:
             continue
         series = tuple(map(int, found.groups()[:3]))
         number = int(found[4])
         latest = max(latest, number)
-        if found[5] == revision and (current is None or number > current[0]):
+        if (not tag.startswith(FAILED_RELEASE_PREFIX) and found[5] == revision
+                and (current is None or number > current[0])):
             current = (number, name)
         if tag == name and (stable_series is None or series > stable_series):
             stable_series = series
