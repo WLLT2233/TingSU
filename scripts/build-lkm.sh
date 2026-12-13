@@ -31,7 +31,7 @@ for kmi in $kmis; do
         --mount "type=bind,source=$repo,target=/source,readonly" \
         --mount "type=bind,source=$output,target=/out" \
         --env TINGSU_VERSION_BASE --env KSU_EXPECTED_SIZE --env KSU_EXPECTED_HASH \
-        --entrypoint /bin/bash "ghcr.io/ylarod/ddk-min:$kmi-${DDK_RELEASE:-20260828}" \
+        --entrypoint /bin/bash "ghcr.io/ylarod/ddk-min:$kmi-${DDK_RELEASE:-20261202}" \
         -euc '
             git config --global --add safe.directory /source
             git clone --no-local --reference /source --no-checkout /source /tmp/tingsu

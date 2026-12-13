@@ -49,7 +49,8 @@ class AssetMatrixTests(unittest.TestCase):
             ):
                 self.assertEqual(assets.main(), 1)
             self.assertIn("android15-6.6_kernelsu.ko", errors.getvalue())
-            self.assertIn("android17-6.18_kernelsu.ko", errors.getvalue())
+            self.assertIn("android17-6.18-kg5_kernelsu.ko", errors.getvalue())
+            self.assertIn("android17-6.18-kg6_kernelsu.ko", errors.getvalue())
             self.assertEqual(list((bin_dir / "aarch64").iterdir()), [])
 
     def test_pr_module_requires_exact_manager_package_even_with_matching_certificate(self):
@@ -63,6 +64,17 @@ class AssetMatrixTests(unittest.TestCase):
                         assets.validate_elf(module, "aarch64", "android12-5.10", signature, "ft.ting.pr")
             module.write_bytes(arm64_module_bytes("ft.ting.pr", signature))
             assets.validate_elf(module, "aarch64", "android12-5.10", signature, "ft.ting.pr")
+
+    def test_split_module_must_match_the_requested_generation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            module = Path(directory) / "android17-6.18-kg6_kernelsu.ko"
+            signature = "a" * 64
+            module.write_bytes(arm64_module_bytes("ft.ting", signature).replace(
+                b"5.10.100-android12-1", b"6.18.65-android17-6"
+            ))
+            assets.validate_elf(module, "aarch64", "android17-6.18-kg6", signature, "ft.ting")
+            with self.assertRaisesRegex(ValueError, "expected KMI generation 5"):
+                assets.validate_elf(module, "aarch64", "android17-6.18-kg5", signature, "ft.ting")
 
 
 if __name__ == "__main__":

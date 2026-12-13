@@ -39,13 +39,15 @@ class ReleaseAssetsTest(unittest.TestCase):
 
     def test_releases_only_complete_verified_assets(self):
         stage(self.inputs, self.output, self.version)
-        self.assertEqual(len(list(self.output.iterdir())), 31)
-        self.assertEqual(len(list(self.output.glob('*.ko'))), 16)
+        self.assertEqual(len(list(self.output.iterdir())), 33)
+        self.assertEqual(len(list(self.output.glob('*.ko'))), 18)
+        for generation in ('kg5', 'kg6'):
+            self.assertEqual(len(list(self.output.glob(f'*-android17-6.18-{generation}_kernelsu.ko'))), 2)
         self.assertTrue((self.output / 'ksud-x86_64-pc-windows-gnu.exe').is_file())
         self.assertFalse((self.output / 'intermediate.apk').exists())
         with ZipFile(self.output / 'manager-r8-mappings.zip') as mappings:
             self.assertEqual(mappings.read('mapping.txt'), b'fixture')
-        self.assertEqual(len((self.output / 'SHA256SUMS').read_text().splitlines()), 30)
+        self.assertEqual(len((self.output / 'SHA256SUMS').read_text().splitlines()), 32)
 
     def test_rejects_a_partial_lkm_matrix(self):
         (self.inputs / 'x86_64-android15-6.6-lkm/android15-6.6_kernelsu.ko').unlink()

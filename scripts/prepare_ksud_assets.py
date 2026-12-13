@@ -17,7 +17,8 @@ KMIS = (
     "android14-6.1",
     "android15-6.6",
     "android16-6.12",
-    "android17-6.18",
+    "android17-6.18-kg5",
+    "android17-6.18-kg6",
 )
 MACHINES = {"aarch64": 183, "x86_64": 62, "riscv64": 243}
 BIN_DIR = Path(__file__).resolve().parents[1] / "userspace" / "ksud" / "bin"
@@ -35,13 +36,18 @@ def validate_elf(
     if kmi is not None:
         if elf_type != 1:
             raise ValueError(f"{path}: expected a relocatable kernel module")
-        android, version = kmi.split("-")
+        android, version, *generation = kmi.split("-")
         vermagic = re.search(rb"(?:^|\x00)vermagic=([^\x00]+)", data)
         if not vermagic or not vermagic[1].startswith(f"{version}.".encode()):
             raise ValueError(f"{path}: expected {version}.x in vermagic")
         android_release = re.search(rb"-(android\d+)(?:-|\+|\s|$)", vermagic[1])
         if android_release and android_release[1] != android.encode():
             raise ValueError(f"{path}: expected {android} in vermagic")
+        if generation:
+            expected = generation[0].removeprefix("kg")
+            actual = re.search(rb"-android\d+-(\d+)(?:-|\+|\s|$)", vermagic[1])
+            if not actual or actual[1] != expected.encode():
+                raise ValueError(f"{path}: expected KMI generation {expected} in vermagic")
         manager = re.search(rb"welcome to KernelSU version [0-9]+, package name ([^\n\x00]*)\n\x00", data)
         if not manager or manager[1] != package_name.encode():
             found = repr(manager[1].decode(errors="replace")) if manager else "missing"

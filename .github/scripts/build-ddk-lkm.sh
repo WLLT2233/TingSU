@@ -2,6 +2,8 @@
 set -euo pipefail
 
 kmi=$1
+# Split KMI generations use separate images and artifacts but share a source path.
+source_kmi=${kmi%-kg*}
 output=$(realpath -m "$2")
 cd "$(dirname "$0")/../../kernel"
 
@@ -30,9 +32,9 @@ make clean
 
 unset CROSS_COMPILE
 export ARCH=x86_64
-export KDIR="/opt/ddk/kdir-x64/$kmi"
+export KDIR="/opt/ddk/kdir-x64/$source_kmi"
 (
-    cd "/opt/ddk/src/$kmi"
+    cd "/opt/ddk/src/$source_kmi"
 
     # Apply the DDK modpost adjustments to the fresh x86 kernel tree.
     modpost=scripts/mod/modpost.c
@@ -44,7 +46,7 @@ export KDIR="/opt/ddk/kdir-x64/$kmi"
     make O="$KDIR" gki_defconfig
     scripts/config --file "$KDIR/.config" -d LTO_CLANG -e LTO_NONE \
         -d LTO_CLANG_THIN -d LTO_CLANG_FULL -d THINLTO
-    if [[ $kmi == android16-6.12 || $kmi == android17-6.18 ]]; then
+    if [[ $source_kmi == android16-6.12 || $source_kmi == android17-6.18 ]]; then
         scripts/config --file "$KDIR/.config" -e CONFIG_CFI_ICALL_NORMALIZE_INTEGERS
     fi
     make O="$KDIR" modules_prepare
@@ -53,7 +55,7 @@ export KDIR="/opt/ddk/kdir-x64/$kmi"
 
 module_dir=$(pwd -P)
 module_args=("M=$module_dir")
-if [[ $kmi == android17-6.18 ]]; then
+if [[ $source_kmi == android17-6.18 ]]; then
     module_args+=("MO=$module_dir")
 else
     module_args+=("src=$module_dir")
