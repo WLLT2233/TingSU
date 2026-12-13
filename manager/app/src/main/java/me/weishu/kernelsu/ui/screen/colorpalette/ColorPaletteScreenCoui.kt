@@ -81,6 +81,8 @@ internal fun ColorPaletteScreenCoui(
                     }
                 }
                 AppearanceSection.Navigation -> AppearancePanel(Modifier.fillMaxWidth()) {
+                    AppearanceToggle(stringResource(R.string.settings_floating_bottom_bar), settings.enableFloatingBottomBar,
+                        actions.onSetEnableFloatingBottomBar)
                     AppearanceToggle(stringResource(R.string.settings_navigation_badge), settings.enableNavigationBadge,
                         actions.onSetEnableNavigationBadge, stringResource(R.string.settings_navigation_badge_summary))
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

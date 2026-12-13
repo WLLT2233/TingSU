@@ -32,6 +32,9 @@ private val LocalHasWallpaper = staticCompositionLocalOf { false }
 internal val LocalWallpaperBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 
 @Composable
+internal fun hasAppWallpaper(): Boolean = LocalHasWallpaper.current
+
+@Composable
 internal fun appPageColor(default: Color = appBackgroundColor()): Color =
     if (LocalHasWallpaper.current) Color.Transparent else default
 

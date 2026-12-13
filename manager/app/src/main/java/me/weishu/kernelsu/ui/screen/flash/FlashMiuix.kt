@@ -257,15 +257,18 @@ private fun TopBar(
             }
         },
         actions = {
-            FlashLogMenu(hasLog, actions) { onClick ->
-                GlassIconButton(onClick = onClick) {
-                    Icon(
-                        modifier = Modifier.size(28.dp),
-                        imageVector = MiuixIcons.Symbol.Share.toImageVector(),
-                        contentDescription = stringResource(id = R.string.flash_share_log),
-                        tint = colorScheme.onBackground.copy(alpha = if (hasLog) 1f else 0.38f)
-                    )
-                }
+            if (hasLog) me.weishu.kernelsu.ui.component.miuix.GlassMenuButton(
+                icon = MiuixIcons.Symbol.Share.toImageVector(),
+                contentDescription = stringResource(R.string.flash_share_log),
+            ) { dismiss ->
+                top.yukonga.miuix.kmp.glass.GlassPopupItem(
+                    text = stringResource(R.string.flash_share_log),
+                    onClick = { dismiss(); actions.onShareLog() },
+                )
+                top.yukonga.miuix.kmp.glass.GlassPopupItem(
+                    text = stringResource(R.string.save_log),
+                    onClick = { dismiss(); actions.onSaveLog() },
+                )
             }
         },
     )

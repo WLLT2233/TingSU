@@ -24,12 +24,9 @@ data class HomeUiState(
     val latestVersionInfo: LatestVersionInfo,
     val currentManagerVersionCode: Long,
     val systemInfo: SystemInfo,
-    val previewModules: List<PreviewModule>? = null,
+    val previewModuleCount: Int? = null,
     val canPreviewManageModules: Boolean = false,
 ) {
-    val previewModuleCount: Int?
-        get() = previewModules?.size
-
     val isRootPreview: Boolean
         get() = !isManager && isRootAvailable
 

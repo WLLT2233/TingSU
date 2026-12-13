@@ -14,19 +14,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.BuildConfig
 import me.weishu.kernelsu.Natives
+import me.weishu.kernelsu.data.repository.ModuleRepositoryImpl
 import me.weishu.kernelsu.data.repository.SettingsRepository
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.getKernelVersion
 import me.weishu.kernelsu.ksuApp
 import me.weishu.kernelsu.ui.screen.home.HomeUiState
-import me.weishu.kernelsu.ui.screen.home.parsePreviewModules
 import me.weishu.kernelsu.ui.screen.home.SystemInfo
 import me.weishu.kernelsu.ui.screen.home.getManagerVersion
 import me.weishu.kernelsu.ui.util.checkNewVersion
 import me.weishu.kernelsu.ui.util.getSELinuxStatusRaw
 import me.weishu.kernelsu.ui.util.module.LatestVersionInfo
 import me.weishu.kernelsu.ui.util.resolveDeviceName
-import me.weishu.kernelsu.ui.util.listModules
 import me.weishu.kernelsu.ui.util.rootAvailable
 import me.weishu.kernelsu.ui.util.supportsPreviewModuleManagement
 
@@ -50,12 +49,9 @@ class HomeViewModel(
             val baseState = withContext(Dispatchers.IO) {
                 val state = buildState()
                 if (!state.isRootPreview) state else {
-                    val modules = runCatching {
-                        parsePreviewModules(listModules(requireSuccess = true))
-                    }.getOrNull()
                     state.copy(
-                        previewModules = modules,
-                        canPreviewManageModules = modules != null && supportsPreviewModuleManagement(),
+                        previewModuleCount = ModuleRepositoryImpl().getModules().getOrNull()?.size,
+                        canPreviewManageModules = supportsPreviewModuleManagement(),
                     )
                 }
             }

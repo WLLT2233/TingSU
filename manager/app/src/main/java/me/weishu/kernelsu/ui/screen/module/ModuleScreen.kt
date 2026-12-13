@@ -24,8 +24,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.script.ScriptRepository
-import me.weishu.kernelsu.ui.LocalUiMode
-import me.weishu.kernelsu.ui.UiMode
+import me.weishu.kernelsu.ui.LocalUiStyle
+import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.component.SearchStatus
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
@@ -43,18 +43,25 @@ fun ModulePager(
     isCurrentPage: Boolean = true,
     viewModel: ModuleViewModel = viewModel(),
     preview: Boolean = false,
+    canManage: Boolean = !preview,
 ) {
-    val uiMode = LocalUiMode.current
+    val style = LocalUiStyle.current
     val navigator = LocalNavigator.current
     val context = LocalContext.current
     val resource = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val rawUiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState = rawUiState.withAccess(preview, canManage)
+    val moduleActionsAllowed = uiState.canManage && !uiState.loadFailed && !uiState.magiskInstalled &&
+        (!preview || !uiState.isSafeMode)
+    val latestCanManage by rememberUpdatedState(canManage)
+    val latestModuleActionsAllowed by rememberUpdatedState(moduleActionsAllowed)
+    val latestCanInstall by rememberUpdatedState(uiState.installButtonVisible)
 
     val webUILauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
-    ) { viewModel.fetchModuleList(resort = false) }
+    ) { viewModel.refreshOnResume(checkUpdates = latestCanManage) }
 
     // Request notification permission for download progress notifications
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -64,15 +71,16 @@ fun ModulePager(
     val initialResumeHandled = rememberSaveable { mutableStateOf(false) }
     var notificationPermissionRequested by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(isCurrentPage, viewModel) {
+    LaunchedEffect(isCurrentPage, viewModel, preview, canManage) {
         if (isCurrentPage) {
             viewModel.refreshEnvironmentState()
             viewModel.initializePreferences()
             val state = viewModel.uiState.value
-            if (!state.hasLoaded && !state.isRefreshing) {
-                viewModel.fetchModuleList()
+            if (preview || (!state.hasLoaded && !state.isRefreshing)) {
+                viewModel.refreshOnResume(checkUpdates = canManage)
             }
-            if (Build.VERSION.SDK_INT >= 33 && !notificationPermissionRequested) {
+            if (!canManage) viewModel.dismissConfirmRequest()
+            if (canManage && Build.VERSION.SDK_INT >= 33 && !notificationPermissionRequested) {
                 notificationPermissionRequested = true
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
@@ -86,16 +94,22 @@ fun ModulePager(
 
     LifecycleResumeEffect(Unit) {
         if (initialResumeHandled.value && latestIsCurrentPage) {
-            viewModel.refreshOnResume()
+            viewModel.refreshEnvironmentState()
+            viewModel.refreshOnResume(checkUpdates = latestCanManage)
         }
         initialResumeHandled.value = true
         onPauseOrDispose {}
     }
 
     val actions = ModuleActions(
-        shortcutsAvailable = !preview,
+        shortcutsAvailable = !preview && moduleActionsAllowed,
+        canManage = moduleActionsAllowed,
+        repositoryAvailable = !preview || moduleActionsAllowed,
         onRefresh = {
-            viewModel.fetchModuleList(updateCheck = ModuleViewModel.UpdateCheck.Force)
+            viewModel.refreshEnvironmentState()
+            viewModel.fetchModuleList(
+                updateCheck = if (canManage) ModuleViewModel.UpdateCheck.Force else ModuleViewModel.UpdateCheck.Skip,
+            )
         },
         onSearchStatusChange = {
             viewModel.updateSearchStatus(it)
@@ -107,7 +121,7 @@ fun ModulePager(
             viewModel.updateSearchText("")
         },
         onRequestUpdateConfirmation = { module, updateInfo ->
-            if (rawUiState.installButtonVisible) {
+            if (latestCanInstall) {
                 viewModel.requestUpdateConfirmation(module, updateInfo)
             } else {
                 val message = when {
@@ -119,12 +133,13 @@ fun ModulePager(
             }
         },
         onRequestUninstallConfirmation = { module ->
-            viewModel.requestUninstallConfirmation(module)
+            if (latestModuleActionsAllowed) viewModel.requestUninstallConfirmation(module)
         },
         onDismissConfirmRequest = {
             viewModel.dismissConfirmRequest()
         },
-        onConfirmUpdate = { request ->
+        onConfirmUpdate = confirmUpdate@{ request ->
+            if (!latestCanInstall) return@confirmUpdate
             scope.launch {
                 download(
                     url = request.downloadUrl,
@@ -138,7 +153,7 @@ fun ModulePager(
                         )
                     },
                     onDownloaded = { uri ->
-                        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        if (latestCanInstall && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                             navigator.push(Route.Flash(FlashIt.FlashModules(listOf(uri))))
                             viewModel.markNeedRefresh()
                         }
@@ -154,14 +169,17 @@ fun ModulePager(
             }
             viewModel.dismissConfirmRequest()
         },
-        onOpenRepo = { navigator.push(Route.ModuleRepo) },
+        onOpenRepo = {
+            if (!preview || latestModuleActionsAllowed) navigator.push(Route.ModuleRepo)
+        },
         onToggleSortActionFirst = {
             viewModel.toggleSortActionFirst()
         },
         onToggleSortEnabledFirst = {
             viewModel.toggleSortEnabledFirst()
         },
-        onOpenWebUi = { module ->
+        onOpenWebUi = openWebUi@{ module ->
+            if (!latestModuleActionsAllowed) return@openWebUi
             webUILauncher.launch(
                 Intent(context, WebUIActivity::class.java)
                     .setData(
@@ -170,15 +188,16 @@ fun ModulePager(
             )
         },
         onToggleModule = { module ->
-            viewModel.toggleModule(module)
+            if (latestModuleActionsAllowed) viewModel.toggleModule(module)
         },
         onUninstallModule = { module ->
-            viewModel.uninstallModule(module)
+            if (latestModuleActionsAllowed) viewModel.uninstallModule(module)
         },
         onUndoUninstallModule = { module ->
-            viewModel.undoUninstallModule(module)
+            if (latestModuleActionsAllowed) viewModel.undoUninstallModule(module)
         },
-        onOpenFlash = { uris ->
+        onOpenFlash = openFlash@{ uris ->
+            if (!latestCanInstall) return@openFlash
             if (preview && uris.isNotEmpty()) {
                 // Preview only opens the existing module installer, not the generic one-shot runner.
                 navigator.push(Route.Flash(FlashIt.FlashModules(uris)))
@@ -202,23 +221,27 @@ fun ModulePager(
             }
         },
         onExecuteModuleAction = { module ->
-            navigator.push(Route.ExecuteModuleAction(module.id))
-            viewModel.markNeedRefresh()
+            if (latestModuleActionsAllowed) {
+                navigator.push(Route.ExecuteModuleAction(module.id))
+                viewModel.markNeedRefresh()
+            }
         },
     )
 
-    when (uiMode) {
-        UiMode.Miuix -> ModulePagerMiuix(
-            uiState = rawUiState,
-            confirmDialogState = rawUiState.confirmDialogState,
+    val confirm = uiState.confirmDialogState.takeIf { moduleActionsAllowed }
+    when (style) {
+        UiStyle.Coui -> ModulePagerCoui(uiState, confirm, viewModel.moduleEvent, actions, bottomInnerPadding)
+        UiStyle.Miuix -> ModulePagerMiuix(
+            uiState = uiState,
+            confirmDialogState = confirm,
             moduleEvent = viewModel.moduleEvent,
             actions = actions,
             bottomInnerPadding = bottomInnerPadding,
         )
 
-        UiMode.Material -> ModulePagerMaterial(
-            uiState = rawUiState,
-            confirmDialogState = rawUiState.confirmDialogState,
+        UiStyle.Material -> ModulePagerMaterial(
+            uiState = uiState,
+            confirmDialogState = confirm,
             moduleEvent = viewModel.moduleEvent,
             actions = actions,
             bottomInnerPadding = bottomInnerPadding,

@@ -97,7 +97,7 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 import me.weishu.kernelsu.ui.screen.appearance.AppBackground
 import me.weishu.kernelsu.ui.util.BackgroundNavTransition
 import me.weishu.kernelsu.ui.screen.appearance.appPageColor
-import me.weishu.kernelsu.ui.screen.preview.ManagementPreview
+import me.weishu.kernelsu.ui.screen.appearance.hasAppWallpaper
 import me.weishu.kernelsu.ui.component.animateCatSplash
 import me.weishu.kernelsu.ui.screen.colorpalette.ColorPaletteScreen
 import me.weishu.kernelsu.ui.screen.executemoduleaction.ExecuteModuleActionScreen
@@ -331,7 +331,7 @@ class MainActivity : ComponentActivity() {
                             }
 
                             UiMode.Miuix -> {
-                                val pageBackdrop = rememberBlurBackdrop(uiStyle == UiStyle.Miuix && uiState.enableBlur)
+                                val pageBackdrop = rememberBlurBackdrop(uiStyle == UiStyle.Miuix && uiState.enableBlur && !hasWallpaper)
                                 Scaffold(containerColor = appPageColor()) {
                                     CompositionLocalProvider(LocalPageBackdrop provides pageBackdrop) {
                                         GlassModalFocusHost(activeDestination = navigator.current()) {
@@ -462,7 +462,11 @@ fun MainScreen(
         UiMode.Material -> MaterialTheme.colorScheme.surface // Blur is not used in Material, this is just a placeholder
         UiMode.Miuix -> MiuixTheme.colorScheme.surface
     }
-    val blurBackdrop = rememberBlurBackdrop(uiStyle == UiStyle.Miuix && enableBlur && !useNavigationRail && !enableFloatingBottomBar)
+    val hasWallpaper = hasAppWallpaper()
+    val blurBackdrop = rememberBlurBackdrop(uiStyle == UiStyle.Miuix && enableBlur && !hasWallpaper &&
+        !useNavigationRail && !enableFloatingBottomBar)
+    val captureFloatingBar = uiStyle == UiStyle.Miuix && enableFloatingBottomBar &&
+        !hasWallpaper && isRuntimeShaderSupported()
 
     val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
 
@@ -504,7 +508,7 @@ fun MainScreen(
                             mode = pagerMode,
                             enabled = userScrollEnabled,
                         )
-                        .then(if (enableFloatingBottomBar && isRuntimeShaderSupported()) Modifier.layerBackdrop(backdrop) else Modifier),
+                        .then(if (captureFloatingBar) Modifier.layerBackdrop(backdrop) else Modifier),
                     state = mainPagerState.pagerState,
                     beyondViewportPageCount = if (contentReady) destinations.lastIndex else 0,
                     overscrollEffect = null,
@@ -530,12 +534,10 @@ fun MainScreen(
                                 )
                             }
                             BottomBarDestination.Module -> if (contentReady || isCurrentPage) {
-                                if (isFullFeatured || homeState.canPreviewManageModules) {
-                                    ModulePager(bottomInnerPadding, isCurrentPage, moduleViewModel, preview = !isFullFeatured)
-                                }
-                                else ManagementPreview(
-                                    BottomBarDestination.Module, homeState.previewModules,
-                                    bottomInnerPadding, isCurrentPage, onRefreshModules = homeViewModel::refresh,
+                                ModulePager(
+                                    bottomInnerPadding, isCurrentPage, moduleViewModel,
+                                    preview = !isFullFeatured,
+                                    canManage = isFullFeatured || homeState.canPreviewManageModules,
                                 )
                             }
                             BottomBarDestination.Setting -> if (contentReady || isCurrentPage) SettingPager(navController, bottomInnerPadding, isCurrentPage)

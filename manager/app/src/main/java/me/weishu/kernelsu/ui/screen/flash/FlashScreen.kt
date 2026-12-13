@@ -27,7 +27,9 @@ import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.repository.isSoftRebootPreferred
 import me.weishu.kernelsu.ui.LocalUiMode
+import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiMode
+import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.util.reboot
 import java.io.File
@@ -162,8 +164,9 @@ fun FlashScreen(
         },
     )
 
-    when (LocalUiMode.current) {
-        UiMode.Miuix -> FlashScreenMiuix(state, actions)
-        UiMode.Material -> FlashScreenMaterial(state, actions, snackbarHost)
+    when (LocalUiStyle.current) {
+        UiStyle.Coui -> FlashScreenCoui(state, actions)
+        UiStyle.Miuix -> FlashScreenMiuix(state, actions)
+        UiStyle.Material -> FlashScreenMaterial(state, actions, snackbarHost)
     }
 }

@@ -216,6 +216,9 @@
     <string name="settings_uninstall_permanent_message">Uninstalling KernelSU (Root and all modules) completely and permanently.</string>
     <string name="settings_restore_stock_image_message">Restore the stock factory image (if a backup exists), usually used before OTA; if you need to uninstall KernelSU, please use \"Uninstall permanently\".</string>
     <string name="flashing">Flashing</string>
+    <string name="flash_auto_scroll">Follow log</string>
+    <string name="flash_stop_auto_scroll">Pause following log</string>
+    <string name="module_description_collapse">Collapse description</string>
     <string name="flash_success">Flash success</string>
     <string name="flash_failed">Flash failed</string>
     <string name="selected_lkm">Selected LKM: %s</string>

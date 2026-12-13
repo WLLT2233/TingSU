@@ -117,13 +117,20 @@ class ModuleViewModel(
         refreshVersion++
     }
 
-    fun refreshOnResume() {
+    fun refreshOnResume(checkUpdates: Boolean = true) {
         val state = _uiState.value
         val needsRefresh = isNeedRefresh
         if (state.isRefreshing && !needsRefresh) return
 
         val reload = !state.hasLoaded || needsRefresh
-        fetchModuleList(updateCheck = if (reload) UpdateCheck.Await else UpdateCheck.Background, resort = reload)
+        fetchModuleList(
+            updateCheck = when {
+                !checkUpdates -> UpdateCheck.Skip
+                reload -> UpdateCheck.Await
+                else -> UpdateCheck.Background
+            },
+            resort = reload,
+        )
     }
 
     fun initializePreferences() {

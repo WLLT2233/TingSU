@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
+import me.weishu.kernelsu.ui.screen.appearance.appPageColor
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -183,7 +184,7 @@ internal fun GlassScreenSearch(
             Column(
                 Modifier.fillMaxSize()
                     .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-                    .background(colors.surface)
+                    .background(appPageColor(colors.surface))
                     .windowInsetsPadding(bottomInsets),
             ) { content() }
             Box(

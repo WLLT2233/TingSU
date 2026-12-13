@@ -13,7 +13,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.ui.LocalUiMode
+import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiMode
+import me.weishu.kernelsu.ui.UiStyle
+import io.github.suqi8.coui.kmp.basic.InfiniteProgressIndicator as CouiProgress
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 
 @Composable
@@ -31,9 +34,10 @@ fun MarkdownContent(
         modifier = if (uiMode == UiMode.Miuix) scroll.animateContentSize(tween(durationMillis = 300)) else scroll,
     ) {
         Box(Modifier.fillMaxWidth().heightIn(min = 64.dp), contentAlignment = Alignment.Center) {
-            when (uiMode) {
-                UiMode.Material -> LoadingIndicator()
-                UiMode.Miuix -> InfiniteProgressIndicator()
+            when (LocalUiStyle.current) {
+                UiStyle.Coui -> CouiProgress()
+                UiStyle.Material -> LoadingIndicator()
+                UiStyle.Miuix -> InfiniteProgressIndicator()
             }
         }
     }

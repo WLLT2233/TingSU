@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
+import me.weishu.kernelsu.ui.screen.appearance.hasAppWallpaper
 import me.weishu.kernelsu.ui.screen.appearance.wallpaperBarColor
 import me.weishu.kernelsu.ui.LocalMainPagerState
 import me.weishu.kernelsu.ui.component.FloatingBottomBar
@@ -57,7 +58,8 @@ fun BottomBarMiuix(
     val mainState = LocalMainPagerState.current
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
     val wallpaper = LocalWallpaperBackdrop.current
-    val wallpaperTint = if (wallpaper != null) Modifier.background(
+    val hasWallpaper = hasAppWallpaper()
+    val wallpaperTint = if (hasWallpaper) Modifier.background(
         wallpaperBarColor(MiuixTheme.colorScheme.surface, bottom = true), CircleShape,
     ) else Modifier
 
@@ -94,7 +96,7 @@ fun BottomBarMiuix(
             onSelected = { mainState.animateToPage(it) },
             backdrop = wallpaper ?: backdrop,
             tabsCount = items.size,
-            isBlurEnabled = isRuntimeShaderSupported(),
+            isBlurEnabled = isRuntimeShaderSupported() && (!hasWallpaper || wallpaper != null),
         ) { activateTab ->
             items.forEachIndexed { index, item ->
                 FloatingBottomBarItem(

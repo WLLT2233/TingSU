@@ -17,8 +17,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
-import me.weishu.kernelsu.ui.LocalUiMode
-import me.weishu.kernelsu.ui.UiMode
+import me.weishu.kernelsu.ui.LocalUiStyle
+import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.component.SearchStatus
 import me.weishu.kernelsu.ui.navigation3.Navigator
 import me.weishu.kernelsu.ui.navigation3.Route
@@ -99,14 +99,15 @@ fun SuperUserPager(
         onOpenProfile = onOpenProfile,
     )
 
-    when (LocalUiMode.current) {
-        UiMode.Miuix -> SuperUserPagerMiuix(
+    when (LocalUiStyle.current) {
+        UiStyle.Coui -> SuperUserPagerCoui(uiState, actions, bottomInnerPadding)
+        UiStyle.Miuix -> SuperUserPagerMiuix(
             uiState = uiState,
             actions = actions,
             bottomInnerPadding = bottomInnerPadding,
         )
 
-        UiMode.Material -> SuperUserPagerMaterial(
+        UiStyle.Material -> SuperUserPagerMaterial(
             uiState = uiState,
             actions = actions,
             bottomInnerPadding = bottomInnerPadding,

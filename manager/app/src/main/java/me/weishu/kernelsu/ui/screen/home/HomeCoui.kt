@@ -31,7 +31,7 @@ import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
 import io.github.suqi8.coui.kmp.basic.TextButton
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import me.weishu.kernelsu.R
-import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopupMiuix
+import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopupCoui
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 import me.weishu.kernelsu.ui.screen.appearance.appPageColor
 import me.weishu.kernelsu.ui.screen.appearance.appBackgroundColor
@@ -47,7 +47,7 @@ internal fun HomePagerCoui(state: HomeUiState, actions: HomeActions, bottomInner
     Scaffold(
         containerColor = appPageColor(),
         topBar = { SmallTopAppBar(title = appearanceLabel(R.string.app_name),
-            color = wallpaperBarColor(appBackgroundColor()), actions = { RebootListPopupMiuix() }) },
+            color = wallpaperBarColor(appBackgroundColor()), actions = { RebootListPopupCoui() }) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         Box(Modifier.fillMaxSize()) {

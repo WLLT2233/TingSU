@@ -279,7 +279,7 @@ fun ModulePagerMaterial(
                 onSearchTextChange = actions.onSearchTextChange,
                 onClearClick = actions.onClearSearch,
                 snackbarHostState = snackBarHost,
-                navigationIcon = {
+                navigationIcon = if (actions.repositoryAvailable) ({
                     IconButton(
                         onClick = { actions.onOpenRepo() }
                     ) {
@@ -288,7 +288,7 @@ fun ModulePagerMaterial(
                             contentDescription = stringResource(id = R.string.module_repos)
                         )
                     }
-                },
+                }) else null,
                 actions = {
                     var showDropdown by remember { mutableStateOf(false) }
                     IconButton(
@@ -512,6 +512,7 @@ private fun ModuleList(
 
             ModuleItem(
                 module = module,
+                canManage = actions.canManage,
                 updateUrl = moduleUpdateInfo.downloadUrl,
                 onUninstallClicked = {
                     if (module.remove) {
@@ -703,6 +704,7 @@ private fun ModuleShortcutSheet(
 @Composable
 private fun ModuleItem(
     module: Module,
+    canManage: Boolean,
     updateUrl: String,
     onUninstallClicked: () -> Unit,
     onCheckChanged: (Boolean) -> Unit,
@@ -716,7 +718,7 @@ private fun ModuleItem(
     val maxLinesLimit = LocalModuleDescriptionMaxLines.current
     var expanded by rememberSaveable(module.id) { mutableStateOf(false) }
     var descriptionCanExpand by rememberSaveable(module.id) { mutableStateOf(true) }
-    val canOpenWebUi = module.hasWebUi && !module.remove && module.enabled
+    val canOpenWebUi = canManage && module.hasWebUi && !module.remove && module.enabled
     val cardInteractionSource = remember { MutableInteractionSource() }
     val descriptionInteractionSource = remember { MutableInteractionSource() }
 
@@ -778,7 +780,7 @@ private fun ModuleItem(
                     horizontalArrangement = Arrangement.End,
                 ) {
                     ExpressiveSwitch(
-                        enabled = !module.update,
+                        enabled = canManage && !module.update,
                         checked = module.enabled,
                         onCheckedChange = {
                             haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
@@ -859,6 +861,7 @@ private fun ModuleItem(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (module.hasActionScript) {
                             CombinedClickableButton(
+                                enabled = canManage,
                                 onClick = {
                                     onExecuteAction()
                                     closeSearch()
@@ -890,6 +893,7 @@ private fun ModuleItem(
 
                         if (module.hasWebUi) {
                             CombinedClickableButton(
+                                enabled = canManage,
                                 onClick = {
                                     onOpenWebUi()
                                     closeSearch()
@@ -931,7 +935,7 @@ private fun ModuleItem(
                     Row {
                         Button(
                             modifier = Modifier.defaultMinSize(52.dp, 32.dp),
-                            enabled = !module.remove,
+                            enabled = canManage && !module.remove,
                             onClick = onUpdate,
                             shape = ButtonDefaults.textShape,
                             contentPadding = ButtonDefaults.TextButtonContentPadding
@@ -957,6 +961,7 @@ private fun ModuleItem(
 
                 FilledTonalButton(
                     modifier = Modifier.defaultMinSize(52.dp, 32.dp),
+                    enabled = canManage,
                     onClick = onUninstallClicked,
                     contentPadding = ButtonDefaults.TextButtonContentPadding
                 ) {

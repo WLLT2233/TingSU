@@ -1,6 +1,11 @@
 package me.weishu.kernelsu.ui.component.bottombar
 
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -10,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
@@ -20,6 +27,7 @@ import me.weishu.kernelsu.ui.LocalMainPagerState
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.screen.appearance.appBackgroundColor
 import me.weishu.kernelsu.ui.screen.appearance.wallpaperBarColor
+import me.weishu.kernelsu.ui.theme.LocalEnableFloatingBottomBar
 import io.github.suqi8.coui.kmp.basic.NavigationBar as CouiNavigationBar
 import io.github.suqi8.coui.kmp.basic.NavigationBarItem as CouiNavigationBarItem
 import io.github.suqi8.coui.kmp.basic.NavigationRail as CouiNavigationRail
@@ -124,7 +132,7 @@ internal fun badgeFor(index: Int, state: NavigationBadgeState): NavBadge? = when
 
 @Composable
 fun useNavigationRail(enableFloatingBottomBar: Boolean): Boolean {
-    return shouldShowSplitPane() && !(LocalUiStyle.current == UiStyle.Miuix && enableFloatingBottomBar)
+    return shouldShowSplitPane() && !(LocalUiStyle.current != UiStyle.Material && enableFloatingBottomBar)
 }
 
 @Composable
@@ -137,10 +145,19 @@ fun BottomBar(
     when (LocalUiStyle.current) {
         UiStyle.Coui -> {
             val pager = LocalMainPagerState.current
-            CouiNavigationBar(modifier = modifier, color = wallpaperBarColor(appBackgroundColor(), bottom = true)) {
-                pager.destinations.forEachIndexed { index, item ->
-                    CouiNavigationBarItem(pager.selectedPage == index, { pager.animateToPage(index) }, item.icon,
-                        appearanceLabel(item.label), badge = badgeFor(item.ordinal, navigationBadge)?.count)
+            val floating = LocalEnableFloatingBottomBar.current
+            val frame = if (floating) modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp)
+                .widthIn(max = 440.dp).clip(RoundedCornerShape(28.dp)) else modifier
+            Box(frame) {
+                CouiNavigationBar(
+                    color = wallpaperBarColor(appBackgroundColor(), bottom = true),
+                    showDivider = !floating,
+                    defaultWindowInsetsPadding = !floating,
+                ) {
+                    pager.destinations.forEachIndexed { index, item ->
+                        CouiNavigationBarItem(pager.selectedPage == index, { pager.animateToPage(index) }, item.icon,
+                            appearanceLabel(item.label), badge = badgeFor(item.ordinal, navigationBadge)?.count)
+                    }
                 }
             }
         }

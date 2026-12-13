@@ -297,6 +297,7 @@ fun ModulePagerMiuix(
                         }
                     },
                     navigationIcon = {
+                        if (!actions.repositoryAvailable) return@GlassTopAppBar
                         GlassIconButton(
                             onClick = actions.onOpenRepo,
                         ) {
@@ -675,6 +676,7 @@ private fun ModuleList(
             val content: @Composable () -> Unit = {
                 ModuleItem(
                     module = module,
+                    canManage = actions.canManage,
                     updateUrl = moduleUpdateInfo.downloadUrl,
                     onUninstall = {
                         actions.onRequestUninstallConfirmation(currentModuleState.value)
@@ -728,7 +730,8 @@ fun ModuleItem(
     onUpdate: () -> Unit,
     onExecuteAction: () -> Unit,
     onAddActionShortcut: ((ShortcutType) -> Unit)?,
-    onOpenWebUi: () -> Unit
+    onOpenWebUi: () -> Unit,
+    canManage: Boolean = true,
 ) {
     val secondaryContainer = colorScheme.secondaryContainer.copy(alpha = 0.8f)
     val actionIconTint = colorScheme.onSurface.copy(alpha = if (isInDarkTheme()) 0.7f else 0.9f)
@@ -833,7 +836,7 @@ fun ModuleItem(
                 }
             }
             Switch(
-                enabled = !module.update,
+                enabled = canManage && !module.update,
                 checked = module.enabled,
                 onCheckedChange = {
                     if (it != module.enabled) onCheckChanged(it)
@@ -876,6 +879,7 @@ fun ModuleItem(
                                 .clip(CircleShape)
                                 .background(secondaryContainer)
                                 .combinedClickable(
+                                    enabled = canManage,
                                     onClick = onExecuteAction,
                                     onLongClick = onAddActionShortcut?.let { { it(ShortcutType.Action) } }
                                 )
@@ -911,6 +915,7 @@ fun ModuleItem(
                                 .clip(CircleShape)
                                 .background(secondaryContainer)
                                 .combinedClickable(
+                                    enabled = canManage,
                                     onClick = onOpenWebUi,
                                     onLongClick = onAddActionShortcut?.let { { it(ShortcutType.WebUI) } }
                                 )
@@ -948,7 +953,7 @@ fun ModuleItem(
                 IconButton(
                     modifier = Modifier.padding(end = 8.dp),
                     backgroundColor = updateBg,
-                    enabled = !module.remove,
+                    enabled = canManage && !module.remove,
                     minHeight = 35.dp,
                     minWidth = 35.dp,
                     onClick = onUpdate,
@@ -977,6 +982,7 @@ fun ModuleItem(
             IconButton(
                 minHeight = 35.dp,
                 minWidth = 35.dp,
+                enabled = canManage,
                 onClick = if (module.remove) onUndoUninstall else onUninstall,
                 backgroundColor = if (module.remove) {
                     secondaryContainer.copy(alpha = 0.8f)

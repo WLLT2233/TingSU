@@ -61,14 +61,20 @@ data class ModuleUiState(
     val isSafeMode: Boolean = false,
     val magiskInstalled: Boolean = false,
     val confirmDialogState: ModuleConfirmDialogState? = null,
+    val canManage: Boolean = true,
 ) {
     val installButtonVisible: Boolean
-        get() = !(isSafeMode || magiskInstalled || loadFailed)
+        get() = canManage && !(isSafeMode || magiskInstalled || loadFailed)
+
+    internal fun withAccess(preview: Boolean, canManage: Boolean): ModuleUiState =
+        copy(canManage = canManage && (!preview || hasLoaded && !isSafeMode))
 }
 
 @Immutable
 data class ModuleActions(
     val shortcutsAvailable: Boolean = true,
+    val canManage: Boolean = true,
+    val repositoryAvailable: Boolean = true,
     val onRefresh: () -> Unit,
     val onSearchStatusChange: (SearchStatus) -> Unit,
     val onSearchTextChange: (String) -> Unit,

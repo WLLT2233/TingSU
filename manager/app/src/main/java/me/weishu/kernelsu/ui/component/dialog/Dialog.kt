@@ -22,8 +22,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.parcelize.Parcelize
-import me.weishu.kernelsu.ui.LocalUiMode
-import me.weishu.kernelsu.ui.UiMode
+import me.weishu.kernelsu.ui.LocalUiStyle
+import me.weishu.kernelsu.ui.UiStyle
 import kotlin.coroutines.resume
 
 private const val TAG = "DialogComponent"
@@ -308,9 +308,10 @@ fun rememberLoadingDialog(): LoadingDialogHandle {
     val visible = remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
-    when (LocalUiMode.current) {
-        UiMode.Miuix -> LoadingDialogMiuix(visible)
-        UiMode.Material -> LoadingDialogMaterial(visible)
+    when (LocalUiStyle.current) {
+        UiStyle.Coui -> LoadingDialogCoui(visible.value)
+        UiStyle.Miuix -> LoadingDialogMiuix(visible)
+        UiStyle.Material -> LoadingDialogMaterial(visible)
     }
 
     return remember {
@@ -335,15 +336,21 @@ private fun rememberConfirmDialog(visuals: ConfirmDialogVisuals, callback: Confi
         }
     )
 
-    when (LocalUiMode.current) {
-        UiMode.Miuix -> ConfirmDialogMiuix(
+    when (LocalUiStyle.current) {
+        UiStyle.Coui -> ConfirmDialogCoui(
+            handle.visuals,
+            confirm = { coroutineScope.launch { resultChannel.send(ConfirmResult.Confirmed) } },
+            dismiss = { coroutineScope.launch { resultChannel.send(ConfirmResult.Canceled) } },
+            showDialog = visible,
+        )
+        UiStyle.Miuix -> ConfirmDialogMiuix(
             handle.visuals,
             confirm = { coroutineScope.launch { resultChannel.send(ConfirmResult.Confirmed) } },
             dismiss = { coroutineScope.launch { resultChannel.send(ConfirmResult.Canceled) } },
             showDialog = visible
         )
 
-        UiMode.Material -> ConfirmDialogMaterial(
+        UiStyle.Material -> ConfirmDialogMaterial(
             handle.visuals,
             confirm = { coroutineScope.launch { resultChannel.send(ConfirmResult.Confirmed) } },
             dismiss = { coroutineScope.launch { resultChannel.send(ConfirmResult.Canceled) } },
