@@ -1,9 +1,12 @@
 package me.weishu.kernelsu.ui.screen.home
 
+import android.text.format.Formatter
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -30,10 +33,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,11 +62,14 @@ import me.weishu.kernelsu.ui.component.WarningLevel
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceAction
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 import me.weishu.kernelsu.ui.screen.appearance.HomeDisplayItem
+import me.weishu.kernelsu.ui.screen.appearance.HomeLayout
+import me.weishu.kernelsu.ui.screen.appearance.HomeTitleImage
 import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
 import me.weishu.kernelsu.ui.screen.appearance.StatusStickerLayer
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.screen.appearance.hasAppWallpaper
 import me.weishu.kernelsu.ui.screen.appearance.homeInfoGroupsShown
+import me.weishu.kernelsu.ui.screen.appearance.rememberAppearanceBitmap
 import me.weishu.kernelsu.ui.theme.isInDarkTheme
 import me.weishu.kernelsu.ui.theme.LocalEnableBlur
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
@@ -100,14 +113,83 @@ internal fun HomeDashboard(
     val spacing = if (prefs.compactHome) 6.dp else 12.dp
     val updates = homeUpdateNotices(state, actions, prefs.hideNotices)
     val working = state.ksuVersion != null
+    val layout = prefs.homeLayout
+    val readings = if (layout.showsDeviceStats) rememberDeviceReadings(preview = actions == null) else null
+    val hero: @Composable (Modifier, Boolean) -> Unit = { size, narrow ->
+        HomeStatusHero(state, actions, size, if (working) updates else emptyList(), layout, narrow)
+    }
+    val stats: @Composable () -> Unit = { DashboardStats(state, actions, prefs, spacing) }
+    val info: @Composable () -> Unit = {
+        DashboardInformation(state.systemInfo, prefs.homeDisplay, spacing, combineGroups = layout == HomeLayout.Circle)
+    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
-        if (showTitle) {
-            DashboardText(appearanceLabel(R.string.app_name), 32, dashboardColors().text, Modifier.padding(horizontal = 6.dp))
+        DashboardTitle(showTitle, prefs.homeTitleImage)
+        when (layout) {
+            HomeLayout.Grid -> BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if (maxWidth >= 360.dp && hasDashboardCounts(state, prefs)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = Alignment.CenterVertically) {
+                        hero(Modifier.weight(1.1f), true)
+                        Column(Modifier.weight(1f)) { DashboardStats(state, actions, prefs, spacing, stacked = true) }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+                        hero(Modifier, false)
+                        stats()
+                    }
+                }
+            }
+            HomeLayout.Focus -> BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val twoColumns = maxWidth >= 560.dp && homeInfoGroupsShown(prefs.homeDisplay).isNotEmpty()
+                Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+                    if (twoColumns) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = Alignment.Top) {
+                            hero(Modifier.weight(1f), true)
+                            Column(Modifier.weight(1f)) { info() }
+                        }
+                    } else {
+                        hero(Modifier, false)
+                        info()
+                    }
+                    if (readings != null) DeviceReadingsCard(readings, showBars = false)
+                    stats()
+                }
+            }
+            HomeLayout.Stats -> {
+                hero(Modifier, false)
+                if (readings != null) DeviceReadingsCard(readings, showBars = true)
+                stats()
+            }
+            HomeLayout.TingSu, HomeLayout.Circle, HomeLayout.Dashboard -> {
+                hero(Modifier, false)
+                stats()
+            }
         }
-        HomeStatusHero(state, actions, updates = if (working) updates else emptyList())
-        DashboardStats(state, actions, prefs)
         HomeWarnings(state, actions, updates = if (working) emptyList() else updates)
-        DashboardInformation(state.systemInfo, prefs.homeDisplay, spacing)
+        if (layout != HomeLayout.Focus) info()
+    }
+}
+
+@Composable
+private fun DashboardTitle(showText: Boolean, image: HomeTitleImage) {
+    val bitmap = if (image.enabled) rememberAppearanceBitmap(image.filename) else null
+    val opacity = image.opacity(isInDarkTheme())
+    if (bitmap == null || opacity <= 0f) {
+        if (showText) DashboardText(appearanceLabel(R.string.app_name), 32, dashboardColors().text, Modifier.padding(horizontal = 6.dp))
+        return
+    }
+    val shift = with(LocalDensity.current) { image.offset.dp.toPx() }
+    Row(Modifier.fillMaxWidth().clipToBounds().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (showText) DashboardText(appearanceLabel(R.string.app_name), 32, dashboardColors().text, Modifier.weight(1f))
+        Image(
+            bitmap = bitmap,
+            contentDescription = null,
+            modifier = Modifier.weight(if (showText) 0.7f else 1f).height(if (showText) 58.dp else 38.dp)
+                .graphicsLayer { translationX = shift },
+            alignment = if (showText) Alignment.CenterEnd else Alignment.Center,
+            contentScale = ContentScale.Inside,
+            alpha = opacity,
+            colorFilter = if (image.dim > 0f) ColorFilter.tint(Color.Black.copy(alpha = image.dim), BlendMode.SrcAtop) else null,
+        )
     }
 }
 
@@ -117,13 +199,16 @@ internal fun HomeStatusHero(
     actions: HomeActions? = null,
     modifier: Modifier = Modifier,
     updates: List<HomeUpdateNotice> = emptyList(),
+    layout: HomeLayout = HomeLayout.TingSu,
+    narrow: Boolean = false,
+    cardModifier: Modifier = Modifier,
 ) {
     val prefs = AppearancePreferences.get(LocalContext.current)
     val colors = dashboardColors()
     val working = state.ksuVersion != null
     val supported = state.kernelVersion.isGKI()
     val style = LocalUiStyle.current
-    val square = working && style == UiStyle.Miuix
+    val square = working && style == UiStyle.Miuix && layout == HomeLayout.TingSu
     val landscape = isLandscapeWindow()
     val dynamicMiuix = square && MiuixTheme.isDynamicColor
     val statusColor = when {
@@ -150,6 +235,8 @@ internal fun HomeStatusHero(
     }
     val heroHeight = when {
         prefs.compactHome -> 112.dp
+        narrow -> 172.dp
+        layout == HomeLayout.Dashboard -> 136.dp
         landscape -> 132.dp
         else -> 184.dp
     }
@@ -177,8 +264,8 @@ internal fun HomeStatusHero(
             )),
         )
     }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        DashboardHeroFrame(cardSize.then(modifier), cardFill, tilted = working && style != UiStyle.Material, onClick = install) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        DashboardHeroFrame(cardSize.then(cardModifier), cardFill, tilted = working && style != UiStyle.Material, onClick = install) {
             StatusStickerLayer {
                 Box(Modifier.matchParentSize()) {
                     DashboardIcon(
@@ -194,12 +281,13 @@ internal fun HomeStatusHero(
                         .padding(horizontal = 18.dp, vertical = 14.dp),
                 ) {
                     if (working) {
-                        Row(
+                        FlowRow(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             FlowRow(
-                                Modifier.weight(1f),
+                                if (narrow) Modifier.fillMaxWidth() else Modifier.weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
@@ -213,9 +301,17 @@ internal fun HomeStatusHero(
                         }
                     }
                     Spacer(Modifier.height(8.dp).weight(1f))
-                    Column(Modifier.padding(end = 30.dp)) {
-                        DashboardText(title, if (!square && heroHeight < 150.dp) 24 else 30, heroInk, weight = FontWeight.SemiBold)
+                    Column(Modifier.padding(end = if (narrow) 0.dp else 30.dp)) {
+                        DashboardText(title, if (narrow || !square && heroHeight < 150.dp) 24 else 30, heroInk, weight = FontWeight.SemiBold)
                         DashboardText(description, 14, heroInk.copy(alpha = 0.9f))
+                        if (layout == HomeLayout.Dashboard) {
+                            if (HomeDisplayItem.KernelVersion in prefs.homeDisplay) {
+                                DashboardText(state.systemInfo.kernelVersion, 12, heroInk)
+                            }
+                            if (HomeDisplayItem.SELinux in prefs.homeDisplay) {
+                                DashboardText(selinuxLabel(state.systemInfo.selinuxStatus), 12, heroInk)
+                            }
+                        }
                         if (!working && supported && state.isSELinuxPermissive && actions != null) {
                             AppearanceAction(stringResource(R.string.home_jailbreak), actions.onJailbreakClick)
                         }
@@ -272,34 +368,53 @@ private fun DashboardUpdateIcon(update: HomeUpdateNotice, color: Color, overImag
 }
 
 @Composable
-private fun DashboardStats(state: HomeUiState, actions: HomeActions?, prefs: AppearancePreferences) {
+private fun DashboardStats(
+    state: HomeUiState,
+    actions: HomeActions?,
+    prefs: AppearancePreferences,
+    spacing: Dp,
+    stacked: Boolean = false,
+) {
     val showUsers = state.isManager || state.isRootPreview || state.grantedAppCount != null
     val showModules = HomeDisplayItem.ModuleCount in prefs.homeDisplay &&
         (state.isManager || state.isRootPreview || state.previewModuleCount != null)
     if (!showUsers && !showModules) return
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val items: @Composable (Modifier) -> Unit = { size ->
         if (showUsers) DashboardStat(
             state.grantedAppCount,
             appearanceLabel(R.string.superuser),
-            Modifier.weight(1f),
+            size,
             onClick = actions?.onOpenSuperUsers,
         )
         if (showModules) DashboardStat(
             state.previewModuleCount,
             if (state.isRootPreview && state.previewModuleCount == null) stringResource(R.string.home_preview_module_count_unknown)
             else appearanceLabel(R.string.home_preview_module_count),
-            Modifier.weight(1f),
+            size,
             onClick = actions?.onOpenModules,
             actionLabel = if (state.isRootPreview && actions?.onOpenModules != null) stringResource(R.string.home_open_modules) else null,
         )
     }
+    if (stacked) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
+            items(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(spacing)) {
+            items(Modifier.weight(1f).fillMaxHeight())
+        }
+    }
 }
+
+private fun hasDashboardCounts(state: HomeUiState, prefs: AppearancePreferences): Boolean =
+    state.isManager || state.isRootPreview || state.grantedAppCount != null ||
+        HomeDisplayItem.ModuleCount in prefs.homeDisplay && state.previewModuleCount != null
 
 @Composable
 private fun DashboardStat(count: Int?, label: String, modifier: Modifier, onClick: (() -> Unit)?, actionLabel: String? = null) {
     val colors = dashboardColors()
     Column(
-        modifier.heightIn(min = 86.dp).fillMaxHeight().dashboardSurface(colors.surface, onClick).padding(14.dp),
+        modifier.heightIn(min = 86.dp).dashboardSurface(colors.surface, onClick).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
         DashboardText(count?.toString() ?: "\u2014", 27, colors.text, weight = FontWeight.Medium)
@@ -309,14 +424,17 @@ private fun DashboardStat(count: Int?, label: String, modifier: Modifier, onClic
 }
 
 @Composable
-private fun DashboardInformation(info: SystemInfo, display: Set<HomeDisplayItem>, spacing: Dp) {
-    val colors = dashboardColors()
-    val selinux = stringResource(when (info.selinuxStatus) {
+private fun selinuxLabel(status: String) = stringResource(when (status) {
         "Enforcing" -> R.string.selinux_status_enforcing
         "Permissive" -> R.string.selinux_status_permissive
         "Disabled" -> R.string.selinux_status_disabled
         else -> R.string.selinux_status_unknown
-    })
+})
+
+@Composable
+private fun DashboardInformation(info: SystemInfo, display: Set<HomeDisplayItem>, spacing: Dp, combineGroups: Boolean) {
+    val colors = dashboardColors()
+    val selinux = selinuxLabel(info.selinuxStatus)
     val seccomp = stringResource(when (info.seccompStatus) {
         -1 -> R.string.seccomp_status_not_supported
         0 -> R.string.seccomp_status_disabled
@@ -324,8 +442,12 @@ private fun DashboardInformation(info: SystemInfo, display: Set<HomeDisplayItem>
         2 -> R.string.seccomp_status_filter
         else -> R.string.seccomp_status_unknown
     })
+    val groups = homeInfoGroupsShown(display).let {
+        if (combineGroups && it.isNotEmpty()) listOf(it.flatten()) else it
+    }
+    if (groups.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-        homeInfoGroupsShown(display).forEach { fields ->
+        groups.forEach { fields ->
             Column(Modifier.fillMaxWidth().dashboardSurface(colors.surface).padding(horizontal = 15.dp)) {
                 fields.forEachIndexed { index, field ->
                     if (index > 0) {
@@ -340,6 +462,54 @@ private fun DashboardInformation(info: SystemInfo, display: Set<HomeDisplayItem>
                             Modifier.weight(0.63f), alignment = TextAlign.End)
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceReadingsCard(readings: HomeDeviceReadings, showBars: Boolean) {
+    val context = LocalContext.current
+    val colors = dashboardColors()
+    val unknown = "\u2014"
+    val locale = LocalConfiguration.current.locales[0] ?: java.util.Locale.getDefault()
+    val battery = readings.batteryFraction?.let {
+        java.text.NumberFormat.getPercentInstance(locale).format(it)
+    } ?: unknown
+    val temperature = readings.batteryTemperature?.let { stringResource(R.string.home_metric_temperature_value, it) } ?: unknown
+    val ram = readings.ram?.let {
+        stringResource(R.string.home_metric_usage_value, Formatter.formatShortFileSize(context, it.used),
+            Formatter.formatShortFileSize(context, it.total))
+    } ?: unknown
+    val storage = readings.storage?.let {
+        stringResource(R.string.home_metric_usage_value, Formatter.formatShortFileSize(context, it.used),
+            Formatter.formatShortFileSize(context, it.total))
+    } ?: unknown
+    Column(
+        Modifier.fillMaxWidth().dashboardSurface(colors.surface).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        DashboardText(stringResource(R.string.home_device_stats), 17, colors.text, weight = FontWeight.SemiBold)
+        DeviceReadingRow(stringResource(R.string.home_metric_battery), battery, readings.batteryFraction.takeIf { showBars })
+        DeviceReadingRow(stringResource(R.string.home_metric_battery_temperature), temperature)
+        DeviceReadingRow(stringResource(R.string.home_metric_memory), ram, readings.ram?.fraction.takeIf { showBars })
+        DeviceReadingRow(stringResource(R.string.home_metric_storage), storage, readings.storage?.fraction.takeIf { showBars })
+    }
+}
+
+@Composable
+private fun DeviceReadingRow(label: String, value: String, progress: Float? = null) {
+    val colors = dashboardColors()
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            DashboardText(label, 13, colors.secondary, Modifier.weight(0.55f))
+            DashboardText(value, 13, colors.text, Modifier.weight(0.45f), alignment = TextAlign.End)
+        }
+        if (progress != null) {
+            Box(
+                Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(colors.accent.copy(alpha = 0.2f)),
+            ) {
+                Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape).background(colors.accent))
             }
         }
     }

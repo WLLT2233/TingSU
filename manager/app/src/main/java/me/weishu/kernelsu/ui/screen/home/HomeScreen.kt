@@ -3,6 +3,7 @@ package me.weishu.kernelsu.ui.screen.home
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
@@ -65,18 +66,20 @@ fun HomePager(
         },
     )
 
-    when (LocalUiStyle.current) {
-        UiStyle.Coui -> HomePagerCoui(uiState, actions, bottomInnerPadding)
-        UiStyle.Miuix -> HomePagerMiuix(
-            state = uiState,
-            actions = actions,
-            bottomInnerPadding = bottomInnerPadding,
-        )
+    CompositionLocalProvider(LocalHomePageActive provides isCurrentPage) {
+        when (LocalUiStyle.current) {
+            UiStyle.Coui -> HomePagerCoui(uiState, actions, bottomInnerPadding)
+            UiStyle.Miuix -> HomePagerMiuix(
+                state = uiState,
+                actions = actions,
+                bottomInnerPadding = bottomInnerPadding,
+            )
 
-        UiStyle.Material -> HomePagerMaterial(
-            state = uiState,
-            actions = actions,
-            bottomInnerPadding = bottomInnerPadding,
-        )
+            UiStyle.Material -> HomePagerMaterial(
+                state = uiState,
+                actions = actions,
+                bottomInnerPadding = bottomInnerPadding,
+            )
+        }
     }
 }

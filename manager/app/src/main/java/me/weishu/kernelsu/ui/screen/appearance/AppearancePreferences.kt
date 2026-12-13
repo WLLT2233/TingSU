@@ -46,6 +46,17 @@ internal class AppearancePreferences private constructor(context: Context) {
         private set
     var compactHome by mutableStateOf(prefs.getBoolean("home_compact", false))
         private set
+    var homeLayout by mutableStateOf(HomeLayout.fromToken(prefs.getString("home_layout_style", null)))
+        private set
+    var homeTitleImage by mutableStateOf(HomeTitleImage(
+        filename = prefs.getString("home_title_image", null)?.takeIf(::isAppearanceImageName),
+        enabled = prefs.getBoolean("home_title_image_enabled", false),
+        dayOpacity = prefs.getFloat("home_title_day_alpha", 1f).finiteIn(0f, 1f, 1f),
+        nightOpacity = prefs.getFloat("home_title_night_alpha", 1f).finiteIn(0f, 1f, 1f),
+        dim = prefs.getFloat("home_title_dim", 0f).finiteIn(0f, 1f, 0f),
+        offset = prefs.getFloat("home_title_offset", 0f).finiteIn(-200f, 200f, 0f),
+    ))
+        private set
     var hideNotices by mutableStateOf(prefs.getBoolean("hide_notices", false))
         private set
     var stickers by mutableStateOf(readStickers())
@@ -158,12 +169,30 @@ internal class AppearancePreferences private constructor(context: Context) {
         prefs.edit().putBoolean("home_compact", compact).apply()
     }
 
+    fun updateHomeLayout(layout: HomeLayout) {
+        homeLayout = layout
+        prefs.edit().putString("home_layout_style", layout.token).apply()
+    }
+
+    fun updateHomeTitleImage(image: HomeTitleImage, persist: Boolean = true) {
+        homeTitleImage = image
+        if (persist) {
+            prefs.edit().putString("home_title_image", image.filename)
+                .putBoolean("home_title_image_enabled", image.enabled)
+                .putFloat("home_title_day_alpha", image.dayOpacity)
+                .putFloat("home_title_night_alpha", image.nightOpacity)
+                .putFloat("home_title_dim", image.dim)
+                .putFloat("home_title_offset", image.offset).apply()
+        }
+    }
+
     fun resetHomeLayout() {
         homeDisplay = defaultHomeDisplay()
         hideNotices = false
         compactHome = false
+        homeLayout = HomeLayout.TingSu
         prefs.edit().remove("complete_status").remove("home_display_items")
-            .remove("hide_notices").remove("home_compact").apply()
+            .remove("hide_notices").remove("home_compact").remove("home_layout_style").apply()
     }
 
     fun updateHideNotices(value: Boolean) {
@@ -223,6 +252,9 @@ internal class AppearancePreferences private constructor(context: Context) {
         }
     }
 }
+
+private fun Float.finiteIn(min: Float, max: Float, fallback: Float): Float =
+    if (isFinite()) coerceIn(min, max) else fallback
 
 @Composable
 internal fun appearanceLabel(@StringRes id: Int): String {

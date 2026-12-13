@@ -230,7 +230,8 @@ internal fun StickerEditor(prefs: AppearancePreferences, state: HomeUiState, not
             AppearanceCopy(stringResource(R.string.appearance_sticker_summary, stickers.size))
             HomeStatusHero(
                 state,
-                modifier = Modifier.pointerInput(activeSticker?.filename) {
+                layout = prefs.homeLayout,
+                cardModifier = Modifier.pointerInput(activeSticker?.filename) {
                         val target = activeSticker?.filename ?: return@pointerInput
                         detectTransformGestures { _, pan, zoom, rotate ->
                             if (size.width <= 0 || size.height <= 0) return@detectTransformGestures

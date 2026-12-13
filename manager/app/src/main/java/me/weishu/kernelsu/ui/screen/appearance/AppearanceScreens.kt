@@ -117,6 +117,8 @@ internal fun AppearanceControls(section: AppearanceSection, homeState: HomeUiSta
                 AppearanceChoice(appearanceLabel(R.string.appearance_text), onClick = { navigator.push(Route.AppearanceText) })
             }
             AppearanceSection.Home -> {
+                HomeLayoutControls(prefs)
+                HomeTitleControls(prefs)
                 HomeBackgroundControls(prefs)
                 HomeDisplayControls(prefs)
                 StickerEditor(prefs, homeState) { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
