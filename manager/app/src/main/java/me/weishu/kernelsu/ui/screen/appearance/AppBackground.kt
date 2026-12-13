@@ -19,8 +19,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.blur.LayerBackdrop as CouiLayerBackdrop
+import io.github.suqi8.coui.kmp.blur.layerBackdrop as couiLayerBackdrop
+import io.github.suqi8.coui.kmp.blur.rememberLayerBackdrop as rememberCouiLayerBackdrop
+import io.github.suqi8.coui.kmp.shader.isRuntimeShaderSupported as isCouiShaderSupported
 import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
+import me.weishu.kernelsu.ui.theme.LocalEnableBlur
+import me.weishu.kernelsu.ui.theme.LocalEnableFloatingBottomBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -30,6 +36,7 @@ import kotlin.math.roundToInt
 
 private val LocalHasWallpaper = staticCompositionLocalOf { false }
 internal val LocalWallpaperBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
+internal val LocalCouiWallpaperBackdrop = staticCompositionLocalOf<CouiLayerBackdrop?> { null }
 
 @Composable
 internal fun hasAppWallpaper(): Boolean = LocalHasWallpaper.current
@@ -84,12 +91,22 @@ internal fun AppBackground(content: @Composable (hasWallpaper: Boolean) -> Unit)
     val prefs = AppearancePreferences.get(LocalContext.current)
     val bitmap = rememberAppearanceBitmap(prefs.homeBackground)
     val baseColor = appBackgroundColor()
-    val wallpaperBackdrop = if (bitmap != null && LocalUiStyle.current != UiStyle.Material && isRuntimeShaderSupported()) {
+    val style = LocalUiStyle.current
+    val wallpaperBackdrop = if (bitmap != null && style == UiStyle.Miuix && isRuntimeShaderSupported()) {
         rememberLayerBackdrop()
+    } else null
+    val couiWallpaperBackdrop = if (bitmap != null && style == UiStyle.Coui &&
+        LocalEnableFloatingBottomBar.current && LocalEnableBlur.current && isCouiShaderSupported()
+    ) {
+        rememberCouiLayerBackdrop()
     } else null
     Box(Modifier.fillMaxSize().background(baseColor)) {
         if (bitmap != null) {
-            val capture = if (wallpaperBackdrop != null) Modifier.layerBackdrop(wallpaperBackdrop) else Modifier
+            val capture = when {
+                couiWallpaperBackdrop != null -> Modifier.couiLayerBackdrop(couiWallpaperBackdrop)
+                wallpaperBackdrop != null -> Modifier.layerBackdrop(wallpaperBackdrop)
+                else -> Modifier
+            }
             Box(Modifier.matchParentSize().then(capture).background(baseColor)) {
                 WallpaperImage(
                     bitmap, modifier = Modifier.matchParentSize(),
@@ -100,7 +117,9 @@ internal fun AppBackground(content: @Composable (hasWallpaper: Boolean) -> Unit)
             }
         }
         CompositionLocalProvider(
-            LocalHasWallpaper provides (bitmap != null), LocalWallpaperBackdrop provides wallpaperBackdrop,
+            LocalHasWallpaper provides (bitmap != null),
+            LocalWallpaperBackdrop provides wallpaperBackdrop,
+            LocalCouiWallpaperBackdrop provides couiWallpaperBackdrop,
         ) {
             content(bitmap != null)
         }

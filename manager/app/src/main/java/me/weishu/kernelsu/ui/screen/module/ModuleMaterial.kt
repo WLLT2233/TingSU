@@ -1,12 +1,9 @@
 package me.weishu.kernelsu.ui.screen.module
 
 import android.annotation.SuppressLint
-import android.app.Activity.RESULT_OK
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -361,53 +358,21 @@ fun ModulePagerMaterial(
             )
         },
         floatingActionButton = {
-            if (uiState.installButtonVisible) {
-                val moduleInstall = stringResource(id = R.string.module_install)
-                val selectZipLauncher = rememberLauncherForActivityResult(
-                    contract = ActivityResultContracts.StartActivityForResult()
-                ) { activityResult ->
-                    if (activityResult.resultCode != RESULT_OK) {
-                        return@rememberLauncherForActivityResult
-                    }
-                    val data = activityResult.data ?: return@rememberLauncherForActivityResult
-                    val clipData = data.clipData
-
-                    val uris = mutableListOf<Uri>()
-                    if (clipData != null) {
-                        for (i in 0 until clipData.itemCount) {
-                            clipData.getItemAt(i)?.uri?.let { uris.add(it) }
-                        }
-                    } else {
-                        data.data?.let { uris.add(it) }
-                    }
-
-                    actions.onOpenFlash(uris)
-                }
-
-                SmallExtendedFloatingActionButton(
-                    modifier = Modifier.padding(bottom = bottomInnerPadding),
-                    expanded = fabExpanded,
-                    onClick = {
-                        // Select the zip files to install
-                        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                            type = "application/zip"
-                            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                        }
-                        selectZipLauncher.launch(intent)
-                    },
-                    icon = { Icon(Icons.Filled.Add, moduleInstall) },
-                    text = { Text(text = moduleInstall) },
-                )
-            }
+            val moduleInstall = stringResource(R.string.module_install)
+            val selectZipLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.GetMultipleContents(), actions.onOpenFlash
+            )
+            SmallExtendedFloatingActionButton(
+                modifier = Modifier.padding(bottom = bottomInnerPadding),
+                expanded = fabExpanded,
+                onClick = { actions.onInstallClick { selectZipLauncher.launch("application/zip") } },
+                icon = { Icon(Icons.Filled.Add, moduleInstall) },
+                text = { Text(text = moduleInstall) },
+            )
         },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         snackbarHost = {
-            SnackBarHost(hostState = snackBarHost, modifier = Modifier.let {
-                if (!uiState.installButtonVisible) it.padding(
-                    bottom =
-                        bottomInnerPadding
-                ) else it
-            })
+            SnackBarHost(hostState = snackBarHost)
         }
     ) { innerPadding ->
         PullToRefreshBox(

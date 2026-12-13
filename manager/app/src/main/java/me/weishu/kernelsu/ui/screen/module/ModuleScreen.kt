@@ -43,7 +43,6 @@ fun ModulePager(
     isCurrentPage: Boolean = true,
     viewModel: ModuleViewModel = viewModel(),
     preview: Boolean = false,
-    canManage: Boolean = !preview,
 ) {
     val style = LocalUiStyle.current
     val navigator = LocalNavigator.current
@@ -52,12 +51,15 @@ fun ModulePager(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val rawUiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val uiState = rawUiState.withAccess(preview, canManage)
+    val uiState = rawUiState.withAccess(preview)
     val moduleActionsAllowed = uiState.canManage && !uiState.loadFailed && !uiState.magiskInstalled &&
         (!preview || !uiState.isSafeMode)
-    val latestCanManage by rememberUpdatedState(canManage)
+    val latestCanManage by rememberUpdatedState(uiState.canManage)
     val latestModuleActionsAllowed by rememberUpdatedState(moduleActionsAllowed)
-    val latestCanInstall by rememberUpdatedState(uiState.installButtonVisible)
+    val installBlockedReason by rememberUpdatedState(uiState.installBlockedReason)
+    fun reportInstallBlock(reason: Int) {
+        viewModel.emitEffect(ModuleEffect.Toast(resource.getString(reason)))
+    }
 
     val webUILauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -71,18 +73,13 @@ fun ModulePager(
     val initialResumeHandled = rememberSaveable { mutableStateOf(false) }
     var notificationPermissionRequested by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(isCurrentPage, viewModel, preview, canManage) {
+    LaunchedEffect(isCurrentPage, viewModel, preview) {
         if (isCurrentPage) {
-            viewModel.refreshEnvironmentState()
+            viewModel.refreshEnvironmentState(preview)
             viewModel.initializePreferences()
             val state = viewModel.uiState.value
             if (preview || (!state.hasLoaded && !state.isRefreshing)) {
-                viewModel.refreshOnResume(checkUpdates = canManage)
-            }
-            if (!canManage) viewModel.dismissConfirmRequest()
-            if (canManage && Build.VERSION.SDK_INT >= 33 && !notificationPermissionRequested) {
-                notificationPermissionRequested = true
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                viewModel.refreshOnResume(checkUpdates = uiState.canManage)
             }
         } else {
             viewModel.dismissConfirmRequest()
@@ -92,9 +89,17 @@ fun ModulePager(
         }
     }
 
-    LifecycleResumeEffect(Unit) {
+    LaunchedEffect(isCurrentPage, uiState.canManage) {
+        if (isCurrentPage && uiState.canManage && Build.VERSION.SDK_INT >= 33 && !notificationPermissionRequested) {
+            notificationPermissionRequested = true
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (!uiState.canManage) viewModel.dismissConfirmRequest()
+    }
+
+    LifecycleResumeEffect(preview) {
         if (initialResumeHandled.value && latestIsCurrentPage) {
-            viewModel.refreshEnvironmentState()
+            viewModel.refreshEnvironmentState(preview)
             viewModel.refreshOnResume(checkUpdates = latestCanManage)
         }
         initialResumeHandled.value = true
@@ -106,9 +111,9 @@ fun ModulePager(
         canManage = moduleActionsAllowed,
         repositoryAvailable = !preview || moduleActionsAllowed,
         onRefresh = {
-            viewModel.refreshEnvironmentState()
+            viewModel.refreshEnvironmentState(preview)
             viewModel.fetchModuleList(
-                updateCheck = if (canManage) ModuleViewModel.UpdateCheck.Force else ModuleViewModel.UpdateCheck.Skip,
+                updateCheck = if (latestCanManage) ModuleViewModel.UpdateCheck.Force else ModuleViewModel.UpdateCheck.Skip,
             )
         },
         onSearchStatusChange = {
@@ -120,16 +125,19 @@ fun ModulePager(
         onClearSearch = {
             viewModel.updateSearchText("")
         },
+        onInstallClick = { openPicker ->
+            val reason = installBlockedReason
+            if (reason == null) openPicker() else {
+                reportInstallBlock(reason)
+                if (preview) viewModel.refreshEnvironmentState(preview = true)
+            }
+        },
         onRequestUpdateConfirmation = { module, updateInfo ->
-            if (latestCanInstall) {
+            val reason = installBlockedReason
+            if (reason == null) {
                 viewModel.requestUpdateConfirmation(module, updateInfo)
             } else {
-                val message = when {
-                    rawUiState.isSafeMode -> R.string.safe_mode_module_disabled
-                    rawUiState.magiskInstalled -> R.string.module_magisk_conflict
-                    else -> R.string.module_backend_unavailable
-                }
-                viewModel.emitEffect(ModuleEffect.Toast(resource.getString(message)))
+                reportInstallBlock(reason)
             }
         },
         onRequestUninstallConfirmation = { module ->
@@ -139,7 +147,7 @@ fun ModulePager(
             viewModel.dismissConfirmRequest()
         },
         onConfirmUpdate = confirmUpdate@{ request ->
-            if (!latestCanInstall) return@confirmUpdate
+            installBlockedReason?.let { reportInstallBlock(it); return@confirmUpdate }
             scope.launch {
                 download(
                     url = request.downloadUrl,
@@ -153,7 +161,7 @@ fun ModulePager(
                         )
                     },
                     onDownloaded = { uri ->
-                        if (latestCanInstall && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        if (installBlockedReason == null && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                             navigator.push(Route.Flash(FlashIt.FlashModules(listOf(uri))))
                             viewModel.markNeedRefresh()
                         }
@@ -197,7 +205,8 @@ fun ModulePager(
             if (latestModuleActionsAllowed) viewModel.undoUninstallModule(module)
         },
         onOpenFlash = openFlash@{ uris ->
-            if (!latestCanInstall) return@openFlash
+            if (uris.isEmpty()) return@openFlash
+            installBlockedReason?.let { reportInstallBlock(it); return@openFlash }
             if (preview && uris.isNotEmpty()) {
                 // Preview only opens the existing module installer, not the generic one-shot runner.
                 navigator.push(Route.Flash(FlashIt.FlashModules(uris)))

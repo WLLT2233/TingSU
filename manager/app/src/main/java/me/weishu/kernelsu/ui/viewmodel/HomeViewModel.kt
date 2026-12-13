@@ -27,7 +27,6 @@ import me.weishu.kernelsu.ui.util.getSELinuxStatusRaw
 import me.weishu.kernelsu.ui.util.module.LatestVersionInfo
 import me.weishu.kernelsu.ui.util.resolveDeviceName
 import me.weishu.kernelsu.ui.util.rootAvailable
-import me.weishu.kernelsu.ui.util.supportsPreviewModuleManagement
 
 class HomeViewModel(
     private val settingsRepo: SettingsRepository = SettingsRepositoryImpl()
@@ -51,7 +50,6 @@ class HomeViewModel(
                 if (!state.isRootPreview) state else {
                     state.copy(
                         previewModuleCount = ModuleRepositoryImpl().getModules().getOrNull()?.size,
-                        canPreviewManageModules = supportsPreviewModuleManagement(),
                     )
                 }
             }

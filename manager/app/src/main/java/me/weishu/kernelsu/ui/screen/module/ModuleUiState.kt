@@ -1,7 +1,9 @@
 package me.weishu.kernelsu.ui.screen.module
 
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.model.Module
 import me.weishu.kernelsu.data.model.ModuleUpdateInfo
 import me.weishu.kernelsu.data.registry.ExpectedFile
@@ -44,6 +46,10 @@ sealed interface ModuleEffect {
     ) : ModuleEffect
 }
 
+// Null state means the device has not finished checking the existing preview access.
+@Immutable
+data class PreviewModuleAccess(@param:StringRes @get:StringRes val error: Int?)
+
 @Immutable
 data class ModuleUiState(
     val isRefreshing: Boolean = false,
@@ -62,12 +68,25 @@ data class ModuleUiState(
     val magiskInstalled: Boolean = false,
     val confirmDialogState: ModuleConfirmDialogState? = null,
     val canManage: Boolean = true,
+    val previewAccess: PreviewModuleAccess? = null,
+    val isPreview: Boolean = false,
 ) {
-    val installButtonVisible: Boolean
-        get() = canManage && !(isSafeMode || magiskInstalled || loadFailed)
+    @get:StringRes
+    val installBlockedReason: Int?
+        get() = when {
+            isSafeMode -> R.string.safe_mode_module_disabled
+            magiskInstalled -> R.string.module_magisk_conflict
+            isPreview && previewAccess?.error != null -> previewAccess.error
+            loadFailed -> R.string.preview_modules_unavailable
+            isPreview && (previewAccess == null || !hasLoaded) -> R.string.module_access_pending
+            !canManage -> R.string.module_backend_unavailable
+            else -> null
+        }
 
-    internal fun withAccess(preview: Boolean, canManage: Boolean): ModuleUiState =
-        copy(canManage = canManage && (!preview || hasLoaded && !isSafeMode))
+    internal fun withAccess(preview: Boolean): ModuleUiState = copy(
+        isPreview = preview,
+        canManage = !preview || (previewAccess != null && previewAccess.error == null && hasLoaded && !isSafeMode),
+    )
 }
 
 @Immutable
@@ -79,6 +98,7 @@ data class ModuleActions(
     val onSearchStatusChange: (SearchStatus) -> Unit,
     val onSearchTextChange: (String) -> Unit,
     val onClearSearch: () -> Unit,
+    val onInstallClick: (() -> Unit) -> Unit,
     val onRequestUpdateConfirmation: suspend (Module, ModuleUpdateInfo) -> Unit,
     val onRequestUninstallConfirmation: (Module) -> Unit,
     val onDismissConfirmRequest: () -> Unit,

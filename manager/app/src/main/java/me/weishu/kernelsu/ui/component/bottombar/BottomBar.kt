@@ -1,12 +1,9 @@
 package me.weishu.kernelsu.ui.component.bottombar
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -15,8 +12,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.dp
+import io.github.suqi8.coui.kmp.basic.FloatingNavigationBar
+import io.github.suqi8.coui.kmp.basic.FloatingNavigationBarDefaults
+import io.github.suqi8.coui.kmp.basic.FloatingNavigationBarItem
+import io.github.suqi8.coui.kmp.blur.LayerBackdrop as CouiLayerBackdrop
+import io.github.suqi8.coui.kmp.blur.ViewBlurStyle
+import io.github.suqi8.coui.kmp.blur.couiViewBlur
+import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.MaterialBackdropProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
@@ -26,6 +29,7 @@ import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.LocalMainPagerState
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.screen.appearance.appBackgroundColor
+import me.weishu.kernelsu.ui.screen.appearance.hasAppWallpaper
 import me.weishu.kernelsu.ui.screen.appearance.wallpaperBarColor
 import me.weishu.kernelsu.ui.theme.LocalEnableFloatingBottomBar
 import io.github.suqi8.coui.kmp.basic.NavigationBar as CouiNavigationBar
@@ -33,7 +37,6 @@ import io.github.suqi8.coui.kmp.basic.NavigationBarItem as CouiNavigationBarItem
 import io.github.suqi8.coui.kmp.basic.NavigationRail as CouiNavigationRail
 import io.github.suqi8.coui.kmp.basic.NavigationRailItem as CouiNavigationRailItem
 import me.weishu.kernelsu.ui.util.shouldShowSplitPane
-import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
@@ -136,23 +139,53 @@ fun useNavigationRail(enableFloatingBottomBar: Boolean): Boolean {
 }
 
 @Composable
-fun BottomBar(
+internal fun BottomBar(
     blurBackdrop: LayerBackdrop?,
-    backdrop: Backdrop,
+    floatingMiuixBackdrop: LayerBackdrop?,
+    couiBackdrop: CouiLayerBackdrop?,
     navigationBadge: NavigationBadgeState,
     modifier: Modifier = Modifier,
 ) {
     when (LocalUiStyle.current) {
         UiStyle.Coui -> {
             val pager = LocalMainPagerState.current
-            val floating = LocalEnableFloatingBottomBar.current
-            val frame = if (floating) modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp)
-                .widthIn(max = 440.dp).clip(RoundedCornerShape(28.dp)) else modifier
-            Box(frame) {
+            if (LocalEnableFloatingBottomBar.current) {
+                val provider = remember(couiBackdrop) {
+                    couiBackdrop?.let { backdrop ->
+                        MaterialBackdropProvider { spec, shape ->
+                            Modifier.couiViewBlur(
+                                backdrop,
+                                ViewBlurStyle(spec.blurRadiusPx, spec.layer1, spec.mode1, spec.layer2, spec.mode2),
+                                shape,
+                            )
+                        }
+                    }
+                }
+                CompositionLocalProvider(LocalMaterialBackdrop provides provider) {
+                    val barColor = wallpaperBarColor(FloatingNavigationBarDefaults.color(), bottom = true)
+                    FloatingNavigationBar(
+                        modifier = modifier,
+                        materialEffect = provider != null,
+                        color = barColor,
+                        backgroundModifier = if (provider != null && hasAppWallpaper()) {
+                            Modifier.background(barColor)
+                        } else Modifier,
+                    ) {
+                        pager.destinations.forEachIndexed { index, item ->
+                            FloatingNavigationBarItem(
+                                selected = pager.selectedPage == index,
+                                onClick = { pager.animateToPage(index) },
+                                icon = item.icon,
+                                label = appearanceLabel(item.label),
+                                badge = badgeFor(item.ordinal, navigationBadge)?.count,
+                            )
+                        }
+                    }
+                }
+            } else {
                 CouiNavigationBar(
+                    modifier = modifier,
                     color = wallpaperBarColor(appBackgroundColor(), bottom = true),
-                    showDivider = !floating,
-                    defaultWindowInsetsPadding = !floating,
                 ) {
                     pager.destinations.forEachIndexed { index, item ->
                         CouiNavigationBarItem(pager.selectedPage == index, { pager.animateToPage(index) }, item.icon,
@@ -161,7 +194,7 @@ fun BottomBar(
                 }
             }
         }
-        UiStyle.Miuix -> BottomBarMiuix(blurBackdrop, backdrop, navigationBadge, modifier)
+        UiStyle.Miuix -> BottomBarMiuix(blurBackdrop, floatingMiuixBackdrop, navigationBadge, modifier)
         UiStyle.Material -> BottomBarMaterial(navigationBadge, modifier)
     }
 }

@@ -35,6 +35,9 @@
     <string name="appearance_startup_animation">启动动画</string>
     <string name="appearance_startup_animation_summary">冷启动时播放 500 毫秒的猫咪动画。关闭后，Android 仍可能显示系统启动画面。</string>
     <string name="home_preview_module_count">已安装模块</string>
+    <string name="home_open_modules">查看模块</string>
+    <string name="module_access_pending">正在检查模块权限，请在列表加载后重试。</string>
+    <string name="module_root_permission_required">TingSu 没有获得 Root 权限。请在当前 Root 管理器中检查授权，然后刷新。</string>
     <string name="home_preview_module_count_unknown">暂时无法读取模块数量</string>
     <string name="appearance_stickers">状态卡贴纸</string>
     <string name="appearance_sticker_summary">已添加 %1$d / 5 张 · 可拖动、双指缩放和旋转。</string>

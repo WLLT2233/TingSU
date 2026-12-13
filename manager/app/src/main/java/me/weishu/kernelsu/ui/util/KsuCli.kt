@@ -191,8 +191,11 @@ internal fun moduleAccessError(shell: Shell, write: Boolean): Int? {
     return null
 }
 
-internal fun supportsPreviewModuleManagement(): Boolean =
-    moduleAccessError(getRootShell(globalMnt = true), write = false) == null
+internal fun previewModuleAccessError(): Int? {
+    val shell = getRootShell(globalMnt = true)
+    if (!shell.isRoot) return R.string.module_root_permission_required
+    return moduleAccessError(shell, write = true)
+}
 
 private fun changeModule(operation: String, id: String): Boolean {
     if (!MODULE_ID_REGEX.matches(id)) return false

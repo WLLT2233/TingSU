@@ -26,7 +26,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults.flingBehavior
 import androidx.compose.foundation.pager.PagerDefaults.pageNestedScrollConnection
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -95,6 +95,8 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceIconScreen
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceTextScreen
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 import me.weishu.kernelsu.ui.screen.appearance.AppBackground
+import me.weishu.kernelsu.ui.screen.appearance.LocalCouiWallpaperBackdrop
+import me.weishu.kernelsu.ui.screen.appearance.appBackgroundColor
 import me.weishu.kernelsu.ui.util.BackgroundNavTransition
 import me.weishu.kernelsu.ui.screen.appearance.appPageColor
 import me.weishu.kernelsu.ui.screen.appearance.hasAppWallpaper
@@ -137,11 +139,13 @@ import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
+import io.github.suqi8.coui.kmp.blur.layerBackdrop as couiLayerBackdrop
+import io.github.suqi8.coui.kmp.blur.rememberLayerBackdrop as rememberCouiLayerBackdrop
+import io.github.suqi8.coui.kmp.shader.isRuntimeShaderSupported as isCouiShaderSupported
 
 class MainActivity : ComponentActivity() {
 
@@ -458,28 +462,26 @@ fun MainScreen(
     } else {
         NavigationBadgeState()
     }
-    val surfaceColor = when (uiMode) {
-        UiMode.Material -> MaterialTheme.colorScheme.surface // Blur is not used in Material, this is just a placeholder
-        UiMode.Miuix -> MiuixTheme.colorScheme.surface
-    }
+    val surfaceColor = appBackgroundColor()
     val hasWallpaper = hasAppWallpaper()
     val blurBackdrop = rememberBlurBackdrop(uiStyle == UiStyle.Miuix && enableBlur && !hasWallpaper &&
         !useNavigationRail && !enableFloatingBottomBar)
-    val captureFloatingBar = uiStyle == UiStyle.Miuix && enableFloatingBottomBar &&
-        !hasWallpaper && isRuntimeShaderSupported()
-
-    val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+    val captureFloatingPage = enableFloatingBottomBar && enableBlur && !useNavigationRail && !hasWallpaper
+    val floatingMiuixBackdrop = if (uiStyle == UiStyle.Miuix && captureFloatingPage && isRuntimeShaderSupported()) {
+        rememberLayerBackdrop(backgroundColor = surfaceColor)
+    } else null
+    val floatingCouiBackdrop = if (uiStyle == UiStyle.Coui && captureFloatingPage && isCouiShaderSupported()) {
+        rememberCouiLayerBackdrop {
+            // The scaffold's parent color isn't included in a recorded layer.
+            drawRect(surfaceColor)
+            drawContent()
+        }
+    } else null
+    val couiBackdrop = LocalCouiWallpaperBackdrop.current ?: floatingCouiBackdrop
 
     val settledPage = mainPagerState.pagerState.settledPage
     LaunchedEffect(destinations, settledPage) {
         onPageChanged(destinations[settledPage].ordinal)
-    }
-    if (isPreview && destinations.getOrNull(settledPage) == BottomBarDestination.Module) {
-        LifecycleResumeEffect(homeViewModel) {
-            // A restored pager can land here without ever composing an active Home page.
-            homeViewModel.refresh()
-            onPauseOrDispose {}
-        }
     }
 
     val currentPage = mainPagerState.pagerState.currentPage
@@ -498,7 +500,13 @@ fun MainScreen(
             snapAnimationSpec = PagerNavigationSpringSpec,
         )
         val pagerContent = @Composable { bottomInnerPadding: Dp ->
-            Box(modifier = if (blurBackdrop != null) Modifier.layerBackdrop(blurBackdrop) else Modifier) {
+            val capture = when {
+                floatingMiuixBackdrop != null -> Modifier.layerBackdrop(floatingMiuixBackdrop)
+                floatingCouiBackdrop != null -> Modifier.couiLayerBackdrop(floatingCouiBackdrop)
+                blurBackdrop != null -> Modifier.layerBackdrop(blurBackdrop)
+                else -> Modifier
+            }
+            Box(Modifier.fillMaxSize().then(capture)) {
                 HorizontalPager(
                     modifier = Modifier
                         .then(if (uiMode == UiMode.Miuix) Modifier.focusRestorer() else Modifier)
@@ -507,8 +515,7 @@ fun MainScreen(
                             flingBehavior = pagerFlingBehavior,
                             mode = pagerMode,
                             enabled = userScrollEnabled,
-                        )
-                        .then(if (captureFloatingBar) Modifier.layerBackdrop(backdrop) else Modifier),
+                        ),
                     state = mainPagerState.pagerState,
                     beyondViewportPageCount = if (contentReady) destinations.lastIndex else 0,
                     overscrollEffect = null,
@@ -526,7 +533,15 @@ fun MainScreen(
                     val isCurrentPage = page == settledPage
                     MainPagerPage(page, uiMode, railAnimating) {
                         when (destinations[page]) {
-                            BottomBarDestination.Home -> if (contentReady || isCurrentPage) HomePager(navController, bottomInnerPadding, isCurrentPage, homeViewModel)
+                            BottomBarDestination.Home -> if (contentReady || isCurrentPage) {
+                                val moduleIndex = destinations.indexOf(BottomBarDestination.Module)
+                                HomePager(
+                                    navController, bottomInnerPadding, isCurrentPage, homeViewModel,
+                                    onOpenModules = if (moduleIndex < 0) null else {
+                                        { mainPagerState.animateToPage(moduleIndex) }
+                                    },
+                                )
+                            }
                             BottomBarDestination.SuperUser -> if (contentReady || isCurrentPage) {
                                 SuperUserPager(
                                     navController, bottomInnerPadding, isCurrentPage,
@@ -537,7 +552,6 @@ fun MainScreen(
                                 ModulePager(
                                     bottomInnerPadding, isCurrentPage, moduleViewModel,
                                     preview = !isFullFeatured,
-                                    canManage = isFullFeatured || homeState.canPreviewManageModules,
                                 )
                             }
                             BottomBarDestination.Setting -> if (contentReady || isCurrentPage) SettingPager(navController, bottomInnerPadding, isCurrentPage)
@@ -590,7 +604,8 @@ fun MainScreen(
                 ) {
                     BottomBar(
                         blurBackdrop = blurBackdrop,
-                        backdrop = backdrop,
+                        floatingMiuixBackdrop = floatingMiuixBackdrop,
+                        couiBackdrop = couiBackdrop,
                         navigationBadge = navigationBadge,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )

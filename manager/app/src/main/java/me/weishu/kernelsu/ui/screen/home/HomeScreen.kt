@@ -30,6 +30,7 @@ fun HomePager(
     bottomInnerPadding: Dp,
     isCurrentPage: Boolean = true,
     viewModel: HomeViewModel,
+    onOpenModules: (() -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
@@ -46,6 +47,7 @@ fun HomePager(
     val actions = HomeActions(
         onInstallClick = { navigator.push(Route.Install) },
         onOpenUrl = uriHandler::openUri,
+        onOpenModules = onOpenModules,
         onJailbreakClick = {
             loadingDialog.showLoading()
             context.startService(Intent(context, MagicaService::class.java))

@@ -16,7 +16,8 @@
         android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
         tools:node="remove" />
 
-    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
+    <!-- The blur libraries are only exercised when their runtime-shader checks pass (API 33+). -->
+    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur,io.github.suqi8.coui.kmp.blur" />
 
     <queries>
         <intent>

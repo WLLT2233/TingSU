@@ -195,7 +195,9 @@ private fun UpdateCard(
 internal fun HomeWarnings(state: HomeUiState, actions: HomeActions, appearance: AppearancePreferences) {
     if (state.isRootPreview) {
         HomeWarningCard(stringResource(R.string.home_root_preview), level = WarningLevel.Notice)
-        if (HomeDisplayItem.ModuleCount in appearance.homeDisplay) HomePreviewCount(state.previewModuleCount)
+        if (HomeDisplayItem.ModuleCount in appearance.homeDisplay) {
+            HomePreviewCount(state.previewModuleCount, actions.onOpenModules)
+        }
     }
     if (state.checkUpdateEnabled && !appearance.hideNotices) {
         UpdateCard(state = state, actions = actions)

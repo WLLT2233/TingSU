@@ -35,6 +35,9 @@
     <string name="appearance_startup_animation">Startup animation</string>
     <string name="appearance_startup_animation_summary">Play the 500 ms cat animation on cold launch. Android may still show its system splash screen.</string>
     <string name="home_preview_module_count">Installed modules</string>
+    <string name="home_open_modules">View modules</string>
+    <string name="module_access_pending">Checking module access. Try again after the list loads.</string>
+    <string name="module_root_permission_required">TingSu has no Root access. Check its authorization in your current Root manager, then refresh.</string>
     <string name="home_preview_module_count_unknown">Module count unavailable</string>
     <string name="appearance_stickers">Status card stickers</string>
     <string name="appearance_sticker_summary">%1$d / 5 · Drag, pinch and rotate on the card to adjust.</string>

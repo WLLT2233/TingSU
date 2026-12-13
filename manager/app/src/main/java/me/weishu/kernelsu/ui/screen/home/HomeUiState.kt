@@ -25,7 +25,6 @@ data class HomeUiState(
     val currentManagerVersionCode: Long,
     val systemInfo: SystemInfo,
     val previewModuleCount: Int? = null,
-    val canPreviewManageModules: Boolean = false,
 ) {
     val isRootPreview: Boolean
         get() = !isManager && isRootAvailable
@@ -70,4 +69,5 @@ data class HomeActions(
     val onInstallClick: () -> Unit,
     val onOpenUrl: (String) -> Unit,
     val onJailbreakClick: () -> Unit = {},
+    val onOpenModules: (() -> Unit)? = null,
 )

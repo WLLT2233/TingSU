@@ -4,11 +4,9 @@ import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
 import me.weishu.kernelsu.ui.screen.appearance.wallpaperGlassTopAlpha
 
 import android.annotation.SuppressLint
-import android.app.Activity.RESULT_OK
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -315,80 +313,38 @@ fun ModulePagerMiuix(
                 )
             },
             floatingActionButton = {
-                if (uiState.installButtonVisible) {
-                    val moduleInstall = stringResource(id = R.string.module_install)
-                    val confirmTitle = stringResource(R.string.module)
-                    var zipUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
-                    val confirmDialog = rememberConfirmDialog(
-                        onConfirm = {
-                            actions.onOpenFlash(zipUris)
-                        }
-                    )
-                    val selectZipLauncher = rememberLauncherForActivityResult(
-                        contract = ActivityResultContracts.StartActivityForResult()
-                    ) { activityResult ->
-                        val uris = mutableListOf<Uri>()
-                        if (activityResult.resultCode != RESULT_OK) {
-                            return@rememberLauncherForActivityResult
-                        }
-                        val data = activityResult.data ?: return@rememberLauncherForActivityResult
-                        val clipData = data.clipData
-
-                        if (clipData != null) {
-                            for (i in 0 until clipData.itemCount) {
-                                clipData.getItemAt(i)?.uri?.let { uris.add(it) }
-                            }
-                        } else {
-                            data.data?.let { uris.add(it) }
-                        }
-
-                        if (uris.size == 1) {
-                            actions.onOpenFlash(listOf(uris.first()))
-                        } else if (uris.size > 1) {
-                            // multiple files selected
-                            zipUris = uris
-                            val moduleNames = uris.mapIndexed { index, uri -> "\n${index + 1}. ${uri.getFileName(context)}" }.joinToString("")
-                            val confirmContent = installPromptWithName.format(moduleNames)
-                            confirmDialog.showConfirm(
-                                title = confirmTitle,
-                                content = confirmContent
-                            )
-                        }
+                val moduleInstall = stringResource(R.string.module_install)
+                val confirmTitle = stringResource(R.string.module)
+                var zipUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+                val confirmDialog = rememberConfirmDialog(onConfirm = { actions.onOpenFlash(zipUris) })
+                val selectZipLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.GetMultipleContents()
+                ) { uris ->
+                    if (uris.size == 1) {
+                        actions.onOpenFlash(uris)
+                    } else if (uris.size > 1) {
+                        zipUris = uris
+                        val moduleNames = uris.mapIndexed { index, uri -> "\n${index + 1}. ${uri.getFileName(context)}" }.joinToString("")
+                        confirmDialog.showConfirm(title = confirmTitle, content = installPromptWithName.format(moduleNames))
                     }
-                    GlassFloatingActionButton(
-                        backdrop = backdrop,
-                        modifier = Modifier
-                            .padding(bottom = bottomInnerPadding + 20.dp, end = 20.dp),
-                        onClick = {
-                            // Select the zip files to install
-                            val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                                type = "application/zip"
-                                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                            }
-                            selectZipLauncher.launch(intent)
-                        },
-                        content = {
-                            Icon(
-                                Icons.Rounded.Add,
-                                moduleInstall,
-                                modifier = Modifier.size(28.dp),
-                                tint = colorScheme.onPrimary
-                            )
-                        },
-                    )
                 }
+                GlassFloatingActionButton(
+                    backdrop = backdrop,
+                    modifier = Modifier.padding(bottom = bottomInnerPadding + 20.dp, end = 20.dp),
+                    onClick = { actions.onInstallClick { selectZipLauncher.launch("application/zip") } },
+                    content = {
+                        Icon(
+                            Icons.Rounded.Add,
+                            moduleInstall,
+                            modifier = Modifier.size(28.dp),
+                            tint = colorScheme.onPrimary,
+                        )
+                    },
+                )
             },
             popupHost = {},
             snackbarHost = {
-                SnackbarHost(
-                    state = snackbarHostState,
-                    modifier = if (uiState.installButtonVisible) {
-                        Modifier
-                    } else {
-                        // No FAB slot to stack above: keep the snackbar clear of the main bottom bar.
-                        Modifier.padding(bottom = bottomInnerPadding + 20.dp)
-                    },
-                )
+                SnackbarHost(state = snackbarHostState)
             },
             contentWindowInsets = miuixPageHorizontalInsets()
         ) { scaffoldPadding ->

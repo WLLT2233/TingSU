@@ -29,12 +29,12 @@ import me.weishu.kernelsu.ui.LocalMainPagerState
 import me.weishu.kernelsu.ui.component.FloatingBottomBar
 import me.weishu.kernelsu.ui.component.FloatingBottomBarItem
 import me.weishu.kernelsu.ui.theme.LocalEnableFloatingBottomBar
+import me.weishu.kernelsu.ui.theme.LocalEnableBlur
 import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.BadgedBox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
@@ -51,7 +51,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun BottomBarMiuix(
     blurBackdrop: LayerBackdrop?,
-    backdrop: Backdrop,
+    floatingBackdrop: LayerBackdrop?,
     navigationBadge: NavigationBadgeState,
     modifier: Modifier,
 ) {
@@ -87,16 +87,20 @@ fun BottomBarMiuix(
             modifier = guardedModifier.padding(horizontal = 24.dp).widthIn(max = 400.dp).then(wallpaperTint),
         )
     } else {
+        val glassSource = (wallpaper ?: floatingBackdrop).takeIf {
+            LocalEnableBlur.current && isRuntimeShaderSupported()
+        }
         val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             .let { inset -> if (inset != 0.dp) 8.dp + inset else 28.dp }
         FloatingBottomBar(
             modifier = guardedModifier
-                .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding).then(wallpaperTint),
+                .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
             selectedIndex = mainState.selectedPage,
             onSelected = { mainState.animateToPage(it) },
-            backdrop = wallpaper ?: backdrop,
+            backdrop = glassSource,
+            fallbackColor = wallpaperBarColor(MiuixTheme.colorScheme.surfaceContainer, bottom = true),
+            glassTint = wallpaperBarColor(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.4f), bottom = true),
             tabsCount = items.size,
-            isBlurEnabled = isRuntimeShaderSupported() && (!hasWallpaper || wallpaper != null),
         ) { activateTab ->
             items.forEachIndexed { index, item ->
                 FloatingBottomBarItem(

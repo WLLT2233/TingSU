@@ -43,8 +43,10 @@ import me.weishu.kernelsu.ui.screen.module.ModuleConfirmDialogState
 import me.weishu.kernelsu.ui.screen.module.ModuleConfirmRequest
 import me.weishu.kernelsu.ui.screen.module.ModuleEffect
 import me.weishu.kernelsu.ui.screen.module.ModuleUiState
+import me.weishu.kernelsu.ui.screen.module.PreviewModuleAccess
 import me.weishu.kernelsu.ui.util.PinyinUtil
 import me.weishu.kernelsu.ui.util.hasMagisk
+import me.weishu.kernelsu.ui.util.previewModuleAccessError
 import me.weishu.kernelsu.ui.util.readBody
 import okhttp3.Request
 import java.text.Collator
@@ -105,6 +107,7 @@ class ModuleViewModel(
     private var fetchJob: Job? = null
     private var searchJob: Job? = null
     private var confirmationJob: Job? = null
+    private var environmentJob: Job? = null
     private var appliedSearchText = ""
 
     private var refreshVersion = 0L
@@ -147,10 +150,22 @@ class ModuleViewModel(
         initializePreferences()
     }
 
-    fun refreshEnvironmentState() {
-        viewModelScope.launch {
-            val magiskInstalled = withContext(Dispatchers.IO) { hasMagisk() }
-            val isSafeMode = Natives.isSafeMode
+    fun refreshEnvironmentState(preview: Boolean = false) {
+        environmentJob?.cancel()
+        environmentJob = viewModelScope.launch {
+            val (magiskInstalled, access) = withContext(Dispatchers.IO) {
+                hasMagisk() to if (preview) {
+                    PreviewModuleAccess(try {
+                        previewModuleAccessError()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Unable to check module preview access", e)
+                        R.string.module_backend_unavailable
+                    })
+                } else null
+            }
+            val isSafeMode = Natives.isSafeMode || access?.error == R.string.safe_mode_module_disabled
             if (magiskInstalled) {
                 searchJob?.cancel()
                 searchJob = null
@@ -166,6 +181,7 @@ class ModuleViewModel(
                     ) else it.searchStatus,
                     searchResults = if (magiskInstalled) emptyList() else it.searchResults,
                     isSafeMode = isSafeMode,
+                    previewAccess = access,
                 )
             }
         }

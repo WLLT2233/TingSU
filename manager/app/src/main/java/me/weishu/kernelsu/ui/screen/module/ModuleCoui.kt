@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -18,6 +20,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
@@ -38,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.basic.Card
+import io.github.suqi8.coui.kmp.basic.FloatingActionButton
+import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.Switch
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.basic.TextField
@@ -109,39 +114,66 @@ internal fun ModulePagerCoui(
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
-    CouiPage(title = appearanceLabel(R.string.module), actions = {
-        if (actions.repositoryAvailable) {
-            AppearanceIconButton(Icons.Rounded.CloudDownload, stringResource(R.string.module_repos), actions.onOpenRepo)
-        }
-        AppearanceIconButton(Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.menu_sort)) { showSort = true }
-        AppearanceIconButton(Icons.Rounded.Refresh, stringResource(R.string.preview_refresh), actions.onRefresh)
-    }) { padding ->
+    CouiPage(
+        title = appearanceLabel(R.string.module),
+        actions = {
+            if (actions.repositoryAvailable) {
+                AppearanceIconButton(Icons.Rounded.CloudDownload, stringResource(R.string.module_repos), actions.onOpenRepo)
+            }
+            AppearanceIconButton(Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.menu_sort)) { showSort = true }
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { actions.onInstallClick { pickZip.launch("application/zip") } },
+                modifier = Modifier.padding(bottom = bottomInset),
+            ) {
+                Icon(Icons.Rounded.Add, stringResource(R.string.module_install), Modifier.size(24.dp))
+            }
+        },
+    ) { padding ->
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomInset + 16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomInset + 80.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (!state.magiskInstalled && !state.loadFailed) {
-                item("search") {
-                    TextField(state = query, modifier = Modifier.fillMaxWidth(),
-                        label = stringResource(R.string.preview_search_modules), lineLimits = TextFieldLineLimits.SingleLine)
+            item("controls") {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (!state.magiskInstalled && !state.loadFailed) {
+                        TextField(
+                            state = query,
+                            modifier = Modifier.weight(1f),
+                            label = stringResource(R.string.preview_search_modules),
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                        )
+                    } else {
+                        Text(
+                            stringResource(R.string.module),
+                            Modifier.weight(1f),
+                            style = COUITheme.textStyles.bodyL,
+                        )
+                    }
+                    AppearanceIconButton(Icons.Rounded.Refresh, stringResource(R.string.preview_refresh), actions.onRefresh)
                 }
             }
-            if (state.installButtonVisible && state.hasLoaded) {
-                item("install") { AppearanceAction(stringResource(R.string.module_install), { pickZip.launch("application/zip") }) }
+            val status = state.installBlockedReason ?: when {
+                state.isRefreshing || !state.hasLoaded -> R.string.refresh_refresh
+                modules.isEmpty() && searching -> R.string.preview_no_matches
+                modules.isEmpty() -> R.string.module_empty
+                else -> null
             }
-            if (state.isRefreshing || state.magiskInstalled || state.loadFailed || !state.canManage || modules.isEmpty()) {
+            if (status != null) {
                 item("state") {
-                    val label = when {
-                        state.magiskInstalled -> R.string.module_magisk_conflict
-                        state.loadFailed -> R.string.preview_modules_unavailable
-                        state.isRefreshing || !state.hasLoaded -> R.string.refresh_refresh
-                        searching && modules.isEmpty() -> R.string.preview_no_matches
-                        modules.isEmpty() -> R.string.module_empty
-                        else -> R.string.module_backend_unavailable
+                    Card(Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(status), Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            color = COUITheme.colorScheme.labelSecondary, style = COUITheme.textStyles.bodyS,
+                        )
                     }
-                    Text(stringResource(label), color = COUITheme.colorScheme.labelSecondary)
                 }
             }
             if (!state.magiskInstalled && !state.loadFailed) {
@@ -171,13 +203,14 @@ private fun ModuleCardCoui(module: Module, update: ModuleUpdateInfo, actions: Mo
     val decoration = if (module.remove) TextDecoration.LineThrough else TextDecoration.None
     val canOpen = actions.canManage && module.enabled && !module.remove && !module.update
     Card(modifier = Modifier.fillMaxWidth()) {
-        androidx.compose.foundation.layout.Column(
+        Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(module.name.ifBlank { module.id }, modifier = Modifier.weight(1f),
-                    style = COUITheme.textStyles.bodyL, textDecoration = decoration)
+                    style = COUITheme.textStyles.bodyL, textDecoration = decoration, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis)
                 Switch(module.enabled, { actions.onToggleModule(module) }, enabled = actions.canManage && !module.update)
             }
             val version = stringResource(R.string.module_version)
@@ -197,7 +230,10 @@ private fun ModuleCardCoui(module: Module, update: ModuleUpdateInfo, actions: Mo
                     stringResource(if (expanded) R.string.module_description_collapse else R.string.expand), { expanded = !expanded },
                 )
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 if (module.hasActionScript) AppearanceAction(stringResource(R.string.action), { actions.onExecuteModuleAction(module) }, canOpen)
                 if (module.hasWebUi) AppearanceAction(stringResource(R.string.open), { actions.onOpenWebUi(module) }, canOpen)
                 if (update.downloadUrl.isNotBlank()) AppearanceAction(stringResource(R.string.module_update), onUpdate, canOpen)
