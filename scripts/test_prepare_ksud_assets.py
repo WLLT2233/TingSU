@@ -76,10 +76,6 @@ class AssetMatrixTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "expected KMI generation 5"):
                 assets.validate_elf(module, "aarch64", "android17-6.18-kg5", signature, "ft.ting")
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_split_ddk_module_without_generation_uses_exact_patch(self):
         with tempfile.TemporaryDirectory() as directory:
             module = Path(directory) / "android17-6.18-kg6_kernelsu.ko"
@@ -97,3 +93,7 @@ if __name__ == "__main__":
                     else:
                         with self.assertRaisesRegex(ValueError, "expected KMI generation 6"):
                             assets.validate_elf(module, "aarch64", "android17-6.18-kg6", signature, "ft.ting")
+
+
+if __name__ == "__main__":
+    unittest.main()
