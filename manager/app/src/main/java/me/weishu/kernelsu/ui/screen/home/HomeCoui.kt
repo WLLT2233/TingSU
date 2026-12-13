@@ -34,6 +34,8 @@ import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopupMiuix
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 import me.weishu.kernelsu.ui.screen.appearance.appPageColor
+import me.weishu.kernelsu.ui.screen.appearance.appBackgroundColor
+import me.weishu.kernelsu.ui.screen.appearance.wallpaperBarColor
 import me.weishu.kernelsu.ui.screen.appearance.HomeDisplayItem
 import me.weishu.kernelsu.ui.screen.appearance.StatusStickerLayer
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
@@ -44,7 +46,8 @@ internal fun HomePagerCoui(state: HomeUiState, actions: HomeActions, bottomInner
     val prefs = AppearancePreferences.get(LocalContext.current)
     Scaffold(
         containerColor = appPageColor(),
-        topBar = { SmallTopAppBar(title = appearanceLabel(R.string.app_name), actions = { RebootListPopupMiuix() }) },
+        topBar = { SmallTopAppBar(title = appearanceLabel(R.string.app_name),
+            color = wallpaperBarColor(appBackgroundColor()), actions = { RebootListPopupMiuix() }) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         Box(Modifier.fillMaxSize()) {

@@ -49,6 +49,7 @@ data class ModuleUiState(
     val isRefreshing: Boolean = false,
     // True after a successful read, including a valid empty module list.
     val hasLoaded: Boolean = false,
+    val loadFailed: Boolean = false,
     val modules: List<Module> = emptyList(),
     val moduleList: List<Module> = emptyList(),
     val updateInfo: Map<String, ModuleUpdateInfo> = emptyMap(),
@@ -62,11 +63,12 @@ data class ModuleUiState(
     val confirmDialogState: ModuleConfirmDialogState? = null,
 ) {
     val installButtonVisible: Boolean
-        get() = !(isSafeMode || magiskInstalled)
+        get() = !(isSafeMode || magiskInstalled || loadFailed)
 }
 
 @Immutable
 data class ModuleActions(
+    val shortcutsAvailable: Boolean = true,
     val onRefresh: () -> Unit,
     val onSearchStatusChange: (SearchStatus) -> Unit,
     val onSearchTextChange: (String) -> Unit,

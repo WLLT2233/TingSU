@@ -25,6 +25,7 @@ data class HomeUiState(
     val currentManagerVersionCode: Long,
     val systemInfo: SystemInfo,
     val previewModules: List<PreviewModule>? = null,
+    val canPreviewManageModules: Boolean = false,
 ) {
     val previewModuleCount: Int?
         get() = previewModules?.size

@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import me.weishu.kernelsu.ui.screen.appearance.appPageColor
+import me.weishu.kernelsu.ui.screen.appearance.wallpaperBarColor
 
 @Composable
 fun ExpressiveScaffold(
@@ -46,6 +47,6 @@ fun expressiveTopAppBarColors(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     scrolledContainerColor: Color = containerColor,
 ): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
-    containerColor = containerColor,
-    scrolledContainerColor = scrolledContainerColor,
+    containerColor = wallpaperBarColor(containerColor),
+    scrolledContainerColor = wallpaperBarColor(scrolledContainerColor),
 )

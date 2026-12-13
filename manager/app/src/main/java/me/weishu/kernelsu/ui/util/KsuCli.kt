@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import me.weishu.kernelsu.BuildConfig
 import me.weishu.kernelsu.Natives
+import me.weishu.kernelsu.R
 import me.weishu.kernelsu.core.tasks.BootKernelVersion
 import me.weishu.kernelsu.core.tasks.ExtractImage
 import me.weishu.kernelsu.core.tasks.ProbeResult
@@ -147,8 +148,9 @@ fun install() {
 fun listModules(requireSuccess: Boolean = false): String {
     val shell = getRootShell()
 
+    if (requireSuccess) check(shell.isRoot) { "Root access is required to list modules" }
     val result = shell.newJob()
-        .add("${getKsuDaemonPath()} module list").to(ArrayList(), null).exec()
+        .add("${getKsuDaemonPath().shellQuote()} module list").to(ArrayList(), null).exec()
     if (requireSuccess) {
         check(result.isSuccess) { "ksud module list failed with code ${result.code}" }
     }
@@ -169,30 +171,44 @@ fun getSuperuserCount(): Int {
     return Natives.getSuperuserCount()
 }
 
-fun toggleModule(id: String, enable: Boolean): Boolean {
-    val cmd = if (enable) {
-        "module enable $id"
-    } else {
-        "module disable $id"
+// This checks the existing, user-authorized shell. It does not grant manager access.
+internal fun moduleAccessError(shell: Shell, write: Boolean): Int? {
+    val kernelUapi = Natives.kernelUAPIVersion
+    if (!shell.isRoot || kernelUapi <= 0 || kernelUapi != Natives.managerUAPIVersion) {
+        return R.string.module_backend_unavailable
     }
-    val result = execKsud(cmd, true)
-    Log.i(TAG, "$cmd result: $result")
-    return result
+    if (ShellUtils.fastCmdResult(shell, "command -v magisk >/dev/null 2>&1")) {
+        return R.string.module_magisk_conflict
+    }
+    if (!Natives.isManager && !ShellUtils.fastCmdResult(
+            shell, "[ -x /data/adb/ksud ] && [ -d /data/adb/ksu ] && [ -r /data/adb/modules ] && [ -x /data/adb/modules ]"
+        )
+    ) return R.string.module_backend_unavailable
+    if (write && (Natives.isSafeMode || ShellUtils.fastCmdResult(
+            shell, """[ "$(getprop persist.sys.safemode)" = 1 ] || [ "$(getprop ro.sys.safemode)" = 1 ]"""
+        ))
+    ) return R.string.safe_mode_module_disabled
+    return null
 }
 
-fun undoUninstallModule(id: String): Boolean {
-    val cmd = "module undo-uninstall $id"
-    val result = execKsud(cmd, true)
-    Log.i(TAG, "undo uninstall module $id result: $result")
-    return result
+internal fun supportsPreviewModuleManagement(): Boolean =
+    moduleAccessError(getRootShell(globalMnt = true), write = false) == null
+
+private fun changeModule(operation: String, id: String): Boolean {
+    if (!MODULE_ID_REGEX.matches(id)) return false
+    return withNewRootShell {
+        moduleAccessError(this, write = true) == null &&
+            ShellUtils.fastCmdResult(this, "${getKsuDaemonPath().shellQuote()} module $operation ${id.shellQuote()}")
+    }
 }
 
-fun uninstallModule(id: String): Boolean {
-    val cmd = "module uninstall $id"
-    val result = execKsud(cmd, true)
-    Log.i(TAG, "uninstall module $id result: $result")
-    return result
+fun toggleModule(id: String, enable: Boolean): Boolean {
+    return changeModule(if (enable) "enable" else "disable", id)
 }
+
+fun undoUninstallModule(id: String): Boolean = changeModule("undo-uninstall", id)
+
+fun uninstallModule(id: String): Boolean = changeModule("uninstall", id)
 
 private fun flashWithIO(
     cmd: String,
@@ -245,16 +261,30 @@ fun flashModule(
             onStderr(message)
             return FlashResult(1, message, false)
         }
-        val cmd = "module install ${file.absolutePath}"
-        val result = flashWithIO("${getKsuDaemonPath()} $cmd", onStdout, onStderr)
-        Log.i("KernelSU", "install module $uri result: $result")
-        return FlashResult(result, result.isSuccess && moduleNeedsReboot(file))
+        return withNewRootShell {
+            moduleAccessError(this, write = true)?.let {
+                val message = ksuApp.getString(it)
+                onStderr(message)
+                return@withNewRootShell FlashResult(1, message, false)
+            }
+            val result = newJob()
+                .add("${getKsuDaemonPath().shellQuote()} module install ${file.absolutePath.shellQuote()}")
+                .to(streamOutput(onStdout), streamOutput(onStderr)).exec()
+            Log.i("KernelSU", "install module $uri result: $result")
+            FlashResult(result, result.isSuccess && moduleNeedsReboot(file))
+        }
     } finally {
         file.delete()
     }
 }
 
 private val MODULE_ID_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9._-]+$")
+
+internal fun isValidModuleId(id: String): Boolean = MODULE_ID_REGEX.matches(id)
+
+private fun streamOutput(callback: (String) -> Unit) = object : CallbackList<String?>() {
+    override fun onAddElement(s: String?) = callback(s.orEmpty())
+}
 
 // A hot installed module goes live without leaving the "update" flag behind
 private fun moduleNeedsReboot(zip: File): Boolean {
@@ -279,26 +309,18 @@ fun runModuleAction(
         Log.e(TAG, "runModuleAction: rejecting invalid module id: $moduleId")
         return false
     }
-    val stdoutCallback: CallbackList<String?> = object : CallbackList<String?>() {
-        override fun onAddElement(s: String?) {
-            onStdout(s ?: "")
-        }
-    }
-
-    val stderrCallback: CallbackList<String?> = object : CallbackList<String?>() {
-        override fun onAddElement(s: String?) {
-            onStderr(s ?: "")
-        }
-    }
-
     val result = withNewRootShell(true) {
-        newJob().add("${getKsuDaemonPath()} module action '$moduleId'")
-            .to(stdoutCallback, stderrCallback).exec()
+        moduleAccessError(this, write = true)?.let {
+            onStderr(ksuApp.getString(it))
+            return@withNewRootShell false
+        }
+        newJob().add("${getKsuDaemonPath().shellQuote()} module action ${moduleId.shellQuote()}")
+            .to(streamOutput(onStdout), streamOutput(onStderr)).exec().isSuccess
     }
 
     Log.i("KernelSU", "Module runAction result: $result")
 
-    return result.isSuccess
+    return result
 }
 
 /**

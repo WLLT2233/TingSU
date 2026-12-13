@@ -1,15 +1,22 @@
 package me.weishu.kernelsu.ui.screen.superuser
 
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import me.weishu.kernelsu.Natives
+import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.LocalUiMode
 import me.weishu.kernelsu.ui.UiMode
 import me.weishu.kernelsu.ui.component.SearchStatus
@@ -22,8 +29,17 @@ fun SuperUserPager(
     navigator: Navigator,
     bottomInnerPadding: Dp,
     isCurrentPage: Boolean = true,
+    appListOnly: Boolean = false,
 ) {
-    val viewModel = viewModel<SuperUserViewModel>()
+    val context = LocalContext.current
+    val previewFactory = remember {
+        viewModelFactory { initializer { SuperUserViewModel(appListOnly = true) } }
+    }
+    val viewModel = if (appListOnly) {
+        viewModel<SuperUserViewModel>(key = "superuser-preview", factory = previewFactory)
+    } else {
+        viewModel<SuperUserViewModel>()
+    }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val latestIsCurrentPage by rememberUpdatedState(isCurrentPage)
     val initialResumeHandled = rememberSaveable { mutableStateOf(false) }
@@ -47,7 +63,7 @@ fun SuperUserPager(
                 if (!state.hasLoaded) {
                     viewModel.initializePreferences()
                     viewModel.loadAppList()
-                } else if (viewModel.isNeedRefresh) {
+                } else if (appListOnly || viewModel.isNeedRefresh) {
                     viewModel.loadAppList(resort = false)
                 }
             }
@@ -64,12 +80,16 @@ fun SuperUserPager(
         viewModel.toggleShowOnlyPrimaryUserApps()
     }
     val onOpenProfile: (GroupedApps) -> Unit = { group ->
-        navigator.push(Route.AppProfile(group.uid))
-        viewModel.markNeedRefresh()
+        if (appListOnly || !Natives.isFullFeatured()) {
+            Toast.makeText(context, R.string.preview_superuser_unavailable, Toast.LENGTH_SHORT).show()
+        } else {
+            navigator.push(Route.AppProfile(group.uid))
+            viewModel.markNeedRefresh()
+        }
     }
     val actions = SuperUserActions(
         onRefresh = { viewModel.loadAppList(force = true) },
-        onOpenSulog = { navigator.push(Route.Sulog) },
+        onOpenSulog = if (appListOnly) null else ({ navigator.push(Route.Sulog) }),
         onSearchTextChange = onSearchTextChange,
         onSearchStatusChange = viewModel::updateSearchStatus,
         onClearSearch = { onSearchTextChange("") },

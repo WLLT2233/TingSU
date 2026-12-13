@@ -110,11 +110,13 @@ fun SuperUserPagerMaterial(
                     actions.onClearSearch()
                 },
                 navigationIcon = {
-                    IconButton(onClick = actions.onOpenSulog) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.Article,
-                            contentDescription = stringResource(R.string.settings_sulog)
-                        )
+                    actions.onOpenSulog?.let { openSulog ->
+                        IconButton(onClick = openSulog) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Article,
+                                contentDescription = stringResource(R.string.settings_sulog)
+                            )
+                        }
                     }
                 },
                 actions = {
@@ -356,6 +358,14 @@ fun SuperUserPagerMaterial(
                     bottom = 16.dp + bottomInnerPadding
                 ),
             ) {
+                if (uiState.appListOnly) {
+                    item {
+                        Text(
+                            stringResource(if (uiState.error != null) R.string.preview_apps_unavailable else R.string.preview_superuser_unavailable),
+                            Modifier.padding(vertical = 12.dp),
+                        )
+                    }
+                }
                 itemsIndexed(uiState.groupedApps, key = { _, item -> item.uid }) { index, group ->
                     val expanded = expandedSearchUids.value.contains(group.uid)
                     val onToggleExpand = {

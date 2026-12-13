@@ -47,6 +47,10 @@ import me.weishu.kernelsu.ui.util.shouldShowSplitPane
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import me.weishu.kernelsu.ui.screen.appearance.appPageColor
+import me.weishu.kernelsu.ui.screen.appearance.appBackgroundColor
+import me.weishu.kernelsu.ui.screen.appearance.wallpaperBarColor
+import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
+import me.weishu.kernelsu.ui.screen.appearance.wallpaperGlassTopAlpha
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
@@ -320,7 +324,7 @@ fun SettingPagerMiuix(
     if (isCoui) {
         CouiScaffold(
             containerColor = appPageColor(),
-            topBar = { CouiTopAppBar(title = appearanceLabel(R.string.settings)) },
+            topBar = { CouiTopAppBar(title = appearanceLabel(R.string.settings), color = wallpaperBarColor(appBackgroundColor())) },
             contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
             content = body,
         )
@@ -334,7 +338,8 @@ fun SettingPagerMiuix(
                     centerObstructionStart = LocalRailCenterObstructionStart.current(),
                     contentModifier = Modifier.miuixPageTopBarInsets(),
                     defaultWindowInsetsPadding = false,
-                    backdrop = backdrop,
+                    backdrop = LocalWallpaperBackdrop.current ?: backdrop,
+                    backgroundAlpha = wallpaperGlassTopAlpha(),
                     progressiveBlur = true,
                     title = appearanceLabel(R.string.settings),
                     scrollBehavior = scrollBehavior,

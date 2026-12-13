@@ -47,6 +47,11 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceChoice
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceIconButton
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePanel
 import me.weishu.kernelsu.ui.screen.appearance.appPageColor
+import me.weishu.kernelsu.ui.screen.appearance.appBackgroundColor
+import me.weishu.kernelsu.ui.screen.appearance.wallpaperBarColor
+import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
+import me.weishu.kernelsu.ui.screen.appearance.wallpaperGlassTopAlpha
+import me.weishu.kernelsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.screen.home.PreviewModule
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
@@ -104,7 +109,7 @@ internal fun ManagementPreview(
         ) {
             item {
                 PreviewCard(stringResource(R.string.management_preview), stringResource(
-                    if (isSuperUser) R.string.preview_superuser_unavailable else R.string.home_root_preview,
+                    if (isSuperUser) R.string.preview_superuser_unavailable else R.string.module_backend_unavailable,
                 ))
             }
             item {
@@ -155,11 +160,12 @@ internal fun ManagementPreview(
     }
     when (LocalUiStyle.current) {
         UiStyle.Coui -> CouiScaffold(containerColor = appPageColor(), contentWindowInsets = insets,
-            topBar = { SmallTopAppBar(title = title, actions = { refresh() }) }, content = content)
+            topBar = { SmallTopAppBar(title = title, color = wallpaperBarColor(appBackgroundColor()), actions = { refresh() }) }, content = content)
         UiStyle.Material -> Scaffold(containerColor = appPageColor(), contentWindowInsets = insets,
-            topBar = { TopAppBar(title = { Text(title) }, actions = { refresh() }) }, content = content)
+            topBar = { TopAppBar(title = { Text(title) }, colors = expressiveTopAppBarColors(), actions = { refresh() }) }, content = content)
         UiStyle.Miuix -> MiuixScaffold(containerColor = appPageColor(), contentWindowInsets = insets, popupHost = {},
-            topBar = { GlassTopAppBar(title = title, expandable = false, actions = { refresh() }) }, content = content)
+            topBar = { GlassTopAppBar(title = title, expandable = false, backdrop = LocalWallpaperBackdrop.current,
+                backgroundAlpha = wallpaperGlassTopAlpha(), actions = { refresh() }) }, content = content)
     }
 }
 

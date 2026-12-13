@@ -1,5 +1,8 @@
 package me.weishu.kernelsu.ui.screen.superuser
 
+import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
+import me.weishu.kernelsu.ui.screen.appearance.wallpaperGlassTopAlpha
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -120,19 +123,19 @@ fun SuperUserPagerMiuix(
                     expandable = !shouldShowSplitPane(),
                     titleAlpha = LocalRailTitleAlpha.current,
                     centerObstructionStart = LocalRailCenterObstructionStart.current(),
-                    backdrop = backdrop,
+                    backdrop = LocalWallpaperBackdrop.current ?: backdrop,
                     progressiveBlur = true,
                     title = appearanceLabel(R.string.superuser),
                     navigationIcon = {
-                        GlassIconButton(
-                            onClick = actions.onOpenSulog,
-                        ) {
-                            Icon(
-                                modifier = Modifier.size(28.dp),
-                                imageVector = MiuixIcons.Symbol.Notes.toImageVector(),
-                                tint = colorScheme.onSurface,
-                                contentDescription = stringResource(R.string.settings_sulog)
-                            )
+                        actions.onOpenSulog?.let { openSulog ->
+                            GlassIconButton(onClick = openSulog) {
+                                Icon(
+                                    modifier = Modifier.size(28.dp),
+                                    imageVector = MiuixIcons.Symbol.Notes.toImageVector(),
+                                    tint = colorScheme.onSurface,
+                                    contentDescription = stringResource(R.string.settings_sulog)
+                                )
+                            }
                         }
                     },
                     actions = {
@@ -202,7 +205,7 @@ fun SuperUserPagerMiuix(
                     },
                     scrollBehavior = scrollBehavior,
                     isContentScrolled = overlap.value,
-                    backgroundAlpha = { if (overlap.value) 1f else 0f },
+                    backgroundAlpha = wallpaperGlassTopAlpha { if (overlap.value) 1f else 0f },
                 )
             },
             popupHost = {},
@@ -251,6 +254,14 @@ fun SuperUserPagerMiuix(
                     contentPadding = contentPadding,
                     overscrollEffect = null,
                 ) {
+                    if (uiState.appListOnly) {
+                        item(contentType = "preview_notice") {
+                            Text(
+                                stringResource(if (uiState.error != null) R.string.preview_apps_unavailable else R.string.preview_superuser_unavailable),
+                                Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                            )
+                        }
+                    }
                     items(uiState.groupedApps, key = { it.uid }, contentType = { "group" }) { group ->
                         val expanded = expandedUids.value.contains(group.uid)
                         Column {

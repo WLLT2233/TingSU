@@ -4,18 +4,25 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +60,7 @@ internal fun HomeBackgroundControls(prefs: AppearancePreferences) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var importing by remember { mutableStateOf(false) }
+    var cropping by remember { mutableStateOf(false) }
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null || importing) return@rememberLauncherForActivityResult
         scope.launch {
@@ -90,12 +98,26 @@ internal fun HomeBackgroundControls(prefs: AppearancePreferences) {
                 AppearanceSlider(prefs.homeBackgroundStrength, onChange, onFinish, 0.1f..1f)
                 AppearanceToggle(stringResource(R.string.appearance_background_fit), prefs.fitHomeBackground,
                     prefs::setBackgroundFit, summary = stringResource(R.string.appearance_background_fit_summary))
+                AppearanceCopy(stringResource(R.string.wallpaper_blur, prefs.wallpaperBlur.roundToInt()))
+                AppearanceSlider(prefs.wallpaperBlur, { prefs.setWallpaperBlur(it) },
+                    { prefs.setWallpaperBlur(prefs.wallpaperBlur, persist = true) }, 0f..40f)
+                for (bottom in listOf(false, true)) {
+                    val tint = if (bottom) prefs.wallpaperBottomTint else prefs.wallpaperTopTint
+                    AppearanceCopy(stringResource(if (bottom) R.string.wallpaper_bottom_tint else R.string.wallpaper_top_tint,
+                        (tint * 100).roundToInt()))
+                    AppearanceSlider(tint, { prefs.setWallpaperBarTint(bottom, it) }, {
+                        prefs.setWallpaperBarTint(bottom,
+                            if (bottom) prefs.wallpaperBottomTint else prefs.wallpaperTopTint, persist = true)
+                    }, 0f..1f)
+                }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 AppearanceAction(stringResource(R.string.appearance_choose_background), enabled = !importing, onClick = {
                     pickImage.launch(arrayOf("image/png", "image/jpeg", "image/webp"))
                 })
-                if (prefs.homeBackground != null) AppearanceAction(
+                if (prefs.homeBackground != null) {
+                    AppearanceAction(stringResource(R.string.wallpaper_crop), { cropping = true }, enabled = !importing)
+                    AppearanceAction(
                     stringResource(R.string.appearance_remove_background),
                     enabled = !importing,
                     onClick = {
@@ -103,8 +125,53 @@ internal fun HomeBackgroundControls(prefs: AppearancePreferences) {
                         prefs.updateHomeBackground(null)
                         scope.launch(Dispatchers.IO) { appearanceImage(context, previous).delete() }
                     },
-                )
+                    )
+                }
             }
         }
     }
+    if (cropping) prefs.homeBackground?.let { filename ->
+        key(filename) { WallpaperCropDialog(filename, prefs) { cropping = false } }
+    }
+}
+
+@Composable
+private fun WallpaperCropDialog(filename: String, prefs: AppearancePreferences, onDismiss: () -> Unit) {
+    val bitmap = rememberAppearanceBitmap(filename)
+    val window = LocalWindowInfo.current.containerSize
+    val ratio = (window.width.toFloat() / window.height.coerceAtLeast(1)).takeIf { it > 0f } ?: 0.5f
+    var framing by remember { mutableStateOf(prefs.wallpaperFraming) }
+    AppearanceDialog(
+        title = stringResource(R.string.wallpaper_crop),
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(android.R.string.ok),
+        cancelLabel = stringResource(android.R.string.cancel),
+        onConfirm = {
+            if (bitmap != null) {
+                prefs.saveFraming(framing)
+                prefs.setBackgroundFit(false)
+            }
+            onDismiss()
+        },
+        content = {
+            if (bitmap == null) {
+                AppearanceCopy(stringResource(R.string.refresh_refresh))
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppearanceCopy(stringResource(R.string.wallpaper_crop_hint))
+                    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        val width = minOf(maxWidth, 360.dp * ratio)
+                        WallpaperImage(bitmap, Modifier.size(width, width / ratio).pointerInput(bitmap) {
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                framing = framing.transform(size.width.toFloat(), size.height.toFloat(),
+                                    bitmap.width, bitmap.height, zoom, pan.x, pan.y)
+                            }
+                        }, fit = false, framing = framing)
+                    }
+                    AppearanceSlider(framing.zoom, { framing = framing.copy(zoom = it) }, {}, 1f..4f)
+                    AppearanceAction(stringResource(R.string.wallpaper_reset_crop), { framing = WallpaperFraming() })
+                }
+            }
+        },
+    )
 }

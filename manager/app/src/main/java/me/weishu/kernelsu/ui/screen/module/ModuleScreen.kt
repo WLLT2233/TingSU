@@ -42,6 +42,7 @@ fun ModulePager(
     bottomInnerPadding: Dp,
     isCurrentPage: Boolean = true,
     viewModel: ModuleViewModel = viewModel(),
+    preview: Boolean = false,
 ) {
     val uiMode = LocalUiMode.current
     val navigator = LocalNavigator.current
@@ -92,6 +93,7 @@ fun ModulePager(
     }
 
     val actions = ModuleActions(
+        shortcutsAvailable = !preview,
         onRefresh = {
             viewModel.fetchModuleList(updateCheck = ModuleViewModel.UpdateCheck.Force)
         },
@@ -108,7 +110,11 @@ fun ModulePager(
             if (rawUiState.installButtonVisible) {
                 viewModel.requestUpdateConfirmation(module, updateInfo)
             } else {
-                val message = if (rawUiState.isSafeMode) R.string.safe_mode_module_disabled else R.string.module_magisk_conflict
+                val message = when {
+                    rawUiState.isSafeMode -> R.string.safe_mode_module_disabled
+                    rawUiState.magiskInstalled -> R.string.module_magisk_conflict
+                    else -> R.string.module_backend_unavailable
+                }
                 viewModel.emitEffect(ModuleEffect.Toast(resource.getString(message)))
             }
         },
@@ -173,7 +179,11 @@ fun ModulePager(
             viewModel.undoUninstallModule(module)
         },
         onOpenFlash = { uris ->
-            if (uris.size == 1) {
+            if (preview && uris.isNotEmpty()) {
+                // Preview only opens the existing module installer, not the generic one-shot runner.
+                navigator.push(Route.Flash(FlashIt.FlashModules(uris)))
+                viewModel.markNeedRefresh()
+            } else if (uris.size == 1) {
                 // A one-shot script ZIP is offered to be run instead (or installed anyway).
                 scope.launch {
                     val script = ScriptRepository.peekOneshot(uris.first())

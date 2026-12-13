@@ -1,5 +1,8 @@
 package me.weishu.kernelsu.ui.screen.module
 
+import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
+import me.weishu.kernelsu.ui.screen.appearance.wallpaperGlassTopAlpha
+
 import android.annotation.SuppressLint
 import android.app.Activity.RESULT_OK
 import android.content.ClipData
@@ -260,7 +263,7 @@ fun ModulePagerMiuix(
                     expandable = !shouldShowSplitPane(),
                     titleAlpha = LocalRailTitleAlpha.current,
                     centerObstructionStart = LocalRailCenterObstructionStart.current(),
-                    backdrop = backdrop,
+                    backdrop = LocalWallpaperBackdrop.current ?: backdrop,
                     progressiveBlur = true,
                     title = appearanceLabel(R.string.module),
                     actions = {
@@ -307,7 +310,7 @@ fun ModulePagerMiuix(
                     },
                     scrollBehavior = scrollBehavior,
                     isContentScrolled = overlap.value,
-                    backgroundAlpha = { if (overlap.value) 1f else 0f },
+                    backgroundAlpha = wallpaperGlassTopAlpha { if (overlap.value) 1f else 0f },
                 )
             },
             floatingActionButton = {
@@ -431,7 +434,7 @@ fun ModulePagerMiuix(
                 refreshTexts = refreshTexts,
                 contentPadding = contentPadding,
             ) {
-                if (modules.isEmpty()) {
+                if (uiState.loadFailed || modules.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -443,9 +446,9 @@ fun ModulePagerMiuix(
                     ) {
                         // The refresh indicator doubles as the first-load hint;
                         // only announce emptiness once loading has finished.
-                        if (uiState.hasLoaded) {
+                        if (uiState.hasLoaded || uiState.loadFailed) {
                             Text(
-                                stringResource(R.string.module_empty),
+                                stringResource(if (uiState.loadFailed) R.string.preview_modules_unavailable else R.string.module_empty),
                                 textAlign = TextAlign.Center,
                                 color = Color.Gray,
                             )
@@ -480,7 +483,7 @@ fun ModulePagerMiuix(
             }
         }
 
-        if (!uiState.magiskInstalled) {
+        if (!uiState.magiskInstalled && !uiState.loadFailed) {
             searchStatus.SearchPager(
                 onSearchStatusChange = actions.onSearchStatusChange,
             ) { searchListState, searchPadding ->
@@ -698,9 +701,9 @@ private fun ModuleList(
                     onExecuteAction = {
                         actions.onExecuteModuleAction(currentModuleState.value)
                     },
-                    onAddActionShortcut = { type: ShortcutType ->
-                        onModuleAddShortcut(currentModuleState.value, type)
-                    },
+                    onAddActionShortcut = if (actions.shortcutsAvailable) {
+                        { type -> onModuleAddShortcut(currentModuleState.value, type) }
+                    } else null,
                     onOpenWebUi = {
                         if (module.hasWebUi) {
                             actions.onOpenWebUi(module)
@@ -724,7 +727,7 @@ fun ModuleItem(
     onCheckChanged: (Boolean) -> Unit,
     onUpdate: () -> Unit,
     onExecuteAction: () -> Unit,
-    onAddActionShortcut: (ShortcutType) -> Unit,
+    onAddActionShortcut: ((ShortcutType) -> Unit)?,
     onOpenWebUi: () -> Unit
 ) {
     val secondaryContainer = colorScheme.secondaryContainer.copy(alpha = 0.8f)
@@ -874,7 +877,7 @@ fun ModuleItem(
                                 .background(secondaryContainer)
                                 .combinedClickable(
                                     onClick = onExecuteAction,
-                                    onLongClick = { onAddActionShortcut(ShortcutType.Action) }
+                                    onLongClick = onAddActionShortcut?.let { { it(ShortcutType.Action) } }
                                 )
                                 .padding(
                                     start = if (!module.hasWebUi && !hasUpdate) 6.dp else 0.dp,
@@ -909,7 +912,7 @@ fun ModuleItem(
                                 .background(secondaryContainer)
                                 .combinedClickable(
                                     onClick = onOpenWebUi,
-                                    onLongClick = { onAddActionShortcut(ShortcutType.WebUI) }
+                                    onLongClick = onAddActionShortcut?.let { { it(ShortcutType.WebUI) } }
                                 )
                                 .padding(horizontal = if (!module.hasActionScript && !hasUpdate) 10.dp else 0.dp),
                             verticalAlignment = Alignment.CenterVertically,

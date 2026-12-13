@@ -18,6 +18,8 @@ import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.LocalMainPagerState
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
+import me.weishu.kernelsu.ui.screen.appearance.appBackgroundColor
+import me.weishu.kernelsu.ui.screen.appearance.wallpaperBarColor
 import io.github.suqi8.coui.kmp.basic.NavigationBar as CouiNavigationBar
 import io.github.suqi8.coui.kmp.basic.NavigationBarItem as CouiNavigationBarItem
 import io.github.suqi8.coui.kmp.basic.NavigationRail as CouiNavigationRail
@@ -135,7 +137,7 @@ fun BottomBar(
     when (LocalUiStyle.current) {
         UiStyle.Coui -> {
             val pager = LocalMainPagerState.current
-            CouiNavigationBar(modifier = modifier) {
+            CouiNavigationBar(modifier = modifier, color = wallpaperBarColor(appBackgroundColor(), bottom = true)) {
                 pager.destinations.forEachIndexed { index, item ->
                     CouiNavigationBarItem(pager.selectedPage == index, { pager.animateToPage(index) }, item.icon,
                         appearanceLabel(item.label), badge = badgeFor(item.ordinal, navigationBadge)?.count)

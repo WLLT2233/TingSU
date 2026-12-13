@@ -19,7 +19,8 @@
     <string name="appearance_settings_group">设置项</string>
     <string name="home_root_preview">TingSu 已取得 Root 权限，但当前内核未识别它为管理器。</string>
     <string name="management_preview">预览</string>
-    <string name="preview_superuser_unavailable">显示具有桌面入口的应用。当前内核未向 TingSu 提供 Root 授权名单，无法判断这些应用的授权状态。</string>
+    <string name="preview_superuser_unavailable">这里显示 TingSu 可见的应用，Root 授权状态未知。修改授权请使用当前内核认可的管理器。</string>
+    <string name="module_backend_unavailable">模块操作需要已授予的 Root 权限及兼容的 KernelSU 模块环境。</string>
     <string name="preview_apps_unavailable">无法读取应用列表。</string>
     <string name="preview_apps_empty">未找到有桌面入口的应用。</string>
     <string name="preview_search_apps">搜索应用名或包名</string>
@@ -56,6 +57,12 @@
     <string name="appearance_home_display">首页显示内容</string>
     <string name="appearance_module_count_summary">仅在首页处于预览模式时显示。</string>
     <string name="appearance_home_background">全局背景</string>
+    <string name="wallpaper_crop">手动裁切背景</string>
+    <string name="wallpaper_crop_hint">拖动调整位置，双指或滑块缩放。保存后会使用铺满模式。</string>
+    <string name="wallpaper_reset_crop">重置裁切</string>
+    <string name="wallpaper_blur">背景模糊：%d dp</string>
+    <string name="wallpaper_top_tint">顶栏底色不透明度：%d%%</string>
+    <string name="wallpaper_bottom_tint">底栏底色不透明度：%d%%</string>
     <string name="appearance_home_background_summary">选择 PNG、JPEG 或 WebP 图片，作为 TingSu 各页面共用的背景。</string>
     <string name="appearance_choose_background">选择图片</string>
     <string name="appearance_remove_background">恢复默认背景</string>

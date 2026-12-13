@@ -40,6 +40,18 @@ internal class AppearancePreferences private constructor(context: Context) {
         private set
     var fitHomeBackground by mutableStateOf(prefs.getBoolean("home_background_fit", false))
         private set
+    var wallpaperFraming by mutableStateOf(WallpaperFraming(
+        prefs.getFloat("wallpaper_zoom", 1f).coerceIn(1f, 4f),
+        prefs.getFloat("wallpaper_x", 0f).coerceIn(-1f, 1f),
+        prefs.getFloat("wallpaper_y", 0f).coerceIn(-1f, 1f),
+    ))
+        private set
+    var wallpaperBlur by mutableStateOf(prefs.getInt("wallpaper_blur", 0).coerceIn(0, 40).toFloat())
+        private set
+    var wallpaperTopTint by mutableStateOf(prefs.getInt("wallpaper_top_tint", 35).coerceIn(0, 100) / 100f)
+        private set
+    var wallpaperBottomTint by mutableStateOf(prefs.getInt("wallpaper_bottom_tint", 45).coerceIn(0, 100) / 100f)
+        private set
     var compactHome by mutableStateOf(prefs.getBoolean("home_compact", false))
         private set
     var hideNotices by mutableStateOf(prefs.getBoolean("hide_notices", false))
@@ -81,7 +93,26 @@ internal class AppearancePreferences private constructor(context: Context) {
 
     fun updateHomeBackground(filename: String?) {
         homeBackground = filename
+        saveFraming(WallpaperFraming())
         prefs.edit().putString("home_background", filename).apply()
+    }
+
+    fun saveFraming(frame: WallpaperFraming) {
+        wallpaperFraming = frame
+        prefs.edit().putFloat("wallpaper_zoom", frame.zoom)
+            .putFloat("wallpaper_x", frame.x).putFloat("wallpaper_y", frame.y).apply()
+    }
+
+    fun setWallpaperBlur(radius: Float, persist: Boolean = false) {
+        wallpaperBlur = radius
+        if (persist) prefs.edit().putInt("wallpaper_blur", radius.roundToInt()).apply()
+    }
+
+    fun setWallpaperBarTint(bottom: Boolean, alpha: Float, persist: Boolean = false) {
+        if (bottom) wallpaperBottomTint = alpha else wallpaperTopTint = alpha
+        if (persist) prefs.edit().putInt(
+            if (bottom) "wallpaper_bottom_tint" else "wallpaper_top_tint", (alpha * 100).roundToInt(),
+        ).apply()
     }
 
     fun setHomeBackgroundStrength(strength: Float, persist: Boolean = false) {

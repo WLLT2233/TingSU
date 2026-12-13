@@ -31,13 +31,14 @@ data class SuperUserUiState(
     val showSystemApps: Boolean = false,
     val showOnlyPrimaryUserApps: Boolean = false,
     val sortConfig: AppSortConfig = AppSortConfig(),
-    val error: Throwable? = null
+    val error: Throwable? = null,
+    val appListOnly: Boolean = false,
 )
 
 @Immutable
 data class SuperUserActions(
     val onRefresh: () -> Unit,
-    val onOpenSulog: () -> Unit,
+    val onOpenSulog: (() -> Unit)?,
     val onSearchTextChange: (String) -> Unit,
     val onSearchStatusChange: (SearchStatus) -> Unit,
     val onClearSearch: () -> Unit,

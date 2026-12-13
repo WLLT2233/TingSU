@@ -288,7 +288,8 @@ internal fun AppearancePage(
         UiStyle.Coui -> CouiScaffold(
             containerColor = appPageColor(),
             contentWindowInsets = WindowInsets.safeDrawing,
-            topBar = { CouiTopAppBar(title = appearanceLabel(title), navigationIcon = backButton, actions = actions) },
+            topBar = { CouiTopAppBar(title = appearanceLabel(title), color = wallpaperBarColor(appBackgroundColor()),
+                navigationIcon = backButton, actions = actions) },
             content = page,
         )
         UiStyle.Miuix -> MiuixScaffold(

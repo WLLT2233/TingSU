@@ -19,7 +19,8 @@
     <string name="appearance_settings_group">Settings labels</string>
     <string name="home_root_preview">TingSu has Root access, but isn\'t recognized by the current kernel as its manager.</string>
     <string name="management_preview">Preview</string>
-    <string name="preview_superuser_unavailable">Showing apps with launcher entries. The kernel did not provide its Root grants to TingSu; their grant status is unknown.</string>
+    <string name="preview_superuser_unavailable">Showing apps visible to TingSu. Their Root grant status is unknown. Use the manager recognized by your kernel to change grants.</string>
+    <string name="module_backend_unavailable">Module operations require authorized Root and a compatible KernelSU module environment.</string>
     <string name="preview_apps_unavailable">Couldn\'t read the app list.</string>
     <string name="preview_apps_empty">No apps with launcher entries are visible.</string>
     <string name="preview_search_apps">Search app names or packages</string>
@@ -56,6 +57,12 @@
     <string name="appearance_home_display">Home display items</string>
     <string name="appearance_module_count_summary">Shown when the home screen is in preview mode.</string>
     <string name="appearance_home_background">App background</string>
+    <string name="wallpaper_crop">Crop background</string>
+    <string name="wallpaper_crop_hint">Drag to position and pinch or use the slider to zoom. Saving uses Fill mode.</string>
+    <string name="wallpaper_reset_crop">Reset crop</string>
+    <string name="wallpaper_blur">Background blur: %d dp</string>
+    <string name="wallpaper_top_tint">Top bar overlay: %d%%</string>
+    <string name="wallpaper_bottom_tint">Bottom bar overlay: %d%%</string>
     <string name="appearance_home_background_summary">Choose a PNG, JPEG, or WebP image to use behind pages throughout TingSu.</string>
     <string name="appearance_choose_background">Choose image</string>
     <string name="appearance_remove_background">Restore default</string>

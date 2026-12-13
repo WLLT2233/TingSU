@@ -524,14 +524,15 @@ fun MainScreen(
                         when (destinations[page]) {
                             BottomBarDestination.Home -> if (contentReady || isCurrentPage) HomePager(navController, bottomInnerPadding, isCurrentPage, homeViewModel)
                             BottomBarDestination.SuperUser -> if (contentReady || isCurrentPage) {
-                                if (isFullFeatured) SuperUserPager(navController, bottomInnerPadding, isCurrentPage)
-                                else ManagementPreview(
-                                    BottomBarDestination.SuperUser, homeState.previewModules,
-                                    bottomInnerPadding, isCurrentPage, onRefreshModules = homeViewModel::refresh,
+                                SuperUserPager(
+                                    navController, bottomInnerPadding, isCurrentPage,
+                                    appListOnly = !isFullFeatured,
                                 )
                             }
                             BottomBarDestination.Module -> if (contentReady || isCurrentPage) {
-                                if (isFullFeatured) ModulePager(bottomInnerPadding, isCurrentPage, moduleViewModel)
+                                if (isFullFeatured || homeState.canPreviewManageModules) {
+                                    ModulePager(bottomInnerPadding, isCurrentPage, moduleViewModel, preview = !isFullFeatured)
+                                }
                                 else ManagementPreview(
                                     BottomBarDestination.Module, homeState.previewModules,
                                     bottomInnerPadding, isCurrentPage, onRefreshModules = homeViewModel::refresh,

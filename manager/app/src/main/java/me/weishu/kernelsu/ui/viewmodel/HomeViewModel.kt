@@ -28,6 +28,7 @@ import me.weishu.kernelsu.ui.util.module.LatestVersionInfo
 import me.weishu.kernelsu.ui.util.resolveDeviceName
 import me.weishu.kernelsu.ui.util.listModules
 import me.weishu.kernelsu.ui.util.rootAvailable
+import me.weishu.kernelsu.ui.util.supportsPreviewModuleManagement
 
 class HomeViewModel(
     private val settingsRepo: SettingsRepository = SettingsRepositoryImpl()
@@ -48,9 +49,15 @@ class HomeViewModel(
         viewModelScope.launch {
             val baseState = withContext(Dispatchers.IO) {
                 val state = buildState()
-                if (!state.isRootPreview) state else state.copy(previewModules = runCatching {
-                    parsePreviewModules(listModules(requireSuccess = true))
-                }.getOrNull())
+                if (!state.isRootPreview) state else {
+                    val modules = runCatching {
+                        parsePreviewModules(listModules(requireSuccess = true))
+                    }.getOrNull()
+                    state.copy(
+                        previewModules = modules,
+                        canPreviewManageModules = modules != null && supportsPreviewModuleManagement(),
+                    )
+                }
             }
             _uiState.update { baseState.copy(latestVersionInfo = it.latestVersionInfo) }
             if (!baseState.checkUpdateEnabled || updateCheckInProgress ||

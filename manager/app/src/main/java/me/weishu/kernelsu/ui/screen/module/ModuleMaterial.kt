@@ -341,7 +341,7 @@ fun ModulePagerMaterial(
                 },
                 scrollBehavior = scrollBehavior,
                 searchContent = { bottomPadding, closeSearch ->
-                    if (uiState.magiskInstalled) return@SearchAppBar
+                    if (uiState.magiskInstalled || uiState.loadFailed) return@SearchAppBar
                     val latestSearchResults = rememberUpdatedState(uiState.searchResults)
                     ScrollToTopOnChange(
                         searchListState,
@@ -429,7 +429,7 @@ fun ModulePagerMaterial(
                 )
             },
         ) {
-            if (uiState.magiskInstalled) {
+            if (uiState.magiskInstalled || uiState.loadFailed || (uiState.hasLoaded && uiState.moduleList.isEmpty())) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -437,7 +437,11 @@ fun ModulePagerMaterial(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        stringResource(R.string.module_magisk_conflict),
+                        stringResource(when {
+                            uiState.magiskInstalled -> R.string.module_magisk_conflict
+                            uiState.loadFailed -> R.string.preview_modules_unavailable
+                            else -> R.string.module_empty
+                        }),
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -526,7 +530,9 @@ private fun ModuleList(
                         }
                     }
                 },
-                onAddShortcut = { type -> onModuleAddShortcut(module, type) },
+                onAddShortcut = if (actions.shortcutsAvailable) {
+                    { type -> onModuleAddShortcut(module, type) }
+                } else null,
                 onOpenWebUi = {
                     if (module.hasWebUi) {
                         actions.onOpenWebUi(module)
@@ -701,7 +707,7 @@ private fun ModuleItem(
     onUninstallClicked: () -> Unit,
     onCheckChanged: (Boolean) -> Unit,
     onUpdate: () -> Unit,
-    onAddShortcut: (ShortcutType) -> Unit,
+    onAddShortcut: ((ShortcutType) -> Unit)?,
     onOpenWebUi: () -> Unit,
     onExecuteAction: () -> Unit,
     closeSearch: () -> Unit
@@ -857,7 +863,7 @@ private fun ModuleItem(
                                     onExecuteAction()
                                     closeSearch()
                                 },
-                                onLongClick = { onAddShortcut(ShortcutType.Action) },
+                                onLongClick = onAddShortcut?.let { { it(ShortcutType.Action) } },
                                 modifier = Modifier.defaultMinSize(52.dp, 32.dp),
                                 shape = ButtonDefaults.filledTonalShape,
                                 colors = ButtonDefaults.buttonColors(
@@ -888,7 +894,7 @@ private fun ModuleItem(
                                     onOpenWebUi()
                                     closeSearch()
                                 },
-                                onLongClick = { onAddShortcut(ShortcutType.WebUI) },
+                                onLongClick = onAddShortcut?.let { { it(ShortcutType.WebUI) } },
                                 modifier = Modifier.defaultMinSize(52.dp, 32.dp),
                                 shape = ButtonDefaults.filledTonalShape,
                                 colors = ButtonDefaults.buttonColors(
@@ -986,7 +992,7 @@ private fun ModuleItem(
 @Composable
 fun CombinedClickableButton(
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = ButtonDefaults.shape,

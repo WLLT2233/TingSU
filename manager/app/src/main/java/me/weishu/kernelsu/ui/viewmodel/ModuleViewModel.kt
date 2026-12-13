@@ -305,10 +305,12 @@ class ModuleViewModel(
         val parsedModules = repo.getModules().getOrElse {
             if (it is CancellationException) throw it
             Log.e(TAG, "fetchModuleList: ", it)
+            _uiState.update { it.copy(loadFailed = true, confirmDialogState = null) }
             return false
         }
 
         publishModuleList(parsedModules, resort)
+        _uiState.update { it.copy(loadFailed = false) }
         return true
     }
 

@@ -1,6 +1,6 @@
 package me.weishu.kernelsu.ui.screen.appearance
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,19 +9,65 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import kotlin.math.roundToInt
 
 private val LocalHasWallpaper = staticCompositionLocalOf { false }
+internal val LocalWallpaperBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 
 @Composable
 internal fun appPageColor(default: Color = appBackgroundColor()): Color =
     if (LocalHasWallpaper.current) Color.Transparent else default
+
+@Composable
+internal fun wallpaperBarColor(default: Color, bottom: Boolean = false): Color {
+    if (!LocalHasWallpaper.current) return default
+    val prefs = AppearancePreferences.get(LocalContext.current)
+    return default.copy(alpha = if (bottom) prefs.wallpaperBottomTint else prefs.wallpaperTopTint)
+}
+
+@Composable
+internal fun wallpaperGlassTopAlpha(default: () -> Float = { 1f }): () -> Float {
+    if (!LocalHasWallpaper.current) return default
+    val alpha = wallpaperBarColor(Color.White).alpha
+    return { alpha }
+}
+
+@Composable
+internal fun WallpaperImage(
+    bitmap: ImageBitmap,
+    modifier: Modifier,
+    fit: Boolean,
+    framing: WallpaperFraming,
+    alpha: Float = 1f,
+    blur: Float = 0f,
+) {
+    Canvas(modifier.clipToBounds().blur(blur.dp, BlurredEdgeTreatment.Rectangle)) {
+        val placement = wallpaperPlacement(size.width, size.height, bitmap.width, bitmap.height, fit, framing)
+        drawImage(
+            image = bitmap,
+            dstOffset = IntOffset(placement.left.roundToInt(), placement.top.roundToInt()),
+            dstSize = IntSize(placement.width.roundToInt().coerceAtLeast(1), placement.height.roundToInt().coerceAtLeast(1)),
+            alpha = alpha,
+        )
+    }
+}
 
 @Composable
 internal fun appBackgroundColor(): Color = when (LocalUiStyle.current) {
@@ -34,15 +80,25 @@ internal fun appBackgroundColor(): Color = when (LocalUiStyle.current) {
 internal fun AppBackground(content: @Composable (hasWallpaper: Boolean) -> Unit) {
     val prefs = AppearancePreferences.get(LocalContext.current)
     val bitmap = rememberAppearanceBitmap(prefs.homeBackground)
-    Box(Modifier.fillMaxSize().background(appBackgroundColor())) {
+    val baseColor = appBackgroundColor()
+    val wallpaperBackdrop = if (bitmap != null && LocalUiStyle.current != UiStyle.Material && isRuntimeShaderSupported()) {
+        rememberLayerBackdrop()
+    } else null
+    Box(Modifier.fillMaxSize().background(baseColor)) {
         if (bitmap != null) {
-            Image(
-                bitmap, contentDescription = null, modifier = Modifier.matchParentSize(),
-                contentScale = if (prefs.fitHomeBackground) ContentScale.Fit else ContentScale.Crop,
-                alpha = prefs.homeBackgroundStrength,
-            )
+            val capture = if (wallpaperBackdrop != null) Modifier.layerBackdrop(wallpaperBackdrop) else Modifier
+            Box(Modifier.matchParentSize().then(capture).background(baseColor)) {
+                WallpaperImage(
+                    bitmap, modifier = Modifier.matchParentSize(),
+                    fit = prefs.fitHomeBackground, framing = prefs.wallpaperFraming,
+                    alpha = prefs.homeBackgroundStrength,
+                    blur = prefs.wallpaperBlur,
+                )
+            }
         }
-        CompositionLocalProvider(LocalHasWallpaper provides (bitmap != null)) {
+        CompositionLocalProvider(
+            LocalHasWallpaper provides (bitmap != null), LocalWallpaperBackdrop provides wallpaperBackdrop,
+        ) {
             content(bitmap != null)
         }
     }

@@ -103,12 +103,14 @@ internal fun rememberAppearanceBitmap(filename: String?): ImageBitmap? = key(fil
 
 @Composable
 internal fun BoxScope.HomeBackgroundLayer(prefs: AppearancePreferences) {
-    prefs.homeBackground?.let { filename ->
-        AppearanceImage(
-            filename = filename,
+    rememberAppearanceBitmap(prefs.homeBackground)?.let { bitmap ->
+        WallpaperImage(
+            bitmap = bitmap,
             modifier = Modifier.matchParentSize(),
-            contentScale = if (prefs.fitHomeBackground) ContentScale.Fit else ContentScale.Crop,
+            fit = prefs.fitHomeBackground,
+            framing = prefs.wallpaperFraming,
             alpha = prefs.homeBackgroundStrength,
+            blur = prefs.wallpaperBlur,
         )
     }
 }

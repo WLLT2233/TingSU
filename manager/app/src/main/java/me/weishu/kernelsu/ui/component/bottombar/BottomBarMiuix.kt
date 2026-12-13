@@ -1,6 +1,7 @@
 package me.weishu.kernelsu.ui.component.bottombar
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -20,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
+import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
+import me.weishu.kernelsu.ui.screen.appearance.wallpaperBarColor
 import me.weishu.kernelsu.ui.LocalMainPagerState
 import me.weishu.kernelsu.ui.component.FloatingBottomBar
 import me.weishu.kernelsu.ui.component.FloatingBottomBarItem
@@ -52,6 +56,10 @@ fun BottomBarMiuix(
 ) {
     val mainState = LocalMainPagerState.current
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
+    val wallpaper = LocalWallpaperBackdrop.current
+    val wallpaperTint = if (wallpaper != null) Modifier.background(
+        wallpaperBarColor(MiuixTheme.colorScheme.surface, bottom = true), CircleShape,
+    ) else Modifier
 
     val items = mainState.destinations.map { destination ->
         NavigationItem(
@@ -73,18 +81,18 @@ fun BottomBarMiuix(
             },
             selectedIndex = mainState.selectedPage,
             onSelect = { mainState.animateToPage(it) },
-            backdrop = blurBackdrop.takeIf { isRuntimeShaderSupported() },
-            modifier = guardedModifier.padding(horizontal = 24.dp).widthIn(max = 400.dp),
+            backdrop = wallpaper ?: blurBackdrop.takeIf { isRuntimeShaderSupported() },
+            modifier = guardedModifier.padding(horizontal = 24.dp).widthIn(max = 400.dp).then(wallpaperTint),
         )
     } else {
         val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             .let { inset -> if (inset != 0.dp) 8.dp + inset else 28.dp }
         FloatingBottomBar(
             modifier = guardedModifier
-                .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
+                .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding).then(wallpaperTint),
             selectedIndex = mainState.selectedPage,
             onSelected = { mainState.animateToPage(it) },
-            backdrop = backdrop,
+            backdrop = wallpaper ?: backdrop,
             tabsCount = items.size,
             isBlurEnabled = isRuntimeShaderSupported(),
         ) { activateTab ->

@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.data.model.AppList
+import me.weishu.kernelsu.data.model.InstalledPackage
 import me.weishu.kernelsu.data.repository.SettingsRepository
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.data.repository.SuperUserRepository
@@ -84,7 +85,8 @@ internal fun buildRecentlyInstalledGroups(
 
 class SuperUserViewModel(
     private val repo: SuperUserRepository = SuperUserRepositoryImpl(),
-    private val settingsRepo: SettingsRepository = SettingsRepositoryImpl()
+    private val settingsRepo: SettingsRepository = SettingsRepositoryImpl(),
+    private val appListOnly: Boolean = false,
 ) : ViewModel() {
 
     companion object {
@@ -127,10 +129,11 @@ class SuperUserViewModel(
 
     typealias AppInfo = me.weishu.kernelsu.data.model.AppInfo
 
-    private val _uiState = MutableStateFlow(SuperUserUiState())
+    private val _uiState = MutableStateFlow(SuperUserUiState(appListOnly = appListOnly))
     val uiState: StateFlow<SuperUserUiState> = _uiState.asStateFlow()
 
     private val refreshMutex = Mutex()
+    private var previewApps = emptyList<AppInfo>()
     private val searchQuery = MutableStateFlow("")
     private var sortJob: Job? = null
     var isNeedRefresh = false
@@ -167,8 +170,9 @@ class SuperUserViewModel(
 
     private fun refilterVisibleApps(): Job = viewModelScope.launch {
         // Re-filter when a filter setting changes
+        val currentApps = if (appListOnly) previewApps else apps
         val grouped = withContext(Dispatchers.IO) {
-            buildGroups(filterApps(apps))
+            buildGroups(filterApps(currentApps))
         }
         updateVisibleApps(grouped)
     }
@@ -304,7 +308,7 @@ class SuperUserViewModel(
 
     private fun buildGroups(
         apps: List<AppInfo>,
-        umount: (Int) -> Boolean = { Natives.uidShouldUmount(it) },
+        umount: (Int) -> Boolean = { !appListOnly && Natives.uidShouldUmount(it) },
     ): List<GroupedApps> {
         val collator = Collator.getInstance(Locale.getDefault())
         val comparator = compareBy<AppInfo> {
@@ -359,6 +363,25 @@ class SuperUserViewModel(
     suspend fun fetchAppList() {
         refreshMutex.withLock {
             _uiState.update { it.copy(isRefreshing = true, error = null) }
+
+            if (appListOnly) {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val pm = ksuApp.packageManager
+                        pm.getInstalledPackages(0).mapNotNull { pkg ->
+                            val info = pkg.applicationInfo ?: return@mapNotNull null
+                            if (info.flags and ApplicationInfo.FLAG_HAS_CODE == 0) return@mapNotNull null
+                            AppInfo(InstalledPackage(pkg, info, pm).label, pkg, profile = null)
+                        }
+                    }
+                }.onSuccess { visibleApps ->
+                    previewApps = visibleApps
+                    updateVisibleApps(withContext(Dispatchers.IO) { buildGroups(filterApps(visibleApps)) })
+                }.onFailure { error -> _uiState.update { it.copy(error = error) } }
+                _uiState.update { it.copy(isRefreshing = false, hasLoaded = true) }
+                isNeedRefresh = false
+                return@withLock
+            }
 
             loadApps(useCache = false, repo = repo).onSuccess { list ->
                 val newApps = list.suApps
@@ -425,7 +448,7 @@ class SuperUserViewModel(
 
     fun loadAppList(force: Boolean = false, resort: Boolean = true): Job {
         return viewModelScope.launch {
-            if (force || _uiState.value.groupedApps.isEmpty()) {
+            if (appListOnly || force || _uiState.value.groupedApps.isEmpty()) {
                 fetchAppList()
             } else {
                 refreshAppList(resort)
