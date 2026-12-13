@@ -11,6 +11,14 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
 
+internal fun isLandscapeWindow(width: Int, height: Int): Boolean = height > 0 && width > height
+
+@Composable
+internal fun isLandscapeWindow(): Boolean {
+    val size = LocalWindowInfo.current.containerSize
+    return isLandscapeWindow(size.width, size.height)
+}
+
 @Composable
 fun shouldShowSplitPane(): Boolean {
     val density = Density(LocalResources.current.displayMetrics.density)

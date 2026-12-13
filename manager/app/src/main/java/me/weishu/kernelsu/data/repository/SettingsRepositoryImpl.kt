@@ -21,6 +21,15 @@ import java.security.SecureRandom
 
 private const val SETTINGS_PREFS = "settings"
 private const val KEY_USE_SOFT_REBOOT = "soft_reboot"
+internal const val LEGACY_FLOATING_BOTTOM_BAR_KEY = "enable_floating_bottom_bar"
+internal const val MIUIX_FLOATING_BOTTOM_BAR_KEY = "enable_floating_bottom_bar_miuix"
+internal const val COUI_FLOATING_BOTTOM_BAR_KEY = "enable_floating_bottom_bar_coui"
+
+internal fun floatingBottomBarKey(style: UiStyle): String? = when (style) {
+    UiStyle.Coui -> COUI_FLOATING_BOTTOM_BAR_KEY
+    UiStyle.Miuix -> MIUIX_FLOATING_BOTTOM_BAR_KEY
+    UiStyle.Material -> null
+}
 
 /** Prefer soft reboot: always in jailbreak mode, or when the setting is enabled. */
 fun isSoftRebootPreferred(): Boolean =
@@ -91,8 +100,13 @@ class SettingsRepositoryImpl : SettingsRepository {
         set(value) = prefs.edit { putBoolean("enable_blur", value) }
 
     override var enableFloatingBottomBar: Boolean
-        get() = prefs.getBoolean("enable_floating_bottom_bar", false)
-        set(value) = prefs.edit { putBoolean("enable_floating_bottom_bar", value) }
+        get() = floatingBottomBarKey(UiStyle.fromValue(uiMode))?.let {
+            prefs.getBoolean(it, prefs.getBoolean(LEGACY_FLOATING_BOTTOM_BAR_KEY, false))
+        } ?: false
+        set(value) {
+            val key = floatingBottomBarKey(UiStyle.fromValue(uiMode)) ?: return
+            prefs.edit { putBoolean(key, value) }
+        }
 
 
     override var enableNavigationBadge: Boolean

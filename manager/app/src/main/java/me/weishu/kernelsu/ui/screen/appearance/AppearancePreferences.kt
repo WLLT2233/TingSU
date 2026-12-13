@@ -34,17 +34,9 @@ internal class AppearancePreferences private constructor(context: Context) {
         prefs.getBoolean("complete_status", true),
     ))
         private set
-    var homeBackground by mutableStateOf(prefs.getString("home_background", null)?.takeIf(::isAppearanceImageName))
-        private set
+    private var portraitWallpaper by mutableStateOf(readWallpaper(WallpaperOrientation.Portrait))
+    private var landscapeWallpaper by mutableStateOf(readWallpaper(WallpaperOrientation.Landscape))
     var homeBackgroundStrength by mutableStateOf(prefs.getInt("home_background_strength", 60).coerceIn(10, 100) / 100f)
-        private set
-    var fitHomeBackground by mutableStateOf(prefs.getBoolean("home_background_fit", false))
-        private set
-    var wallpaperFraming by mutableStateOf(WallpaperFraming(
-        prefs.getFloat("wallpaper_zoom", 1f).coerceIn(1f, 4f),
-        prefs.getFloat("wallpaper_x", 0f).coerceIn(-1f, 1f),
-        prefs.getFloat("wallpaper_y", 0f).coerceIn(-1f, 1f),
-    ))
         private set
     var wallpaperBlur by mutableStateOf(prefs.getInt("wallpaper_blur", 0).coerceIn(0, 40).toFloat())
         private set
@@ -91,16 +83,39 @@ internal class AppearancePreferences private constructor(context: Context) {
         prefs.edit().putStringSet("home_display_items", homeDisplay.mapTo(mutableSetOf()) { it.key }).apply()
     }
 
-    fun updateHomeBackground(filename: String?) {
-        homeBackground = filename
-        saveFraming(WallpaperFraming())
-        prefs.edit().putString("home_background", filename).apply()
+    fun wallpaper(orientation: WallpaperOrientation): WallpaperOptions =
+        if (orientation == WallpaperOrientation.Landscape) landscapeWallpaper else portraitWallpaper
+
+    fun activeWallpaper(orientation: WallpaperOrientation): WallpaperOptions =
+        selectWallpaper(orientation, portraitWallpaper, landscapeWallpaper)
+
+    val hasAnyWallpaper: Boolean
+        get() = portraitWallpaper.filename != null || landscapeWallpaper.filename != null
+
+    fun referencesWallpaper(filename: String): Boolean =
+        portraitWallpaper.filename == filename || landscapeWallpaper.filename == filename
+
+    fun updateWallpaper(orientation: WallpaperOrientation, value: WallpaperOptions) {
+        if (orientation == WallpaperOrientation.Landscape) landscapeWallpaper = value else portraitWallpaper = value
+        val suffix = orientation.keySuffix
+        prefs.edit().putString("home_background$suffix", value.filename)
+            .putBoolean("home_background_fit$suffix", value.fit)
+            .putFloat("wallpaper_zoom$suffix", value.framing.zoom)
+            .putFloat("wallpaper_x$suffix", value.framing.x)
+            .putFloat("wallpaper_y$suffix", value.framing.y).apply()
     }
 
-    fun saveFraming(frame: WallpaperFraming) {
-        wallpaperFraming = frame
-        prefs.edit().putFloat("wallpaper_zoom", frame.zoom)
-            .putFloat("wallpaper_x", frame.x).putFloat("wallpaper_y", frame.y).apply()
+    private fun readWallpaper(orientation: WallpaperOrientation): WallpaperOptions {
+        val suffix = orientation.keySuffix
+        return WallpaperOptions(
+            filename = prefs.getString("home_background$suffix", null)?.takeIf(::isAppearanceImageName),
+            fit = prefs.getBoolean("home_background_fit$suffix", false),
+            framing = WallpaperFraming(
+                prefs.getFloat("wallpaper_zoom$suffix", 1f).coerceIn(1f, 4f),
+                prefs.getFloat("wallpaper_x$suffix", 0f).coerceIn(-1f, 1f),
+                prefs.getFloat("wallpaper_y$suffix", 0f).coerceIn(-1f, 1f),
+            ),
+        )
     }
 
     fun setWallpaperBlur(radius: Float, persist: Boolean = false) {
@@ -118,11 +133,6 @@ internal class AppearancePreferences private constructor(context: Context) {
     fun setHomeBackgroundStrength(strength: Float, persist: Boolean = false) {
         homeBackgroundStrength = strength.coerceIn(0.1f, 1f)
         if (persist) prefs.edit().putInt("home_background_strength", (homeBackgroundStrength * 100).roundToInt()).apply()
-    }
-
-    fun setBackgroundFit(fit: Boolean) {
-        fitHomeBackground = fit
-        prefs.edit().putBoolean("home_background_fit", fit).apply()
     }
 
     fun updateStartupAnimation(enabled: Boolean) {

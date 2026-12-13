@@ -37,6 +37,7 @@ import io.github.suqi8.coui.kmp.basic.NavigationBarItem as CouiNavigationBarItem
 import io.github.suqi8.coui.kmp.basic.NavigationRail as CouiNavigationRail
 import io.github.suqi8.coui.kmp.basic.NavigationRailItem as CouiNavigationRailItem
 import me.weishu.kernelsu.ui.util.shouldShowSplitPane
+import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
@@ -135,12 +136,16 @@ internal fun badgeFor(index: Int, state: NavigationBadgeState): NavBadge? = when
 
 @Composable
 fun useNavigationRail(enableFloatingBottomBar: Boolean): Boolean {
-    return shouldShowSplitPane() && !(LocalUiStyle.current != UiStyle.Material && enableFloatingBottomBar)
+    return useNavigationRail(
+        isLandscapeWindow(), shouldShowSplitPane(), LocalUiStyle.current, enableFloatingBottomBar,
+    )
 }
+
+internal fun useNavigationRail(landscape: Boolean, splitPane: Boolean, style: UiStyle, floating: Boolean): Boolean =
+    landscape || (splitPane && (style == UiStyle.Material || !floating))
 
 @Composable
 internal fun BottomBar(
-    blurBackdrop: LayerBackdrop?,
     floatingMiuixBackdrop: LayerBackdrop?,
     couiBackdrop: CouiLayerBackdrop?,
     navigationBadge: NavigationBadgeState,
@@ -194,7 +199,7 @@ internal fun BottomBar(
                 }
             }
         }
-        UiStyle.Miuix -> BottomBarMiuix(blurBackdrop, floatingMiuixBackdrop, navigationBadge, modifier)
+        UiStyle.Miuix -> BottomBarMiuix(floatingMiuixBackdrop, navigationBadge, modifier)
         UiStyle.Material -> BottomBarMaterial(navigationBadge, modifier)
     }
 }

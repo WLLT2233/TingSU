@@ -27,6 +27,7 @@ import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.theme.LocalEnableBlur
 import me.weishu.kernelsu.ui.theme.LocalEnableFloatingBottomBar
+import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -34,12 +35,16 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import kotlin.math.roundToInt
 
-private val LocalHasWallpaper = staticCompositionLocalOf { false }
+internal val LocalHasWallpaper = staticCompositionLocalOf { false }
 internal val LocalWallpaperBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 internal val LocalCouiWallpaperBackdrop = staticCompositionLocalOf<CouiLayerBackdrop?> { null }
 
 @Composable
 internal fun hasAppWallpaper(): Boolean = LocalHasWallpaper.current
+
+@Composable
+internal fun currentWallpaperOrientation(): WallpaperOrientation =
+    if (isLandscapeWindow()) WallpaperOrientation.Landscape else WallpaperOrientation.Portrait
 
 @Composable
 internal fun appPageColor(default: Color = appBackgroundColor()): Color =
@@ -89,13 +94,16 @@ internal fun appBackgroundColor(): Color = when (LocalUiStyle.current) {
 @Composable
 internal fun AppBackground(content: @Composable (hasWallpaper: Boolean) -> Unit) {
     val prefs = AppearancePreferences.get(LocalContext.current)
-    val bitmap = rememberAppearanceBitmap(prefs.homeBackground)
+    val orientation = currentWallpaperOrientation()
+    val wallpaper = prefs.activeWallpaper(orientation)
+    val bitmap = rememberAppearanceBitmap(wallpaper.filename)
     val baseColor = appBackgroundColor()
     val style = LocalUiStyle.current
     val wallpaperBackdrop = if (bitmap != null && style == UiStyle.Miuix && isRuntimeShaderSupported()) {
         rememberLayerBackdrop()
     } else null
     val couiWallpaperBackdrop = if (bitmap != null && style == UiStyle.Coui &&
+        orientation == WallpaperOrientation.Portrait &&
         LocalEnableFloatingBottomBar.current && LocalEnableBlur.current && isCouiShaderSupported()
     ) {
         rememberCouiLayerBackdrop()
@@ -110,7 +118,7 @@ internal fun AppBackground(content: @Composable (hasWallpaper: Boolean) -> Unit)
             Box(Modifier.matchParentSize().then(capture).background(baseColor)) {
                 WallpaperImage(
                     bitmap, modifier = Modifier.matchParentSize(),
-                    fit = prefs.fitHomeBackground, framing = prefs.wallpaperFraming,
+                    fit = wallpaper.fit, framing = wallpaper.framing,
                     alpha = prefs.homeBackgroundStrength,
                     blur = prefs.wallpaperBlur,
                 )

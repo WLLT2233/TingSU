@@ -296,14 +296,10 @@ fun ColorPaletteScreenMiuix(
                 }
                 if (section == AppearanceSection.Navigation) item(key = "navigation") {
                     ThemeSettingsGroup(R.string.settings_theme_group_navigation) {
-                        val bottomBarStyles = listOf(stringResource(R.string.profile_default), "iOS")
-                        val bottomBarStyle = if (uiState.enableFloatingBottomBar) 1 else 0
-                        GlassDropdownPreference(
-                            backdrop = LocalPageBackdrop.current,
+                        SwitchPreference(
                             title = stringResource(R.string.settings_floating_bottom_bar),
-                            items = bottomBarStyles,
-                            selectedIndex = bottomBarStyle,
-                            onSelectedIndexChange = { actions.onSetEnableFloatingBottomBar(it == 1) },
+                            checked = uiState.enableFloatingBottomBar,
+                            onCheckedChange = actions.onSetEnableFloatingBottomBar,
                         )
                         SwitchPreference(
                             title = appearanceLabel(R.string.settings_navigation_badge),

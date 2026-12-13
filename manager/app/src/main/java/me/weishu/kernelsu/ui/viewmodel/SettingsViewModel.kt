@@ -169,7 +169,9 @@ class SettingsViewModel(
 
         repo.uiMode = mode
         repo.themeMode = newThemeMode
-        _uiState.update { it.copy(uiMode = mode, themeMode = newThemeMode) }
+        _uiState.update {
+            it.copy(uiMode = mode, themeMode = newThemeMode, enableFloatingBottomBar = repo.enableFloatingBottomBar)
+        }
     }
 
     fun setCheckModuleUpdate(enabled: Boolean) {

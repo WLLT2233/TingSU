@@ -3,27 +3,33 @@ package me.weishu.kernelsu.ui.component.bottombar
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
-import me.weishu.kernelsu.ui.screen.appearance.hasAppWallpaper
 import me.weishu.kernelsu.ui.screen.appearance.wallpaperBarColor
 import me.weishu.kernelsu.ui.LocalMainPagerState
 import me.weishu.kernelsu.ui.component.FloatingBottomBar
@@ -36,8 +42,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassNavigationBar
-import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
@@ -50,7 +54,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun BottomBarMiuix(
-    blurBackdrop: LayerBackdrop?,
     floatingBackdrop: LayerBackdrop?,
     navigationBadge: NavigationBadgeState,
     modifier: Modifier,
@@ -58,10 +61,6 @@ fun BottomBarMiuix(
     val mainState = LocalMainPagerState.current
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
     val wallpaper = LocalWallpaperBackdrop.current
-    val hasWallpaper = hasAppWallpaper()
-    val wallpaperTint = if (hasWallpaper) Modifier.background(
-        wallpaperBarColor(MiuixTheme.colorScheme.surface, bottom = true), CircleShape,
-    ) else Modifier
 
     val items = mainState.destinations.map { destination ->
         NavigationItem(
@@ -73,19 +72,27 @@ fun BottomBarMiuix(
         detectTapGestures { }
     }
     if (!enableFloatingBottomBar) {
-        GlassNavigationBar(
-            items = items.mapIndexed { index, item ->
-                GlassNavigationItem(
-                    icon = item.icon,
-                    label = item.label,
-                    badge = rememberNavigationBadge(mainState.destinations[index].ordinal, navigationBadge),
-                )
-            },
-            selectedIndex = mainState.selectedPage,
-            onSelect = { mainState.animateToPage(it) },
-            backdrop = wallpaper ?: blurBackdrop.takeIf { isRuntimeShaderSupported() },
-            modifier = guardedModifier.padding(horizontal = 24.dp).widthIn(max = 400.dp).then(wallpaperTint),
-        )
+        Row(
+            modifier.fillMaxWidth().background(wallpaperBarColor(MiuixTheme.colorScheme.surface, bottom = true))
+                .windowInsetsPadding(WindowInsets.navigationBars).selectableGroup(),
+        ) {
+            items.forEachIndexed { index, item ->
+                val selected = mainState.selectedPage == index
+                val tint = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
+                val badge = navigationBadgeFor(mainState.destinations[index].ordinal, navigationBadge)
+                Column(
+                    Modifier.weight(1f).defaultMinSize(minHeight = 56.dp)
+                        .selectable(selected, role = Role.Tab) { mainState.animateToPage(index) }
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                ) {
+                    val icon: @Composable () -> Unit = { Icon(item.icon, null, tint = tint) }
+                    if (badge != null) BadgedBox(badge = { badge() }) { icon() } else icon()
+                    Text(item.label, color = tint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
     } else {
         val glassSource = (wallpaper ?: floatingBackdrop).takeIf {
             LocalEnableBlur.current && isRuntimeShaderSupported()

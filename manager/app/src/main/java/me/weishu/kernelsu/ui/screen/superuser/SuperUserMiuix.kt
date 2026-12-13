@@ -70,6 +70,7 @@ import me.weishu.kernelsu.ui.util.ownerNameForUid
 import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
 import me.weishu.kernelsu.ui.util.rememberTopBarOverlap
 import me.weishu.kernelsu.ui.util.shouldShowSplitPane
+import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import me.weishu.kernelsu.ui.util.verticalOnly
 import me.weishu.kernelsu.ui.util.withContentPadding
 import me.weishu.kernelsu.ui.viewmodel.AppSortType
@@ -120,7 +121,7 @@ fun SuperUserPagerMiuix(
                 GlassTopAppBar(
                     contentModifier = Modifier.glassSearchBarTransition(searchStatus.shouldExpand(), enableBlur) { 1f }.miuixPageTopBarInsets(),
                     defaultWindowInsetsPadding = false,
-                    expandable = !shouldShowSplitPane(),
+                    expandable = !isLandscapeWindow() && !shouldShowSplitPane(),
                     titleAlpha = LocalRailTitleAlpha.current,
                     centerObstructionStart = LocalRailCenterObstructionStart.current(),
                     backdrop = LocalWallpaperBackdrop.current ?: backdrop,

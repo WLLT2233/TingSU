@@ -44,6 +44,7 @@ import me.weishu.kernelsu.ui.util.LocalPageBackdrop
 import me.weishu.kernelsu.ui.util.overScrollTopAppBar
 import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
 import me.weishu.kernelsu.ui.util.shouldShowSplitPane
+import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import me.weishu.kernelsu.ui.screen.appearance.appPageColor
@@ -333,7 +334,7 @@ fun SettingPagerMiuix(
             containerColor = appPageColor(),
             topBar = {
                 GlassTopAppBar(
-                    expandable = !shouldShowSplitPane(),
+                    expandable = !isLandscapeWindow() && !shouldShowSplitPane(),
                     titleAlpha = LocalRailTitleAlpha.current,
                     centerObstructionStart = LocalRailCenterObstructionStart.current(),
                     contentModifier = Modifier.miuixPageTopBarInsets(),

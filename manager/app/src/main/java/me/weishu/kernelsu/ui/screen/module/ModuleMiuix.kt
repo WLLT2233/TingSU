@@ -112,6 +112,7 @@ import me.weishu.kernelsu.ui.util.reboot
 import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
 import me.weishu.kernelsu.ui.util.rememberTopBarOverlap
 import me.weishu.kernelsu.ui.util.shouldShowSplitPane
+import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import me.weishu.kernelsu.ui.util.verticalOnly
 import me.weishu.kernelsu.ui.util.withContentPadding
 import top.yukonga.miuix.kmp.basic.Card
@@ -258,7 +259,7 @@ fun ModulePagerMiuix(
                 GlassTopAppBar(
                     contentModifier = Modifier.glassSearchBarTransition(searchStatus.shouldExpand(), enableBlur) { 1f }.miuixPageTopBarInsets(),
                     defaultWindowInsetsPadding = false,
-                    expandable = !shouldShowSplitPane(),
+                    expandable = !isLandscapeWindow() && !shouldShowSplitPane(),
                     titleAlpha = LocalRailTitleAlpha.current,
                     centerObstructionStart = LocalRailCenterObstructionStart.current(),
                     backdrop = LocalWallpaperBackdrop.current ?: backdrop,

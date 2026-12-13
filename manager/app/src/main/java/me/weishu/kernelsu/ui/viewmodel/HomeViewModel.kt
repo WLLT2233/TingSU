@@ -43,6 +43,15 @@ class HomeViewModel(
     private var updateCheckInProgress = false
     private var nextUpdateCheckAt = 0L
 
+    internal fun updateDashboardCounts(moduleCount: Int?, grantedAppCount: Int?) {
+        _uiState.update { state ->
+            if (!state.isManager) state else state.copy(
+                previewModuleCount = moduleCount ?: state.previewModuleCount,
+                grantedAppCount = grantedAppCount ?: state.grantedAppCount,
+            )
+        }
+    }
+
     fun refresh() {
         viewModelScope.launch {
             val baseState = withContext(Dispatchers.IO) {
@@ -53,7 +62,13 @@ class HomeViewModel(
                     )
                 }
             }
-            _uiState.update { baseState.copy(latestVersionInfo = it.latestVersionInfo) }
+            _uiState.update {
+                baseState.copy(
+                    latestVersionInfo = it.latestVersionInfo,
+                    previewModuleCount = if (baseState.isManager && it.isManager) it.previewModuleCount else baseState.previewModuleCount,
+                    grantedAppCount = if (baseState.isManager && it.isManager) it.grantedAppCount else null,
+                )
+            }
             if (!baseState.checkUpdateEnabled || updateCheckInProgress ||
                 SystemClock.elapsedRealtime() < nextUpdateCheckAt
             ) return@launch

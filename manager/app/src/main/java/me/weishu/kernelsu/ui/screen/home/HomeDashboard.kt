@@ -1,0 +1,296 @@
+package me.weishu.kernelsu.ui.screen.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.suqi8.coui.kmp.basic.Icon as CouiIcon
+import io.github.suqi8.coui.kmp.basic.Text as CouiText
+import io.github.suqi8.coui.kmp.theme.COUITheme
+import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.LocalUiStyle
+import me.weishu.kernelsu.ui.UiStyle
+import me.weishu.kernelsu.ui.component.WarningLevel
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceAction
+import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
+import me.weishu.kernelsu.ui.screen.appearance.HomeDisplayItem
+import me.weishu.kernelsu.ui.screen.appearance.StatusStickerLayer
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
+import me.weishu.kernelsu.ui.screen.appearance.hasAppWallpaper
+import me.weishu.kernelsu.ui.screen.appearance.homeInfoGroupsShown
+import me.weishu.kernelsu.ui.util.isLandscapeWindow
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private data class DashboardColors(
+    val surface: Color, val text: Color, val secondary: Color, val accent: Color,
+    val hero: Color, val heroText: Color, val success: Color, val error: Color,
+)
+
+@Composable
+private fun dashboardColors(): DashboardColors = when (LocalUiStyle.current) {
+    UiStyle.Coui -> with(COUITheme.colorScheme) {
+        DashboardColors(backgroundWithCard, labelPrimary, labelSecondary, primary, containerTheme, labelPrimary, success, error)
+    }
+    UiStyle.Miuix -> with(MiuixTheme.colorScheme) {
+        DashboardColors(surfaceContainer, onSurface, onSurfaceVariantSummary, primary,
+            secondaryContainer, onSecondaryContainer, Color(0xFF36D167), error)
+    }
+    UiStyle.Material -> with(MaterialTheme.colorScheme) {
+        DashboardColors(surfaceContainerHigh, onSurface, onSurfaceVariant, primary,
+            secondaryContainer, onSecondaryContainer, Color(0xFF36D167), error)
+    }
+}
+
+@Composable
+internal fun HomeDashboard(
+    state: HomeUiState,
+    actions: HomeActions?,
+    modifier: Modifier = Modifier,
+    showTitle: Boolean = !isLandscapeWindow(),
+) {
+    val prefs = AppearancePreferences.get(LocalContext.current)
+    val spacing = if (prefs.compactHome) 6.dp else 12.dp
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
+        if (showTitle) {
+            DashboardText(appearanceLabel(R.string.app_name), 32, dashboardColors().text, Modifier.padding(horizontal = 6.dp))
+        }
+        HomeStatusHero(state, actions)
+        DashboardStats(state, actions, prefs)
+        HomeWarnings(state, actions, prefs)
+        DashboardInformation(state.systemInfo, prefs.homeDisplay, spacing)
+    }
+}
+
+@Composable
+internal fun HomeStatusHero(state: HomeUiState, actions: HomeActions? = null) {
+    val prefs = AppearancePreferences.get(LocalContext.current)
+    val colors = dashboardColors()
+    val working = state.ksuVersion != null
+    val supported = state.kernelVersion.isGKI()
+    val statusColor = if (working) colors.success else colors.error
+    val hasWallpaper = hasAppWallpaper()
+    val heroInk = if (hasWallpaper) Color.White else colors.heroText
+    val heroWash = if (hasWallpaper) Color(0xFF10141B) else colors.hero
+    val heroHeight = when {
+        prefs.compactHome -> 112.dp
+        isLandscapeWindow() -> 132.dp
+        else -> 184.dp
+    }
+    val title = when {
+        working -> appearanceLabel(R.string.home_working)
+        supported -> appearanceLabel(R.string.home_not_installed)
+        else -> appearanceLabel(R.string.home_unsupported)
+    }
+    val description = when {
+        working -> stringResource(R.string.home_working_version, "${state.ksuVersion}-${state.kernelUAPIVersion}")
+        supported -> appearanceLabel(R.string.home_click_to_install)
+        else -> stringResource(R.string.home_unsupported_reason)
+    }
+    val install = actions?.onInstallClick?.takeUnless { state.isLateLoadMode }
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            .background(Brush.verticalGradient(listOf(
+                heroWash.copy(alpha = if (hasWallpaper) 0.30f else 1f),
+                heroWash.copy(alpha = if (hasWallpaper) 0.82f else 0.92f),
+            )))
+            .then(if (install == null) Modifier else Modifier.clickable(role = Role.Button, onClick = install)),
+    ) {
+        StatusStickerLayer {
+            Box(Modifier.matchParentSize()) {
+                DashboardIcon(
+                    if (working) Icons.Rounded.CheckCircleOutline else Icons.Rounded.ErrorOutline,
+                    statusColor.copy(alpha = if (hasWallpaper) 0.72f else 0.58f),
+                    Modifier.align(Alignment.BottomEnd).offset(14.dp, 15.dp)
+                        .size(if (heroHeight < 150.dp) 96.dp else 126.dp),
+                )
+            }
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = heroHeight)
+                    .padding(start = 18.dp, end = 48.dp, top = 14.dp, bottom = 16.dp),
+            ) {
+                if (working) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        state.lkmMode?.let { DashboardTag(if (it) "LKM" else "GKI", heroInk, hasWallpaper) }
+                        if (state.showCustomLkmBadge) DashboardTag(appearanceLabel(R.string.home_lkm_custom), heroInk, hasWallpaper)
+                        val warningInk = if (hasWallpaper) Color(0xFFFFC4BF) else colors.error
+                        if (state.isSafeMode) DashboardTag(appearanceLabel(R.string.safe_mode), warningInk, hasWallpaper)
+                        if (state.isLateLoadMode) DashboardTag(stringResource(R.string.jailbreak_mode), warningInk, hasWallpaper)
+                    }
+                }
+                Spacer(Modifier.height(8.dp).weight(1f))
+                DashboardText(title, if (heroHeight < 150.dp) 24 else 30, heroInk, weight = FontWeight.SemiBold)
+                DashboardText(description, 14, heroInk.copy(alpha = 0.9f))
+                if (!working && supported && state.isSELinuxPermissive && actions != null) {
+                    AppearanceAction(stringResource(R.string.home_jailbreak), actions.onJailbreakClick)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DashboardStats(state: HomeUiState, actions: HomeActions?, prefs: AppearancePreferences) {
+    val showUsers = state.isManager || state.isRootPreview || state.grantedAppCount != null
+    val showModules = HomeDisplayItem.ModuleCount in prefs.homeDisplay &&
+        (state.isManager || state.isRootPreview || state.previewModuleCount != null)
+    if (!showUsers && !showModules) return
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (showUsers) DashboardStat(
+            state.grantedAppCount,
+            appearanceLabel(R.string.superuser),
+            Modifier.weight(1f),
+            onClick = actions?.onOpenSuperUsers,
+        )
+        if (showModules) DashboardStat(
+            state.previewModuleCount,
+            if (state.isRootPreview && state.previewModuleCount == null) stringResource(R.string.home_preview_module_count_unknown)
+            else appearanceLabel(R.string.home_preview_module_count),
+            Modifier.weight(1f),
+            onClick = actions?.onOpenModules,
+            actionLabel = if (state.isRootPreview && actions?.onOpenModules != null) stringResource(R.string.home_open_modules) else null,
+        )
+    }
+}
+
+@Composable
+private fun DashboardStat(count: Int?, label: String, modifier: Modifier, onClick: (() -> Unit)?, actionLabel: String? = null) {
+    val colors = dashboardColors()
+    Column(
+        modifier.heightIn(min = 86.dp).fillMaxHeight().dashboardSurface(colors.surface, onClick).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    ) {
+        DashboardText(count?.toString() ?: "\u2014", 27, colors.text, weight = FontWeight.Medium)
+        DashboardText(label, 13, colors.secondary)
+        if (actionLabel != null) DashboardText(actionLabel, 12, colors.accent)
+    }
+}
+
+@Composable
+private fun DashboardInformation(info: SystemInfo, display: Set<HomeDisplayItem>, spacing: Dp) {
+    val colors = dashboardColors()
+    val selinux = stringResource(when (info.selinuxStatus) {
+        "Enforcing" -> R.string.selinux_status_enforcing
+        "Permissive" -> R.string.selinux_status_permissive
+        "Disabled" -> R.string.selinux_status_disabled
+        else -> R.string.selinux_status_unknown
+    })
+    val seccomp = stringResource(when (info.seccompStatus) {
+        -1 -> R.string.seccomp_status_not_supported
+        0 -> R.string.seccomp_status_disabled
+        1 -> R.string.seccomp_status_strict
+        2 -> R.string.seccomp_status_filter
+        else -> R.string.seccomp_status_unknown
+    })
+    Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+        homeInfoGroupsShown(display).forEach { fields ->
+            Column(Modifier.fillMaxWidth().dashboardSurface(colors.surface).padding(horizontal = 15.dp)) {
+                fields.forEachIndexed { index, field ->
+                    if (index > 0) {
+                        Spacer(Modifier.fillMaxWidth().height(Dp.Hairline).background(colors.secondary.copy(alpha = 0.3f)))
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        DashboardText(appearanceLabel(field.title), 14, colors.text, Modifier.weight(0.37f), FontWeight.Medium)
+                        DashboardText(homeDisplayValue(field, info, selinux, seccomp), 13, colors.secondary,
+                            Modifier.weight(0.63f), alignment = TextAlign.End)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DashboardNotice(
+    message: String,
+    level: WarningLevel = WarningLevel.Error,
+    icon: ImageVector = if (level == WarningLevel.Notice) Icons.Rounded.Info else Icons.Rounded.ErrorOutline,
+    onClick: (() -> Unit)? = null,
+) {
+    val colors = dashboardColors()
+    val tint = if (level == WarningLevel.Notice) colors.accent else colors.error
+    Row(
+        Modifier.fillMaxWidth().dashboardSurface(colors.surface, onClick).padding(horizontal = 12.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(30.dp).background(tint.copy(alpha = 0.14f), RoundedCornerShape(9.dp)),
+            contentAlignment = Alignment.Center,
+        ) { DashboardIcon(icon, tint, Modifier.size(17.dp)) }
+        DashboardText(message, 13, colors.text, Modifier.weight(1f))
+        if (onClick != null) DashboardIcon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tint, Modifier.size(16.dp))
+    }
+}
+
+@Composable
+private fun Modifier.dashboardSurface(color: Color, click: (() -> Unit)? = null): Modifier =
+    clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = if (hasAppWallpaper()) 0.85f else 1f))
+        .then(if (click == null) Modifier else Modifier.clickable(role = Role.Button, onClick = click))
+
+@Composable
+private fun DashboardTag(label: String, color: Color, overImage: Boolean) {
+    val background = if (overImage) Color.Black.copy(alpha = 0.58f) else color.copy(alpha = 0.13f)
+    DashboardText(label, 12, color,
+        Modifier.background(background, RoundedCornerShape(7.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
+        weight = FontWeight.SemiBold)
+}
+
+@Composable
+private fun DashboardText(
+    text: String, size: Int, color: Color, modifier: Modifier = Modifier,
+    weight: FontWeight = FontWeight.Normal, alignment: TextAlign = TextAlign.Start,
+) {
+    when (LocalUiStyle.current) {
+        UiStyle.Coui -> CouiText(text, modifier, color = color, fontSize = size.sp, fontWeight = weight, textAlign = alignment)
+        UiStyle.Miuix -> MiuixText(text, modifier, color = color, fontSize = size.sp, fontWeight = weight, textAlign = alignment)
+        UiStyle.Material -> androidx.compose.material3.Text(text, modifier, color = color, fontSize = size.sp,
+            fontWeight = weight, textAlign = alignment)
+    }
+}
+
+@Composable
+private fun DashboardIcon(icon: ImageVector, color: Color, modifier: Modifier) {
+    when (LocalUiStyle.current) {
+        UiStyle.Coui -> CouiIcon(icon, null, modifier, tint = color)
+        UiStyle.Miuix -> MiuixIcon(icon, null, modifier, tint = color)
+        UiStyle.Material -> androidx.compose.material3.Icon(icon, null, modifier, tint = color)
+    }
+}

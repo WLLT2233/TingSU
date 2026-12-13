@@ -1,685 +1,72 @@
 package me.weishu.kernelsu.ui.screen.home
 
-import io.github.suqi8.coui.kmp.basic.Text as CouiText
-import io.github.suqi8.coui.kmp.theme.COUITheme
-import me.weishu.kernelsu.ui.LocalUiStyle
-import me.weishu.kernelsu.ui.UiStyle
-import me.weishu.kernelsu.ui.screen.appearance.AppearancePanel
-
-import androidx.compose.ui.platform.LocalContext
-import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
-import me.weishu.kernelsu.ui.screen.appearance.HomeDisplayItem
-import me.weishu.kernelsu.ui.screen.appearance.defaultHomeDisplay
-import me.weishu.kernelsu.ui.screen.appearance.homeInfoGroupsShown
-import me.weishu.kernelsu.ui.screen.appearance.StatusStickerLayer
-import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
-
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircleOutline
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.UriHandler
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import me.weishu.kernelsu.KernelVersion
 import me.weishu.kernelsu.R
-import me.weishu.kernelsu.ui.component.WarningLevel
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
+import me.weishu.kernelsu.ui.util.isLandscapeWindow
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import me.weishu.kernelsu.ui.component.bottombar.LocalRailCenterObstructionStart
 import me.weishu.kernelsu.ui.component.bottombar.LocalRailTitleAlpha
 import me.weishu.kernelsu.ui.component.bottombar.miuixPageHorizontalInsets
 import me.weishu.kernelsu.ui.component.bottombar.miuixPageTopBarInsets
-import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
-import me.weishu.kernelsu.ui.component.miuix.WarningCard
 import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopupMiuix
-import me.weishu.kernelsu.ui.component.statustag.StatusTag
+import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
+import me.weishu.kernelsu.ui.screen.appearance.appPageColor
+import me.weishu.kernelsu.ui.screen.appearance.wallpaperGlassTopAlpha
 import me.weishu.kernelsu.ui.theme.LocalEnableBlur
-import me.weishu.kernelsu.ui.theme.isInDarkTheme
-import me.weishu.kernelsu.ui.util.module.LatestVersionInfo
 import me.weishu.kernelsu.ui.util.overScrollTopAppBar
 import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
-import me.weishu.kernelsu.ui.util.shouldShowSplitPane
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import me.weishu.kernelsu.ui.screen.appearance.appPageColor
-import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
-import me.weishu.kernelsu.ui.screen.appearance.wallpaperGlassTopAlpha
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Filter
-import top.yukonga.miuix.kmp.icon.symbol.FingerprintFacePassword
-import top.yukonga.miuix.kmp.icon.symbol.PhoneBackupRestore
-import top.yukonga.miuix.kmp.icon.symbol.Processor
-import top.yukonga.miuix.kmp.icon.symbol.Security2
-import top.yukonga.miuix.kmp.icon.symbol.Tags
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
-import top.yukonga.miuix.kmp.symbol.toImageVector
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
-import top.yukonga.miuix.kmp.theme.MiuixTheme.isDynamicColor
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
-fun HomePagerMiuix(
-    state: HomeUiState,
-    actions: HomeActions,
-    bottomInnerPadding: Dp,
-) {
+fun HomePagerMiuix(state: HomeUiState, actions: HomeActions, bottomInnerPadding: Dp) {
     val scrollBehavior = MiuixScrollBehavior()
-    val enableBlur = LocalEnableBlur.current
-    val backdrop = rememberBlurBackdrop(enableBlur)
-    val appearance = AppearancePreferences.get(LocalContext.current)
+    val backdrop = rememberBlurBackdrop(LocalEnableBlur.current)
+    val landscape = isLandscapeWindow()
     Scaffold(
         containerColor = appPageColor(),
         topBar = {
-            TopBar(
+            GlassTopAppBar(
+                expandable = false,
+                titleAlpha = LocalRailTitleAlpha.current,
+                centerObstructionStart = LocalRailCenterObstructionStart.current(),
+                contentModifier = Modifier.miuixPageTopBarInsets(),
+                defaultWindowInsetsPadding = false,
+                backdrop = LocalWallpaperBackdrop.current ?: backdrop,
+                backgroundAlpha = wallpaperGlassTopAlpha(),
+                progressiveBlur = true,
+                title = if (landscape) appearanceLabel(R.string.app_name) else "",
+                actions = { RebootListPopupMiuix() },
                 scrollBehavior = scrollBehavior,
-                backdrop = backdrop,
             )
         },
-        popupHost = { },
-        contentWindowInsets = miuixPageHorizontalInsets()
+        popupHost = {},
+        contentWindowInsets = miuixPageHorizontalInsets(),
     ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize().then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
+        Box(Modifier.fillMaxSize().then(if (backdrop == null) Modifier else Modifier.layerBackdrop(backdrop))) {
             LazyColumn(
-                modifier = Modifier
-                    .focusRestorer()
-                    .fillMaxHeight()
-                    .scrollEndHaptic()
-                    .overScrollTopAppBar(scrollBehavior)
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .padding(horizontal = 12.dp),
+                modifier = Modifier.fillMaxSize().focusRestorer().scrollEndHaptic().overScrollTopAppBar(scrollBehavior)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection).padding(horizontal = 12.dp),
                 contentPadding = innerPadding,
                 overscrollEffect = null,
             ) {
-                item {
-                    Column(
-                        modifier = Modifier.padding(top = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(if (appearance.compactHome) 6.dp else 12.dp),
-                    ) {
-                        StatusCardMiuix(state, actions)
-                        HomeWarnings(state, actions, appearance)
-                        InfoCardMiuix(
-                            systemInfo = state.systemInfo,
-                            display = appearance.homeDisplay,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(bottomInnerPadding))
-                    }
-                }
+                item { HomeDashboard(state, actions, Modifier.padding(top = 8.dp)) }
+                item { Spacer(Modifier.height(bottomInnerPadding + 12.dp)) }
             }
         }
     }
 }
-
-@Composable
-private fun UpdateCard(
-    state: HomeUiState,
-    actions: HomeActions?,
-) {
-    val newVersion = state.latestVersionInfo
-    val title = stringResource(id = R.string.module_changelog)
-    val updateText = stringResource(id = R.string.view_upstream_release)
-    val updateDialog = rememberConfirmDialog(onConfirm = { actions?.onOpenUrl(newVersion.downloadUrl) })
-
-    AnimatedVisibility(
-        visible = state.hasUpdate,
-        enter = fadeIn() + expandVertically(),
-        exit = shrinkVertically() + fadeOut()
-    ) {
-        val openRelease: (() -> Unit)? = actions?.let { homeActions ->
-            {
-                if (newVersion.changelog.isEmpty()) {
-                    homeActions.onOpenUrl(newVersion.downloadUrl)
-                } else {
-                    updateDialog.showConfirm(
-                        title = title,
-                        content = newVersion.changelog,
-                        markdown = true,
-                        confirm = updateText,
-                    )
-                }
-            }
-        }
-        HomeWarningCard(
-            message = stringResource(id = R.string.upstream_version_available, newVersion.versionCode),
-            level = WarningLevel.Notice,
-            onClick = openRelease,
-        )
-    }
-}
-
-@Composable
-internal fun HomeWarnings(state: HomeUiState, actions: HomeActions?, appearance: AppearancePreferences) {
-    if (state.isRootPreview) {
-        HomeWarningCard(stringResource(R.string.home_root_preview), level = WarningLevel.Notice)
-        if (HomeDisplayItem.ModuleCount in appearance.homeDisplay) {
-            HomePreviewCount(state.previewModuleCount, actions?.onOpenModules)
-        }
-    }
-    if (state.checkUpdateEnabled && !appearance.hideNotices) {
-        UpdateCard(state = state, actions = actions)
-    }
-    if (state.showManagerPrBuildWarning) {
-        HomeWarningCard(stringResource(id = R.string.home_pr_build_warning), level = WarningLevel.Notice)
-    } else if (state.showKernelPrBuildWarning) {
-        HomeWarningCard(stringResource(id = R.string.home_pr_kernel_warning), level = WarningLevel.Notice)
-    }
-    if (state.showGkiWarning) {
-        HomeWarningCard(stringResource(id = R.string.home_gki_warning), level = WarningLevel.Notice)
-    }
-    if (state.requiresNewKernel) {
-        HomeWarningCard(
-            stringResource(
-                id = if (state.canInstallKernelUpdate) R.string.require_kernel_version else R.string.require_kernel_version_gki
-            ),
-            onClick = actions?.onInstallClick?.takeIf { state.canInstallKernelUpdate }
-        )
-    }
-    if (state.requiresNewManager) {
-        HomeWarningCard(
-            stringResource(
-                id = R.string.require_manager_version
-            )
-        )
-    }
-    if (state.showLkmUpdate && !appearance.hideNotices) {
-        HomeWarningCard(
-            message = stringResource(R.string.home_lkm_update_available),
-            level = WarningLevel.Notice,
-            onClick = actions?.onInstallClick,
-        )
-    }
-    if (state.showRootWarning) {
-        HomeWarningCard(stringResource(id = R.string.grant_root_failed))
-    }
-}
-
-@Composable
-private fun HomeWarningCard(message: String, level: WarningLevel = WarningLevel.Error, onClick: (() -> Unit)? = null) {
-    when (LocalUiStyle.current) {
-        UiStyle.Coui -> {
-            val color = if (level == WarningLevel.Notice) COUITheme.colorScheme.labelPrimary else COUITheme.colorScheme.error
-            AppearancePanel(Modifier.fillMaxWidth(), onClick = onClick) {
-                CouiText(message, Modifier.padding(16.dp), color = color, style = COUITheme.textStyles.bodyS)
-            }
-        }
-        UiStyle.Miuix -> WarningCard(message, level = level, onClick = onClick)
-        UiStyle.Material -> HomeWarningCardMaterial(message, level = level, onClick = onClick)
-    }
-}
-
-@Composable
-private fun TopBar(
-    scrollBehavior: ScrollBehavior,
-    backdrop: LayerBackdrop?,
-) {
-    GlassTopAppBar(
-        expandable = !shouldShowSplitPane(),
-        titleAlpha = LocalRailTitleAlpha.current,
-        centerObstructionStart = LocalRailCenterObstructionStart.current(),
-        contentModifier = Modifier.miuixPageTopBarInsets(),
-        defaultWindowInsetsPadding = false,
-        backdrop = LocalWallpaperBackdrop.current ?: backdrop,
-        backgroundAlpha = wallpaperGlassTopAlpha(),
-        progressiveBlur = true,
-        title = appearanceLabel(R.string.app_name),
-        actions = {
-            RebootListPopupMiuix()
-        },
-        scrollBehavior = scrollBehavior
-    )
-}
-
-@Composable
-internal fun StatusCardMiuix(
-    state: HomeUiState,
-    actions: HomeActions? = null,
-) {
-    Column {
-        when {
-            state.ksuVersion != null -> {
-                val workingState = buildString {
-                    if (state.isSafeMode) {
-                        append(" [${appearanceLabel(R.string.safe_mode)}]")
-                    }
-                    if (state.isLateLoadMode) {
-                        append(" [${stringResource(id = R.string.jailbreak_mode)}]")
-                    }
-                }
-                val workingMode = when (state.lkmMode) {
-                    null -> null
-                    true -> "LKM"
-                    else -> "GKI"
-                }
-                val workingText = "${appearanceLabel(R.string.home_working)}$workingState"
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.defaultColors(
-                            color = when {
-                                isDynamicColor -> colorScheme.secondaryContainerVariant
-                                isInDarkTheme() -> Color(0xFF1A3825)
-                                else -> Color(0xFFDFFAE4)
-                            },
-                            contentColor = if (isDynamicColor) colorScheme.onSecondaryContainerVariant else colorScheme.onSurfaceContainer,
-                        ),
-                        onClick = actions?.onInstallClick?.takeUnless { state.isLateLoadMode },
-                        showIndication = actions != null && !state.isLateLoadMode,
-                        pressFeedbackType = PressFeedbackType.Tilt
-                    ) {
-                        StatusStickerLayer {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .offset(27.dp, 31.dp),
-                                contentAlignment = Alignment.BottomEnd
-                            ) {
-                                Icon(
-                                    modifier = Modifier.size(110.dp),
-                                    imageVector = Icons.Rounded.CheckCircleOutline,
-                                    tint = if (isDynamicColor) {
-                                        colorScheme.primary.copy(alpha = 0.8f)
-                                    } else {
-                                        Color(0xFF36D167)
-                                    },
-                                    contentDescription = null
-                                )
-                            }
-                            if (workingMode != null) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(16.dp, 10.dp),
-                                    contentAlignment = Alignment.BottomStart,
-                                ) {
-                                    Text(
-                                        text = workingMode,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(16.dp, 14.dp),
-                                contentAlignment = Alignment.TopStart,
-                            ) {
-                                Column {
-                                    Text(
-                                        text = workingText,
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Spacer(Modifier.height(1.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = stringResource(
-                                                R.string.home_working_version,
-                                                "${state.ksuVersion}-${state.kernelUAPIVersion}"
-                                            ),
-                                            modifier = Modifier.weight(1f, fill = false),
-                                            fontSize = 15.sp,
-                                        )
-                                        if (state.showCustomLkmBadge) {
-                                            Spacer(Modifier.width(8.dp))
-                                            StatusTag(
-                                                label = appearanceLabel(R.string.home_lkm_custom),
-                                                contentColor = if (isDynamicColor) {
-                                                    colorScheme.onTertiaryContainer
-                                                } else if (isInDarkTheme()) {
-                                                    Color(0xFFB8E8C5)
-                                                } else {
-                                                    Color(0xFF164A29)
-                                                },
-                                                backgroundColor = if (isDynamicColor) {
-                                                    colorScheme.tertiaryContainer
-                                                } else if (isInDarkTheme()) {
-                                                    Color(0xFF315D3E)
-                                                } else {
-                                                    Color(0xFFB8E8C5)
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            state.kernelVersion.isGKI() -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        onClick = actions?.onInstallClick?.takeUnless { state.isLateLoadMode },
-                        showIndication = actions != null && !state.isLateLoadMode,
-                        pressFeedbackType = PressFeedbackType.Tilt
-                    ) {
-                        StatusStickerLayer {
-                            BasicComponent(
-                                title = appearanceLabel(R.string.home_not_installed),
-                                summary = appearanceLabel(R.string.home_click_to_install),
-                                startAction = {
-                                    Icon(
-                                        Icons.Rounded.ErrorOutline,
-                                        appearanceLabel(R.string.home_not_installed),
-                                        modifier = Modifier.padding(end = 6.dp),
-                                        tint = colorScheme.onBackground,
-                                    )
-                                },
-                                endActions = {
-                                    if (state.isSELinuxPermissive) {
-                                        TextButton(
-                                            text = stringResource(R.string.home_jailbreak),
-                                            onClick = { actions?.onJailbreakClick?.invoke() },
-                                            enabled = actions != null,
-                                            colors = ButtonDefaults.textButtonColorsPrimary()
-                                        )
-                                    }
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            else -> {
-                Card(
-                    colors = if (isDynamicColor) {
-                        CardDefaults.defaultColors(colorScheme.errorContainer, colorScheme.onErrorContainer)
-                    } else {
-                        CardDefaults.defaultColors()
-                    },
-                    onClick = actions?.onInstallClick?.takeUnless { state.isLateLoadMode },
-                    showIndication = actions != null && !state.isLateLoadMode,
-                    pressFeedbackType = PressFeedbackType.Tilt
-                ) {
-                    StatusStickerLayer {
-                        BasicComponent(
-                            title = appearanceLabel(R.string.home_unsupported),
-                            titleColor = if (isDynamicColor) BasicComponentDefaults.titleColor(colorScheme.onErrorContainer) else BasicComponentDefaults.titleColor(),
-                            summary = stringResource(R.string.home_unsupported_reason),
-                            summaryColor = if (isDynamicColor) BasicComponentDefaults.summaryColor(colorScheme.onErrorContainer) else BasicComponentDefaults.summaryColor(),
-                            startAction = {
-                                Icon(
-                                    Icons.Rounded.ErrorOutline,
-                                    appearanceLabel(R.string.home_unsupported),
-                                    modifier = Modifier.padding(end = 16.dp),
-                                    tint = if (isDynamicColor) colorScheme.error else colorScheme.onBackground,
-                                )
-                            }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun InfoCardMiuix(
-    systemInfo: SystemInfo,
-    display: Set<HomeDisplayItem> = defaultHomeDisplay(),
-    modifier: Modifier = Modifier,
-) {
-    @Composable
-    fun InfoText(
-        icon: ImageVector,
-        title: String,
-        content: String,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                modifier = Modifier
-                    .padding(end = 12.dp)
-                    .size(24.dp),
-                tint = colorScheme.onSurface,
-            )
-            Column {
-                Text(
-                    text = title,
-                    fontSize = MiuixTheme.textStyles.headline1.fontSize,
-                    fontWeight = FontWeight.Medium,
-                    color = colorScheme.onSurface,
-                )
-                Text(
-                    text = content,
-                    fontSize = MiuixTheme.textStyles.body2.fontSize,
-                    color = colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
-    }
-
-    val selinuxDisplay = when (systemInfo.selinuxStatus) {
-        "Enforcing" -> stringResource(R.string.selinux_status_enforcing)
-        "Permissive" -> stringResource(R.string.selinux_status_permissive)
-        "Disabled" -> stringResource(R.string.selinux_status_disabled)
-        else -> stringResource(R.string.selinux_status_unknown)
-    }
-    val seccompDisplay = when (systemInfo.seccompStatus) {
-        -1 -> stringResource(R.string.seccomp_status_not_supported)
-        0 -> stringResource(R.string.seccomp_status_disabled)
-        1 -> stringResource(R.string.seccomp_status_strict)
-        2 -> stringResource(R.string.seccomp_status_filter)
-        else -> stringResource(R.string.seccomp_status_unknown)
-    }
-
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        homeInfoGroupsShown(display).forEach { group ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                    group.forEach renderField@ { field ->
-                        val icon = when (field) {
-                            HomeDisplayItem.ManagerVersion -> MiuixIcons.Symbol.Tags
-                            HomeDisplayItem.KernelVersion -> MiuixIcons.Symbol.Processor
-                            HomeDisplayItem.DeviceModel -> MiuixIcons.Symbol.PhoneBackupRestore
-                            HomeDisplayItem.Fingerprint -> MiuixIcons.Symbol.FingerprintFacePassword
-                            HomeDisplayItem.SELinux -> MiuixIcons.Symbol.Security2
-                            HomeDisplayItem.Seccomp -> MiuixIcons.Symbol.Filter
-                            HomeDisplayItem.ModuleCount -> return@renderField
-                        }
-                        InfoText(
-                            icon = icon.toImageVector(weight = SymbolWeights.Medium),
-                            title = appearanceLabel(field.title),
-                            content = homeDisplayValue(field, systemInfo, selinuxDisplay, seccompDisplay),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Preview(name = "Activated")
-@Composable
-private fun StatusCardActivatedPreview() {
-    StatusCardMiuix(
-        state = previewHomeScreenState(ksuVersion = 12345, lkmMode = true),
-        actions = HomeActions({}, {})
-    )
-}
-
-@Preview(name = "Not Activated")
-@Composable
-private fun StatusCardNotActivatedPreview() {
-    StatusCardMiuix(state = previewHomeScreenState(ksuVersion = null, lkmMode = null), actions = HomeActions({}, {}))
-}
-
-@Preview(name = "Permissive")
-@Composable
-private fun StatusCardPermissivePreview() {
-    StatusCardMiuix(
-        state = previewHomeScreenState(ksuVersion = null, lkmMode = null, selinuxStatus = "Permissive"),
-        actions = HomeActions({}, {})
-    )
-}
-
-@Preview(name = "Jailbreak")
-@Composable
-private fun StatusCardJailbreakPreview() {
-    StatusCardMiuix(
-        state = previewHomeScreenState(ksuVersion = 12345, lkmMode = true, isLateLoadMode = true),
-        actions = HomeActions({}, {})
-    )
-}
-
-private val previewSystemInfo = SystemInfo(
-    kernelVersion = "6.12.23-android16-5-g123456789000-abogki123456789-4k",
-    managerVersion = "3.0.0 (30000)",
-    deviceModel = "Xiaomi 17 Pro Max",
-    fingerprint = "Xiaomi/popsicle/popsicle:16/BQ2A.250705.001-BP2A.250605.031.A3/OS3.0.313.0.WPBCNXM:user/release-keys",
-    selinuxStatus = "Enforcing",
-    seccompStatus = 2
-)
-
-private val previewUriHandler = object : UriHandler {
-    override fun openUri(uri: String) {}
-}
-
-@Composable
-private fun HomeScreenPreviewContent(
-    ksuVersion: Int?,
-    lkmMode: Boolean?,
-    isSafeMode: Boolean = false,
-    isLateLoadMode: Boolean = false,
-    selinuxStatus: String = "Enforcing",
-) {
-    CompositionLocalProvider(LocalUriHandler provides previewUriHandler) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val actions = HomeActions({}, {})
-            StatusCardMiuix(
-                state = previewHomeScreenState(
-                    ksuVersion = ksuVersion,
-                    lkmMode = lkmMode,
-                    isSafeMode = isSafeMode,
-                    isLateLoadMode = isLateLoadMode,
-                    selinuxStatus = selinuxStatus,
-                ),
-                actions = actions
-            )
-            InfoCardMiuix(
-                systemInfo = previewSystemInfo.copy(selinuxStatus = selinuxStatus),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-}
-
-@Preview(name = "Home Activated", showBackground = true)
-@Composable
-private fun HomeScreenActivatedPreview() {
-    HomeScreenPreviewContent(ksuVersion = 12345, lkmMode = true)
-}
-
-@Preview(name = "Home Not Activated", showBackground = true)
-@Composable
-private fun HomeScreenNotActivatedPreview() {
-    HomeScreenPreviewContent(ksuVersion = null, lkmMode = null)
-}
-
-@Preview(name = "Home Permissive", showBackground = true)
-@Composable
-private fun HomeScreenPermissivePreview() {
-    HomeScreenPreviewContent(ksuVersion = null, lkmMode = null, selinuxStatus = "Permissive")
-}
-
-@Preview(name = "Home Jailbreak", showBackground = true)
-@Composable
-private fun HomeScreenJailbreakPreview() {
-    HomeScreenPreviewContent(ksuVersion = 12345, lkmMode = true, isLateLoadMode = true)
-}
-
-private fun previewHomeScreenState(
-    ksuVersion: Int?,
-    lkmMode: Boolean?,
-    isSafeMode: Boolean = false,
-    isLateLoadMode: Boolean = false,
-    selinuxStatus: String = "Enforcing",
-) = HomeUiState(
-    kernelVersion = KernelVersion(6, 1, 0),
-    ksuVersion = ksuVersion,
-    lkmMode = lkmMode,
-    isLkmBundled = lkmMode == true,
-    isManager = true,
-    isManagerPrBuild = false,
-    isKernelPrBuild = false,
-    requiresNewKernel = false,
-    requiresNewManager = false,
-    isRootAvailable = ksuVersion != null,
-    isSafeMode = isSafeMode,
-    isLateLoadMode = isLateLoadMode,
-    checkUpdateEnabled = false,
-    latestVersionInfo = LatestVersionInfo(),
-    currentManagerVersionCode = 10000,
-    systemInfo = previewSystemInfo.copy(selinuxStatus = selinuxStatus),
-    kernelUAPIVersion = 1,
-    managerUAPIVersion = 1,
-)

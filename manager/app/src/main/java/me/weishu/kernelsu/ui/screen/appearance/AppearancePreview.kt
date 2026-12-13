@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,16 +60,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
 import io.github.suqi8.coui.kmp.theme.COUITheme
-import me.weishu.kernelsu.ui.screen.home.InfoCardCoui
-import me.weishu.kernelsu.ui.screen.home.StatusCardCoui
 import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
-import me.weishu.kernelsu.ui.screen.home.HomeWarnings
+import me.weishu.kernelsu.ui.screen.home.HomeDashboard
+import me.weishu.kernelsu.ui.screen.home.HomeStatusHero
 import me.weishu.kernelsu.ui.screen.home.HomeUiState
-import me.weishu.kernelsu.ui.screen.home.InfoCardMaterial
-import me.weishu.kernelsu.ui.screen.home.InfoCardMiuix
-import me.weishu.kernelsu.ui.screen.home.StatusCardMaterial
-import me.weishu.kernelsu.ui.screen.home.StatusCardMiuix
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -93,20 +89,6 @@ internal fun rememberAppearanceBitmap(filename: String?): ImageBitmap? = key(fil
         }
     }
     bitmap
-}
-
-@Composable
-internal fun BoxScope.HomeBackgroundLayer(prefs: AppearancePreferences) {
-    rememberAppearanceBitmap(prefs.homeBackground)?.let { bitmap ->
-        WallpaperImage(
-            bitmap = bitmap,
-            modifier = Modifier.matchParentSize(),
-            fit = prefs.fitHomeBackground,
-            framing = prefs.wallpaperFraming,
-            alpha = prefs.homeBackgroundStrength,
-            blur = prefs.wallpaperBlur,
-        )
-    }
 }
 
 @Composable
@@ -200,33 +182,16 @@ private fun homePreviewBackgroundColor() = when (LocalUiStyle.current) {
 }
 
 @Composable
-private fun PreviewStatusCard(state: HomeUiState) {
-    when (LocalUiStyle.current) {
-        UiStyle.Coui -> StatusCardCoui(state)
-        UiStyle.Miuix -> StatusCardMiuix(state)
-        UiStyle.Material -> StatusCardMaterial(state)
-    }
-}
-
-@Composable
 private fun HomeAppearanceDetails(state: HomeUiState, modifier: Modifier) {
     val prefs = AppearancePreferences.get(LocalContext.current)
+    val wallpaper = prefs.activeWallpaper(currentWallpaperOrientation())
+    val bitmap = rememberAppearanceBitmap(wallpaper.filename)
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(homePreviewBackgroundColor())) {
-        HomeBackgroundLayer(prefs)
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(if (prefs.compactHome) 6.dp else 12.dp),
-        ) {
-            AppearancePanel(Modifier.fillMaxWidth()) {
-                AppearanceCopy(appearanceLabel(R.string.app_name), Modifier.padding(12.dp), title = true)
-            }
-            PreviewStatusCard(state)
-            HomeWarnings(state, actions = null, appearance = prefs)
-            when (LocalUiStyle.current) {
-                UiStyle.Coui -> InfoCardCoui(state.systemInfo, prefs.homeDisplay)
-                UiStyle.Miuix -> InfoCardMiuix(state.systemInfo, prefs.homeDisplay, Modifier.fillMaxWidth())
-                UiStyle.Material -> InfoCardMaterial(state.systemInfo, prefs.homeDisplay)
-            }
+        if (bitmap != null) WallpaperImage(bitmap, Modifier.matchParentSize(), wallpaper.fit, wallpaper.framing,
+            prefs.homeBackgroundStrength, prefs.wallpaperBlur)
+        CompositionLocalProvider(LocalHasWallpaper provides (bitmap != null)) {
+            HomeDashboard(state, actions = null,
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(12.dp), showTitle = true)
         }
     }
 }
@@ -280,7 +245,7 @@ internal fun StickerEditor(prefs: AppearancePreferences, state: HomeUiState, not
                         }
                     }
             ) {
-                PreviewStatusCard(state)
+                HomeStatusHero(state)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 stickers.forEachIndexed { index, sticker ->

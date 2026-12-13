@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import me.weishu.kernelsu.data.repository.SettingsRepository
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
+import me.weishu.kernelsu.data.repository.COUI_FLOATING_BOTTOM_BAR_KEY
+import me.weishu.kernelsu.data.repository.LEGACY_FLOATING_BOTTOM_BAR_KEY
+import me.weishu.kernelsu.data.repository.MIUIX_FLOATING_BOTTOM_BAR_KEY
 import me.weishu.kernelsu.ksuApp
 import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.theme.ThemeController
@@ -67,7 +70,9 @@ class MainActivityViewModel(
             "page_scale",
             "module_description_max_lines",
             "enable_blur",
-            "enable_floating_bottom_bar",
+            LEGACY_FLOATING_BOTTOM_BAR_KEY,
+            MIUIX_FLOATING_BOTTOM_BAR_KEY,
+            COUI_FLOATING_BOTTOM_BAR_KEY,
             "enable_navigation_badge",
             "enable_swipe_dismiss",
             "pager_interception_mode",

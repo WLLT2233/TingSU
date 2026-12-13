@@ -1,6 +1,9 @@
 package me.weishu.kernelsu.ui
 
 import me.weishu.kernelsu.ui.component.bottombar.NavigationRailCoui
+import me.weishu.kernelsu.ui.component.bottombar.LandscapeNavigationRail
+import me.weishu.kernelsu.ui.component.bottombar.miuixSafeInsets
+import me.weishu.kernelsu.ui.util.isLandscapeWindow
 
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -35,7 +38,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -379,17 +381,18 @@ fun MainScreen(
     val uiStyle = LocalUiStyle.current
     val enableBlur = LocalEnableBlur.current
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
+    val landscape = isLandscapeWindow()
     val useNavigationRail = useNavigationRail(enableFloatingBottomBar)
     val uiMode = LocalUiMode.current
     val isFullFeatured = Natives.isFullFeatured()
     val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val isPreview = !isFullFeatured && homeState.isRootPreview
-    val glassRailState = if (useNavigationRail && uiStyle == UiStyle.Miuix) {
+    val glassRailState = if (useNavigationRail && !landscape && uiStyle == UiStyle.Miuix) {
         rememberMiuixNavigationRailState()
     } else {
         null
     }
-    val materialRailState = if (useNavigationRail && uiMode == UiMode.Material) {
+    val materialRailState = if (useNavigationRail && !landscape && uiMode == UiMode.Material) {
         rememberMaterialNavigationRailState()
     } else {
         null
@@ -448,14 +451,18 @@ fun MainScreen(
     }
 
     // Loading the app list just for a badge is too expensive; read the kernel allowlist instead.
-    var superuserCount by remember { mutableIntStateOf(0) }
-    LaunchedEffect(badgeEnabled, grantedUidCount) {
-        superuserCount = if (badgeEnabled) withContext(Dispatchers.IO) { getSuperuserCount() } else 0
+    var superuserCount by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(isFullFeatured, grantedUidCount) {
+        superuserCount = if (isFullFeatured) withContext(Dispatchers.IO) { getSuperuserCount().takeIf { it >= 0 } } else null
+    }
+    val managedModuleCount = moduleUiState.modules.size.takeIf { isFullFeatured && moduleUiState.hasLoaded }
+    LaunchedEffect(isFullFeatured, homeState.isManager, managedModuleCount, superuserCount) {
+        if (isFullFeatured) homeViewModel.updateDashboardCounts(managedModuleCount, superuserCount)
     }
 
     val navigationBadge = if (badgeEnabled) {
         NavigationBadgeState(
-            superuserCount = superuserCount,
+            superuserCount = superuserCount ?: 0,
             moduleEnabledCount = moduleUiState.modules.count { it.enabled },
             moduleUpdatableCount = moduleUiState.updateInfo.count { it.value.downloadUrl.isNotBlank() },
         )
@@ -464,8 +471,6 @@ fun MainScreen(
     }
     val surfaceColor = appBackgroundColor()
     val hasWallpaper = hasAppWallpaper()
-    val blurBackdrop = rememberBlurBackdrop(uiStyle == UiStyle.Miuix && enableBlur && !hasWallpaper &&
-        !useNavigationRail && !enableFloatingBottomBar)
     val captureFloatingPage = enableFloatingBottomBar && enableBlur && !useNavigationRail && !hasWallpaper
     val floatingMiuixBackdrop = if (uiStyle == UiStyle.Miuix && captureFloatingPage && isRuntimeShaderSupported()) {
         rememberLayerBackdrop(backgroundColor = surfaceColor)
@@ -503,7 +508,6 @@ fun MainScreen(
             val capture = when {
                 floatingMiuixBackdrop != null -> Modifier.layerBackdrop(floatingMiuixBackdrop)
                 floatingCouiBackdrop != null -> Modifier.couiLayerBackdrop(floatingCouiBackdrop)
-                blurBackdrop != null -> Modifier.layerBackdrop(blurBackdrop)
                 else -> Modifier
             }
             Box(Modifier.fillMaxSize().then(capture)) {
@@ -535,10 +539,14 @@ fun MainScreen(
                         when (destinations[page]) {
                             BottomBarDestination.Home -> if (contentReady || isCurrentPage) {
                                 val moduleIndex = destinations.indexOf(BottomBarDestination.Module)
+                                val superUserIndex = destinations.indexOf(BottomBarDestination.SuperUser)
                                 HomePager(
                                     navController, bottomInnerPadding, isCurrentPage, homeViewModel,
                                     onOpenModules = if (moduleIndex < 0) null else {
                                         { mainPagerState.animateToPage(moduleIndex) }
+                                    },
+                                    onOpenSuperUsers = if (superUserIndex < 0) null else {
+                                        { mainPagerState.animateToPage(superUserIndex) }
                                     },
                                 )
                             }
@@ -561,7 +569,16 @@ fun MainScreen(
             }
         }
 
-        if (useNavigationRail) {
+        if (landscape) {
+            val safeInsets = miuixSafeInsets()
+            val bottomPadding = safeInsets.asPaddingValues().calculateBottomPadding()
+            Row(Modifier.fillMaxSize()) {
+                LandscapeNavigationRail(navigationBadge, safeInsets)
+                Box(Modifier.weight(1f).consumeWindowInsets(safeInsets.only(WindowInsetsSides.Start))) {
+                    pagerContent(bottomPadding)
+                }
+            }
+        } else if (useNavigationRail) {
             val startInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
                 .only(WindowInsetsSides.Start)
             val navBarBottomPadding = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
@@ -603,7 +620,6 @@ fun MainScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     BottomBar(
-                        blurBackdrop = blurBackdrop,
                         floatingMiuixBackdrop = floatingMiuixBackdrop,
                         couiBackdrop = couiBackdrop,
                         navigationBadge = navigationBadge,
