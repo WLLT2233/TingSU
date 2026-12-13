@@ -8,11 +8,6 @@ import me.weishu.kernelsu.ui.screen.appearance.homeInfoGroupsShown
 import me.weishu.kernelsu.ui.screen.appearance.StatusStickerLayer
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,7 +63,6 @@ import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.KernelVersion
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.WarningLevel
-import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
 import me.weishu.kernelsu.ui.component.material.SegmentedColumn
 import me.weishu.kernelsu.ui.component.material.SegmentedListItem
@@ -99,83 +93,9 @@ fun HomePagerMaterial(
             verticalArrangement = Arrangement.spacedBy(if (appearance.compactHome) 6.dp else 13.dp)
         ) {
             StatusCardMaterial(state, actions)
-            if (state.isRootPreview) {
-                WarningCard(stringResource(R.string.home_root_preview), level = WarningLevel.Notice)
-                if (HomeDisplayItem.ModuleCount in appearance.homeDisplay) {
-                    HomePreviewCount(state.previewModuleCount, actions.onOpenModules)
-                }
-            }
-            if (state.checkUpdateEnabled && !appearance.hideNotices) {
-                UpdateCard(state = state, actions = actions)
-            }
-            if (state.showManagerPrBuildWarning) {
-                WarningCard(stringResource(id = R.string.home_pr_build_warning), level = WarningLevel.Notice)
-            } else if (state.showKernelPrBuildWarning) {
-                WarningCard(stringResource(id = R.string.home_pr_kernel_warning), level = WarningLevel.Notice)
-            }
-            if (state.showGkiWarning) {
-                WarningCard(stringResource(id = R.string.home_gki_warning), level = WarningLevel.Notice)
-            }
-            if (state.requiresNewKernel) {
-                WarningCard(
-                    stringResource(
-                        id = if (state.canInstallKernelUpdate) R.string.require_kernel_version else R.string.require_kernel_version_gki
-                    ),
-                    onClick = if (state.canInstallKernelUpdate) actions.onInstallClick else null
-                )
-            }
-            if (state.requiresNewManager) {
-                WarningCard(
-                    stringResource(
-                        id = R.string.require_manager_version
-                    )
-                )
-            }
-            if (state.showLkmUpdate && !appearance.hideNotices) {
-                WarningCard(
-                    message = stringResource(R.string.home_lkm_update_available),
-                    level = WarningLevel.Notice,
-                    onClick = actions.onInstallClick,
-                )
-            }
-            if (state.showRootWarning) {
-                WarningCard(stringResource(id = R.string.grant_root_failed))
-            }
+            HomeWarnings(state, actions, appearance)
             InfoCardMaterial(systemInfo = state.systemInfo, display = appearance.homeDisplay)
             Spacer(Modifier.height(bottomInnerPadding))
-        }
-    }
-}
-
-@Composable
-private fun UpdateCard(
-    state: HomeUiState,
-    actions: HomeActions,
-) {
-    val newVersion = state.latestVersionInfo
-    val title = stringResource(id = R.string.module_changelog)
-    val updateText = stringResource(id = R.string.view_upstream_release)
-
-    AnimatedVisibility(
-        visible = state.hasUpdate,
-        enter = fadeIn() + expandVertically(),
-        exit = shrinkVertically() + fadeOut()
-    ) {
-        val updateDialog = rememberConfirmDialog(onConfirm = { actions.onOpenUrl(newVersion.downloadUrl) })
-        WarningCard(
-            message = stringResource(id = R.string.upstream_version_available, newVersion.versionCode),
-            level = WarningLevel.Notice
-        ) {
-            if (newVersion.changelog.isEmpty()) {
-                actions.onOpenUrl(newVersion.downloadUrl)
-            } else {
-                updateDialog.showConfirm(
-                    title = title,
-                    content = newVersion.changelog,
-                    markdown = true,
-                    confirm = updateText
-                )
-            }
         }
     }
 }
@@ -332,7 +252,7 @@ internal fun StatusCardMaterial(
 }
 
 @Composable
-private fun WarningCard(
+internal fun HomeWarningCardMaterial(
     message: String,
     level: WarningLevel = WarningLevel.Error,
     onClick: (() -> Unit)? = null

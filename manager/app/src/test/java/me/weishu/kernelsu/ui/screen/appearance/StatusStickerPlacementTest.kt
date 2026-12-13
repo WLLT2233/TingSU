@@ -9,6 +9,19 @@ import kotlin.math.sin
 
 class StatusStickerPlacementTest {
     @Test
+    fun rectangularStickerKeepsAspectRatioAndUsesItsVisibleShortSideForCorners() {
+        assertEquals(
+            StickerImagePlacement(10, 32, 48, 24, 6f),
+            fitStatusSticker(StickerPlacement(10, 20, 48), 200, 100, 25),
+        )
+    }
+
+    @Test
+    fun malformedStickerTransformsAreSkippedWithoutChangingLayout() {
+        val slot = statusStickerPlacement(100, 40, 48f, 0.5f, 0.5f, 1f, Float.NaN)
+        assertEquals(null, fitStatusSticker(slot, 100, 100, 22))
+    }
+    @Test
     fun centerUsesTheActualCardDimensions() {
         assertEquals(StickerPlacement(156, 12, 48), statusStickerPlacement(360, 72, 48f, 0.5f, 0.5f, 1f, 0f))
         assertEquals(StickerPlacement(126, 24, 48), statusStickerPlacement(300, 96, 48f, 0.5f, 0.5f, 1f, 0f))

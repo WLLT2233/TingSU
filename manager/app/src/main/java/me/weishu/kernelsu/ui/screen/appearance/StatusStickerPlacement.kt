@@ -18,7 +18,9 @@ internal fun statusStickerPlacement(
     scale: Float,
     rotation: Float,
 ): StickerPlacement {
-    if (width <= 0 || height <= 0) return StickerPlacement(0, 0, 0)
+    if (width <= 0 || height <= 0 || !baseSide.isFinite() || !x.isFinite() || !y.isFinite() ||
+        !scale.isFinite() || !rotation.isFinite()
+    ) return StickerPlacement(0, 0, 0)
     val radians = Math.toRadians(rotation.toDouble())
     val rotatedFactor = abs(cos(radians)) + abs(sin(radians))
     // Leave two pixels for integer placement around the rotated center.
@@ -28,4 +30,23 @@ internal fun statusStickerPlacement(
     val left = (width * x - side / 2f).roundToInt().coerceIn(overhang, width - side - overhang)
     val top = (height * y - side / 2f).roundToInt().coerceIn(overhang, height - side - overhang)
     return StickerPlacement(left, top, side)
+}
+
+internal data class StickerImagePlacement(val left: Int, val top: Int, val width: Int, val height: Int, val radius: Float)
+
+internal fun fitStatusSticker(
+    slot: StickerPlacement,
+    imageWidth: Int,
+    imageHeight: Int,
+    cornerPercent: Int,
+): StickerImagePlacement? {
+    if (slot.side <= 0 || imageWidth <= 0 || imageHeight <= 0) return null
+    val scale = slot.side.toDouble() / maxOf(imageWidth, imageHeight)
+    val width = (imageWidth * scale).roundToInt().coerceIn(1, slot.side)
+    val height = (imageHeight * scale).roundToInt().coerceIn(1, slot.side)
+    return StickerImagePlacement(
+        slot.left + (slot.side - width) / 2,
+        slot.top + (slot.side - height) / 2,
+        width, height, minOf(width, height) * (cornerPercent.coerceIn(0, 50) / 100f),
+    )
 }

@@ -109,7 +109,8 @@ internal fun StatusCardCoui(state: HomeUiState, actions: HomeActions? = null) {
 
 @Composable
 internal fun InfoCardCoui(info: SystemInfo, display: Set<HomeDisplayItem>) {
-    if (homeInfoGroupsShown(display).isEmpty()) return
+    val groups = homeInfoGroupsShown(display)
+    if (groups.isEmpty()) return
     val selinux = stringResource(when (info.selinuxStatus) {
         "Enforcing" -> R.string.selinux_status_enforcing
         "Permissive" -> R.string.selinux_status_permissive
@@ -123,9 +124,16 @@ internal fun InfoCardCoui(info: SystemInfo, display: Set<HomeDisplayItem>) {
         2 -> R.string.seccomp_status_filter
         else -> R.string.seccomp_status_unknown
     })
-    Card(Modifier.fillMaxWidth()) {
-        homeInfoGroupsShown(display).flatten().forEach { field ->
-            BasicComponent(title = appearanceLabel(field.title), summary = homeDisplayValue(field, info, selinux, seccomp))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        groups.forEach { fields ->
+            Card(Modifier.fillMaxWidth()) {
+                fields.forEach { field ->
+                    BasicComponent(
+                        title = appearanceLabel(field.title),
+                        summary = homeDisplayValue(field, info, selinux, seccomp),
+                    )
+                }
+            }
         }
     }
 }

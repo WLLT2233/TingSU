@@ -10,7 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -35,18 +34,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -58,7 +63,7 @@ import me.weishu.kernelsu.ui.screen.home.InfoCardCoui
 import me.weishu.kernelsu.ui.screen.home.StatusCardCoui
 import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
-import me.weishu.kernelsu.ui.screen.home.HomePreviewCount
+import me.weishu.kernelsu.ui.screen.home.HomeWarnings
 import me.weishu.kernelsu.ui.screen.home.HomeUiState
 import me.weishu.kernelsu.ui.screen.home.InfoCardMaterial
 import me.weishu.kernelsu.ui.screen.home.InfoCardMiuix
@@ -73,20 +78,9 @@ internal fun AppearanceImage(
     description: String? = null,
     contentScale: ContentScale = ContentScale.Fit,
     alpha: Float = 1f,
-    cornerPercent: Int = 0,
 ) {
-    val bitmap = rememberAppearanceBitmap(filename)
-    bitmap?.let { image ->
-        if (cornerPercent == 0) {
-            Image(image, description, modifier, contentScale = contentScale, alpha = alpha)
-        } else {
-            BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-                val aspect = image.width.toFloat() / image.height
-                val width = minOf(maxWidth, maxHeight * aspect)
-                Image(image, description, Modifier.size(width, width / aspect).clip(RoundedCornerShape(cornerPercent)),
-                    contentScale = ContentScale.FillBounds, alpha = alpha)
-            }
-        }
+    rememberAppearanceBitmap(filename)?.let { image ->
+        Image(image, description, modifier, contentScale = contentScale, alpha = alpha)
     }
 }
 
@@ -116,48 +110,59 @@ internal fun BoxScope.HomeBackgroundLayer(prefs: AppearancePreferences) {
 }
 
 @Composable
-private fun StickerOverlay(
-    stickers: List<StatusSticker>,
-    modifier: Modifier,
-) {
-    Layout(modifier = modifier, content = {
-        stickers.forEach { sticker ->
-            key(sticker.filename) {
-                Box(Modifier.graphicsLayer { rotationZ = sticker.rotation }) {
-                    AppearanceImage(sticker.filename, Modifier.matchParentSize(), cornerPercent = sticker.cornerPercent)
-                }
-            }
-        }
-    }) { measurables, constraints ->
-        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth
-        val height = if (constraints.hasBoundedHeight) constraints.maxHeight else constraints.minHeight
-        val placements = measurables.mapIndexed { index, measurable ->
-            val sticker = stickers[index]
-            val placement = statusStickerPlacement(
-                width, height, 48.dp.toPx(), sticker.x, sticker.y, sticker.scale, sticker.rotation,
-            )
-            placement to measurable.measure(Constraints.fixed(placement.side, placement.side))
-        }
-        layout(width, height) {
-            placements.forEach { (position, placeable) -> placeable.place(position.left, position.top) }
-        }
-    }
-}
-
-@Composable
 internal fun StatusStickerLayer(content: @Composable BoxScope.() -> Unit) {
     val prefs = AppearancePreferences.get(LocalContext.current)
-    Box(Modifier.fillMaxWidth()) {
-        // The native status card clips this layer and draws text and buttons above it.
-        if (prefs.stickers.isNotEmpty()) StickerOverlay(prefs.stickers, Modifier.matchParentSize())
-        content()
+    val artwork = prefs.stickers.mapNotNull { sticker ->
+        key(sticker.filename) { rememberAppearanceBitmap(sticker.filename)?.let { sticker to it } }
     }
+    Box(
+        Modifier.fillMaxWidth().drawWithCache {
+            // Decorative images must not participate in the card's intrinsic measurement.
+            val layers = artwork.mapNotNull { (sticker, bitmap) ->
+                val slot = statusStickerPlacement(
+                    size.width.toInt(), size.height.toInt(), 48.dp.toPx(),
+                    sticker.x, sticker.y, sticker.scale, sticker.rotation,
+                )
+                val fit = fitStatusSticker(slot, bitmap.width, bitmap.height, sticker.cornerPercent)
+                    ?: return@mapNotNull null
+                val bounds = Rect(
+                    fit.left.toFloat(), fit.top.toFloat(), (fit.left + fit.width).toFloat(), (fit.top + fit.height).toFloat(),
+                )
+                StickerDrawLayer(
+                    bitmap, fit, sticker.rotation, Offset(slot.left + slot.side / 2f, slot.top + slot.side / 2f),
+                    Path().apply { addRoundRect(RoundRect(bounds, CornerRadius(fit.radius))) },
+                )
+            }
+            onDrawWithContent {
+                layers.forEach { layer ->
+                    rotate(layer.rotation, layer.pivot) {
+                        clipPath(layer.outline) {
+                            drawImage(
+                                layer.bitmap,
+                                dstOffset = IntOffset(layer.fit.left, layer.fit.top),
+                                dstSize = IntSize(layer.fit.width, layer.fit.height),
+                            )
+                        }
+                    }
+                }
+                drawContent()
+            }
+        },
+        content = content,
+    )
 }
+
+private data class StickerDrawLayer(
+    val bitmap: ImageBitmap,
+    val fit: StickerImagePlacement,
+    val rotation: Float,
+    val pivot: Offset,
+    val outline: Path,
+)
 
 @Composable
 internal fun AppearancePreview(state: HomeUiState, modifier: Modifier = Modifier) {
     val mode = LocalUiStyle.current.label
-    val prefs = AppearancePreferences.get(LocalContext.current)
     var enlarged by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AppearancePanel(Modifier.fillMaxWidth(), onClick = { enlarged = true }) {
@@ -176,21 +181,14 @@ internal fun AppearancePreview(state: HomeUiState, modifier: Modifier = Modifier
                 AppearanceCopy(stringResource(R.string.appearance_preview_summary))
             }
         }
-        if (prefs.homeBackground == null) {
-            PreviewStatusCard(state)
-        } else {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(homePreviewBackgroundColor())) {
-                HomeBackgroundLayer(prefs)
-                Box(Modifier.fillMaxWidth().padding(16.dp)) { PreviewStatusCard(state) }
-            }
-        }
+        HomeAppearanceDetails(state, Modifier.heightIn(max = 300.dp))
     }
     if (enlarged) AppearanceDialog(
         title = stringResource(R.string.appearance_preview, mode),
         onDismiss = { enlarged = false },
         confirmLabel = stringResource(R.string.close),
         onConfirm = { enlarged = false },
-        content = { HomeAppearanceDetails(state) },
+        content = { HomeAppearanceDetails(state, Modifier.heightIn(max = 440.dp)) },
     )
 }
 
@@ -211,9 +209,9 @@ private fun PreviewStatusCard(state: HomeUiState) {
 }
 
 @Composable
-private fun HomeAppearanceDetails(state: HomeUiState) {
+private fun HomeAppearanceDetails(state: HomeUiState, modifier: Modifier) {
     val prefs = AppearancePreferences.get(LocalContext.current)
-    Box(Modifier.fillMaxWidth().heightIn(max = 400.dp).clip(RoundedCornerShape(16.dp)).background(homePreviewBackgroundColor())) {
+    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(homePreviewBackgroundColor())) {
         HomeBackgroundLayer(prefs)
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
@@ -223,16 +221,7 @@ private fun HomeAppearanceDetails(state: HomeUiState) {
                 AppearanceCopy(appearanceLabel(R.string.app_name), Modifier.padding(12.dp), title = true)
             }
             PreviewStatusCard(state)
-            if (state.isRootPreview) {
-                AppearancePanel { AppearanceCopy(stringResource(R.string.home_root_preview), Modifier.padding(12.dp)) }
-                if (HomeDisplayItem.ModuleCount in prefs.homeDisplay) HomePreviewCount(state.previewModuleCount)
-            }
-            if (!prefs.hideNotices) {
-                if (state.checkUpdateEnabled && state.hasUpdate) {
-                    AppearanceCopy(stringResource(R.string.upstream_version_available, state.latestVersionInfo.versionCode))
-                }
-                if (state.showLkmUpdate) AppearanceCopy(stringResource(R.string.home_lkm_update_available))
-            }
+            HomeWarnings(state, actions = null, appearance = prefs)
             when (LocalUiStyle.current) {
                 UiStyle.Coui -> InfoCardCoui(state.systemInfo, prefs.homeDisplay)
                 UiStyle.Miuix -> InfoCardMiuix(state.systemInfo, prefs.homeDisplay, Modifier.fillMaxWidth())

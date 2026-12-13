@@ -160,43 +160,46 @@ fun HomePagerMiuix(
 @Composable
 private fun UpdateCard(
     state: HomeUiState,
-    actions: HomeActions,
+    actions: HomeActions?,
 ) {
     val newVersion = state.latestVersionInfo
     val title = stringResource(id = R.string.module_changelog)
     val updateText = stringResource(id = R.string.view_upstream_release)
-    val updateDialog = rememberConfirmDialog(onConfirm = { actions.onOpenUrl(newVersion.downloadUrl) })
+    val updateDialog = rememberConfirmDialog(onConfirm = { actions?.onOpenUrl(newVersion.downloadUrl) })
 
     AnimatedVisibility(
         visible = state.hasUpdate,
         enter = fadeIn() + expandVertically(),
         exit = shrinkVertically() + fadeOut()
     ) {
-        HomeWarningCard(
-            message = stringResource(id = R.string.upstream_version_available, newVersion.versionCode),
-            level = WarningLevel.Notice,
-            onClick = {
+        val openRelease: (() -> Unit)? = actions?.let { homeActions ->
+            {
                 if (newVersion.changelog.isEmpty()) {
-                    actions.onOpenUrl(newVersion.downloadUrl)
+                    homeActions.onOpenUrl(newVersion.downloadUrl)
                 } else {
                     updateDialog.showConfirm(
                         title = title,
                         content = newVersion.changelog,
                         markdown = true,
-                        confirm = updateText
+                        confirm = updateText,
                     )
                 }
             }
+        }
+        HomeWarningCard(
+            message = stringResource(id = R.string.upstream_version_available, newVersion.versionCode),
+            level = WarningLevel.Notice,
+            onClick = openRelease,
         )
     }
 }
 
 @Composable
-internal fun HomeWarnings(state: HomeUiState, actions: HomeActions, appearance: AppearancePreferences) {
+internal fun HomeWarnings(state: HomeUiState, actions: HomeActions?, appearance: AppearancePreferences) {
     if (state.isRootPreview) {
         HomeWarningCard(stringResource(R.string.home_root_preview), level = WarningLevel.Notice)
         if (HomeDisplayItem.ModuleCount in appearance.homeDisplay) {
-            HomePreviewCount(state.previewModuleCount, actions.onOpenModules)
+            HomePreviewCount(state.previewModuleCount, actions?.onOpenModules)
         }
     }
     if (state.checkUpdateEnabled && !appearance.hideNotices) {
@@ -215,7 +218,7 @@ internal fun HomeWarnings(state: HomeUiState, actions: HomeActions, appearance: 
             stringResource(
                 id = if (state.canInstallKernelUpdate) R.string.require_kernel_version else R.string.require_kernel_version_gki
             ),
-            onClick = if (state.canInstallKernelUpdate) actions.onInstallClick else null
+            onClick = actions?.onInstallClick?.takeIf { state.canInstallKernelUpdate }
         )
     }
     if (state.requiresNewManager) {
@@ -229,7 +232,7 @@ internal fun HomeWarnings(state: HomeUiState, actions: HomeActions, appearance: 
         HomeWarningCard(
             message = stringResource(R.string.home_lkm_update_available),
             level = WarningLevel.Notice,
-            onClick = actions.onInstallClick,
+            onClick = actions?.onInstallClick,
         )
     }
     if (state.showRootWarning) {
@@ -239,13 +242,15 @@ internal fun HomeWarnings(state: HomeUiState, actions: HomeActions, appearance: 
 
 @Composable
 private fun HomeWarningCard(message: String, level: WarningLevel = WarningLevel.Error, onClick: (() -> Unit)? = null) {
-    if (LocalUiStyle.current == UiStyle.Coui) {
-        val color = if (level == WarningLevel.Notice) COUITheme.colorScheme.labelPrimary else COUITheme.colorScheme.error
-        AppearancePanel(Modifier.fillMaxWidth(), onClick = onClick) {
-            CouiText(message, Modifier.padding(14.dp), color = color)
+    when (LocalUiStyle.current) {
+        UiStyle.Coui -> {
+            val color = if (level == WarningLevel.Notice) COUITheme.colorScheme.labelPrimary else COUITheme.colorScheme.error
+            AppearancePanel(Modifier.fillMaxWidth(), onClick = onClick) {
+                CouiText(message, Modifier.padding(16.dp), color = color, style = COUITheme.textStyles.bodyS)
+            }
         }
-    } else {
-        WarningCard(message, level = level, onClick = onClick)
+        UiStyle.Miuix -> WarningCard(message, level = level, onClick = onClick)
+        UiStyle.Material -> HomeWarningCardMaterial(message, level = level, onClick = onClick)
     }
 }
 
