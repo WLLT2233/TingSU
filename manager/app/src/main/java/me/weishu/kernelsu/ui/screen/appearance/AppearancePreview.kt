@@ -74,13 +74,8 @@ internal fun AppearanceImage(
     contentScale: ContentScale = ContentScale.Fit,
     alpha: Float = 1f,
     cornerPercent: Int = 0,
-) = key(filename) {
-    val context = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(null, filename) {
-        value = withContext(Dispatchers.IO) {
-            BitmapFactory.decodeFile(appearanceImage(context, filename).absolutePath)?.asImageBitmap()
-        }
-    }
+) {
+    val bitmap = rememberAppearanceBitmap(filename)
     bitmap?.let { image ->
         if (cornerPercent == 0) {
             Image(image, description, modifier, contentScale = contentScale, alpha = alpha)
@@ -93,7 +88,17 @@ internal fun AppearanceImage(
             }
         }
     }
-    Unit
+}
+
+@Composable
+internal fun rememberAppearanceBitmap(filename: String?): ImageBitmap? = key(filename) {
+    val context = LocalContext.current
+    val bitmap by produceState<ImageBitmap?>(null, filename, context) {
+        if (filename != null) value = withContext(Dispatchers.IO) {
+            BitmapFactory.decodeFile(appearanceImage(context, filename).absolutePath)?.asImageBitmap()
+        }
+    }
+    bitmap
 }
 
 @Composable

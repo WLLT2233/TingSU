@@ -309,7 +309,7 @@ internal fun AppearancePage(
 }
 
 @Composable
-private fun AppearanceIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+internal fun AppearanceIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     when (LocalUiStyle.current) {
         UiStyle.Coui -> CouiIconButton(onClick = onClick) { CouiIcon(icon, description) }
         UiStyle.Miuix -> GlassIconButton(onClick = onClick) { MiuixIcon(icon, description) }

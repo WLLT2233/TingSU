@@ -19,7 +19,13 @@
     <string name="appearance_settings_group">Settings labels</string>
     <string name="home_root_preview">TingSu has Root access, but isn\'t recognized by the current kernel as its manager.</string>
     <string name="management_preview">Preview</string>
-    <string name="preview_superuser_unavailable">The kernel hasn\'t made its superuser allowlist available to TingSu. An unavailable list is not an empty list.</string>
+    <string name="preview_superuser_unavailable">Showing apps with launcher entries. The kernel did not provide its Root grants to TingSu; their grant status is unknown.</string>
+    <string name="preview_apps_unavailable">Couldn\'t read the app list.</string>
+    <string name="preview_apps_empty">No apps with launcher entries are visible.</string>
+    <string name="preview_search_apps">Search app names or packages</string>
+    <string name="preview_search_modules">Search modules</string>
+    <string name="preview_no_matches">No matching results</string>
+    <string name="preview_refresh">Refresh list</string>
     <string name="preview_modules_unavailable">Couldn\'t read the list of installed modules.</string>
     <string name="preview_module_enabled">Enabled</string>
     <string name="preview_module_disabled">Disabled</string>

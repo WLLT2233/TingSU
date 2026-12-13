@@ -1,5 +1,6 @@
 package me.weishu.kernelsu.ui.screen.appearance
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import me.weishu.kernelsu.ui.LocalUiStyle
@@ -29,10 +31,19 @@ internal fun appBackgroundColor(): Color = when (LocalUiStyle.current) {
 }
 
 @Composable
-internal fun AppBackground(content: @Composable () -> Unit) {
+internal fun AppBackground(content: @Composable (hasWallpaper: Boolean) -> Unit) {
     val prefs = AppearancePreferences.get(LocalContext.current)
+    val bitmap = rememberAppearanceBitmap(prefs.homeBackground)
     Box(Modifier.fillMaxSize().background(appBackgroundColor())) {
-        HomeBackgroundLayer(prefs)
-        CompositionLocalProvider(LocalHasWallpaper provides (prefs.homeBackground != null), content = content)
+        if (bitmap != null) {
+            Image(
+                bitmap, contentDescription = null, modifier = Modifier.matchParentSize(),
+                contentScale = if (prefs.fitHomeBackground) ContentScale.Fit else ContentScale.Crop,
+                alpha = prefs.homeBackgroundStrength,
+            )
+        }
+        CompositionLocalProvider(LocalHasWallpaper provides (bitmap != null)) {
+            content(bitmap != null)
+        }
     }
 }

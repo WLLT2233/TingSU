@@ -95,6 +95,7 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceIconScreen
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceTextScreen
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 import me.weishu.kernelsu.ui.screen.appearance.AppBackground
+import me.weishu.kernelsu.ui.util.BackgroundNavTransition
 import me.weishu.kernelsu.ui.screen.appearance.appPageColor
 import me.weishu.kernelsu.ui.screen.preview.ManagementPreview
 import me.weishu.kernelsu.ui.component.animateCatSplash
@@ -135,6 +136,7 @@ import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
+import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
@@ -244,10 +246,14 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val navDisplay = @Composable {
+                    val navDisplay = @Composable { hasWallpaper: Boolean ->
                         NavDisplay(
                             backStack = navigator.backStack,
-                            effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius()),
+                            transition = if (hasWallpaper) BackgroundNavTransition else NavTransitions.MiuixDefault,
+                            effects = NavDisplayEffects(
+                                cornerClipRadius = rememberNavSystemCornerRadius(),
+                                dimAmount = if (hasWallpaper) 0f else 0.5f,
+                            ),
                             onBack = {
                                 when (val top = navigator.current()) {
                                     is Route.TemplateEditor -> {
@@ -315,13 +321,13 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    AppBackground {
+                    AppBackground { hasWallpaper ->
                         when (uiMode) {
                             UiMode.Material -> androidx.compose.material3.Scaffold(
                                 containerColor = appPageColor()
                             ) {
                                 IntentDispatcher(intentChannel = intentChannel)
-                                navDisplay()
+                                navDisplay(hasWallpaper)
                             }
 
                             UiMode.Miuix -> {
@@ -332,7 +338,7 @@ class MainActivity : ComponentActivity() {
                                             IntentDispatcher(intentChannel = intentChannel)
                                             GlassMenuHost {
                                                 Box(Modifier.then(if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier)) {
-                                                    navDisplay()
+                                                    navDisplay(hasWallpaper)
                                                 }
                                             }
                                         }
@@ -519,11 +525,17 @@ fun MainScreen(
                             BottomBarDestination.Home -> if (contentReady || isCurrentPage) HomePager(navController, bottomInnerPadding, isCurrentPage, homeViewModel)
                             BottomBarDestination.SuperUser -> if (contentReady || isCurrentPage) {
                                 if (isFullFeatured) SuperUserPager(navController, bottomInnerPadding, isCurrentPage)
-                                else ManagementPreview(BottomBarDestination.SuperUser, homeState.previewModules, bottomInnerPadding)
+                                else ManagementPreview(
+                                    BottomBarDestination.SuperUser, homeState.previewModules,
+                                    bottomInnerPadding, isCurrentPage, onRefreshModules = homeViewModel::refresh,
+                                )
                             }
                             BottomBarDestination.Module -> if (contentReady || isCurrentPage) {
                                 if (isFullFeatured) ModulePager(bottomInnerPadding, isCurrentPage, moduleViewModel)
-                                else ManagementPreview(BottomBarDestination.Module, homeState.previewModules, bottomInnerPadding)
+                                else ManagementPreview(
+                                    BottomBarDestination.Module, homeState.previewModules,
+                                    bottomInnerPadding, isCurrentPage, onRefreshModules = homeViewModel::refresh,
+                                )
                             }
                             BottomBarDestination.Setting -> if (contentReady || isCurrentPage) SettingPager(navController, bottomInnerPadding, isCurrentPage)
                         }

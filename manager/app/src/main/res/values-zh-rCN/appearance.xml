@@ -19,7 +19,13 @@
     <string name="appearance_settings_group">设置项</string>
     <string name="home_root_preview">TingSu 已取得 Root 权限，但当前内核未识别它为管理器。</string>
     <string name="management_preview">预览</string>
-    <string name="preview_superuser_unavailable">当前内核未向 TingSu 提供超级用户授权名单。无法读取不代表没有已授权应用。</string>
+    <string name="preview_superuser_unavailable">显示具有桌面入口的应用。当前内核未向 TingSu 提供 Root 授权名单，无法判断这些应用的授权状态。</string>
+    <string name="preview_apps_unavailable">无法读取应用列表。</string>
+    <string name="preview_apps_empty">未找到有桌面入口的应用。</string>
+    <string name="preview_search_apps">搜索应用名或包名</string>
+    <string name="preview_search_modules">搜索模块</string>
+    <string name="preview_no_matches">没有匹配结果</string>
+    <string name="preview_refresh">刷新列表</string>
     <string name="preview_modules_unavailable">暂时无法读取已安装的模块列表。</string>
     <string name="preview_module_enabled">已启用</string>
     <string name="preview_module_disabled">已停用</string>
