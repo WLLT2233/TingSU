@@ -37,3 +37,12 @@ class VersionTest(unittest.TestCase):
         self.assertEqual(select_tag('v0.0.2-001', self.sha, tags), f'v0.0.2-001-{self.sha}')
         with self.assertRaises(ValueError):
             select_tag(self.seed, self.sha, ['v0.0.1-999-000000000000'])
+
+    def test_local_delivery_records_reserve_numbers_without_triggering_builds(self):
+        local = f'local-test/v0.0.1-012-{self.sha}'
+        stable = f'v0.0.1-013-{self.sha}'
+        self.assertEqual(select_tag(self.seed, self.sha, [local]), stable)
+        self.assertEqual(select_tag(self.seed, self.sha, [local, stable], stable), stable)
+        self.assertEqual(select_tag(self.seed, self.sha, [local], preview=True), local.split('/')[1])
+        with self.assertRaises(ValueError):
+            select_tag(self.seed, self.sha, [local], local)

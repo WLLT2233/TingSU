@@ -8,6 +8,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST_PREFIX = 'test/'
+# Records an already delivered local APK without starting a remote build.
+LOCAL_TEST_PREFIX = 'local-test/'
 
 
 def git(*args):
@@ -25,7 +27,7 @@ def select_tag(seed, revision, tags, pushed_tag=None, preview=False):
         # A push-triggered stable tag is already present in the checkout.
         if tag == pushed_tag:
             continue
-        found = pattern.fullmatch(tag.removeprefix(TEST_PREFIX))
+        found = pattern.fullmatch(tag.removeprefix(TEST_PREFIX).removeprefix(LOCAL_TEST_PREFIX))
         if found:
             number = int(found[1])
             latest = max(latest, number)

@@ -77,65 +77,52 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - name: Download artifacts
         uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: "{manager,mappings,*-android*-lkm,ksud-*,ksuinit-*}"
 
-      - name: Rename ksud
-        run: |
-          mkdir -p ksud
-          for dir in ./ksud-*; do
-            if [ -d "$dir" ]; then
-                echo "----- Rename $dir -----"
-                ksud_platform_name=$(basename "$dir")
-                if [ -f "$dir/ksud" ]; then
-                  mv "$dir/ksud" "ksud/$ksud_platform_name"
-                elif [ -f "$dir/ksud.exe" ]; then
-                  mv "$dir/ksud.exe" "ksud/$ksud_platform_name.exe"
-                fi
-            fi
-          done
-
-      - name: Rename ksuinit
-        run: |
-          mkdir -p ksuinit
-          for dir in ./ksuinit-*; do
-            if [ -d "$dir" ]; then
-                echo "----- Rename $dir -----"
-                ksuinit_platform_name=$(basename "$dir")
-                if [ -f "$dir/ksuinit" ]; then
-                  mv "$dir/ksuinit" "ksuinit/$ksuinit_platform_name"
-                fi
-            fi
-          done
-
-      - name: Rename lkm
+      - name: Stage the complete release matrix and checksums
         env:
           TINGSU_VERSION: ${{ needs.version.outputs.tag }}
-        run: |
-          mkdir -p lkm
-          for dir in ./*-android*-lkm; do
-            if [ -d "$dir" ]; then
-                echo "----- Rename $dir -----"
-                lkm_platform_name=$(basename "$dir")
-                lkm_platform_name="lkm-${TINGSU_VERSION}-${lkm_platform_name%-lkm}_kernelsu.ko"
-                KO="$(ls $dir/*_kernelsu.ko)"
-                mv "$KO" "lkm/$lkm_platform_name"
-            fi
-          done
+        run: python3 scripts/stage_release_assets.py artifacts release-assets "$TINGSU_VERSION"
 
-      - name: Display structure of downloaded files
-        run: ls -R
-
-      - name: release
+      - name: Upload to a draft release
+        id: draft
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
           prerelease: ${{ needs.version.outputs.prerelease == 'true' }}
-          make_latest: ${{ needs.version.outputs.prerelease != 'true' }}
+          draft: true
           fail_on_unmatched_files: true
-          files: |
-            manager/*.apk
-            lkm/lkm-*_kernelsu.ko
-            ksud/ksud-*
-            ksuinit/*
+          files: release-assets/*
+          body: |
+            Install the signed TingSu Manager APK. It includes the LKM matrix for ARM64
+            and x86_64 and ksuinit for all three Android architectures.
+
+            Standalone downloads include the LKM matrix, ksud, ksuinit, and the
+            R8 mappings. See SHA256SUMS to verify the downloads.
+
+      - name: Publish only after every asset has uploaded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.draft.outputs.id }}
+          MAKE_LATEST: ${{ needs.version.outputs.prerelease != 'true' }}
+        run: |
+          set -o pipefail
+          release="repos/$GITHUB_REPOSITORY/releases/${RELEASE_ID:?}"
+          (
+            cd release-assets
+            sha256sum -- *
+          ) | LC_ALL=C sort > expected-assets.txt
+          gh api --paginate "$release/assets?per_page=100" \
+            --jq '.[] | select(.state == "uploaded") | "\(.digest | ltrimstr("sha256:"))  \(.name)"' \
+            | LC_ALL=C sort > uploaded-assets.txt
+          diff -u expected-assets.txt uploaded-assets.txt
+          gh api --method PATCH "$release" -F draft=false -f make_latest="$MAKE_LATEST" --silent
