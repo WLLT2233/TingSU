@@ -2,8 +2,8 @@ name: Publish TingSu
 on:
   push:
     tags:
-      - 'v[0-9]+.[0-9]+.[0-9]+-[0-9][0-9][0-9]-[0-9a-f]+'
-      - 'test/v[0-9]+.[0-9]+.[0-9]+-[0-9][0-9][0-9]-[0-9a-f]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-[0-9][0-9][0-9]+-[0-9a-f]+'
+      - 'test/v[0-9]+.[0-9]+.[0-9]+-[0-9][0-9][0-9]+-[0-9a-f]+'
   workflow_dispatch:
     inputs:
       channel:
@@ -44,19 +44,21 @@ jobs:
           artifact_only=false
           if [ "$EVENT" = workflow_dispatch ]; then
             case "$CHANNEL:$REF" in
-              test:refs/heads/main|test:refs/heads/dev) prerelease=true ;;
-              stable:refs/heads/main) ;;
+              test:refs/heads/main|test:refs/heads/dev)
+                prerelease=true
+                tag=$(python3 scripts/tingsu_version.py --test-tag) ;;
+              stable:refs/heads/main)
+                tag=$(python3 scripts/tingsu_version.py) ;;
               *) echo 'Use main for stable builds and main or dev for tests.' >&2; exit 1 ;;
             esac
-            tag=$(python3 scripts/tingsu_version.py)
           else
             tag=$(python3 scripts/tingsu_version.py --pushed-tag "${REF#refs/tags/}")
             if [[ "$tag" == test/* ]]; then
               artifact_only=true
-              tag=${tag#test/}
             fi
           fi
-          echo "base=${tag%-*}" >> "$GITHUB_OUTPUT"
+          version=${tag#test/}
+          echo "base=${version%-*}" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
           echo "artifact_only=$artifact_only" >> "$GITHUB_OUTPUT"
@@ -90,7 +92,7 @@ jobs:
       - name: Stage the complete release matrix and checksums
         env:
           TINGSU_VERSION: ${{ needs.version.outputs.tag }}
-        run: python3 scripts/stage_release_assets.py artifacts release-assets "$TINGSU_VERSION"
+        run: python3 scripts/stage_release_assets.py artifacts release-assets "${TINGSU_VERSION#test/}"
 
       - name: Upload to a draft release
         id: draft

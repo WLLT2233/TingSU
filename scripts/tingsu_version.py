@@ -16,30 +16,46 @@ def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
 
 
-def select_tag(seed, revision, tags, pushed_tag=None, preview=False):
-    match = re.fullmatch(r'(v[0-9]+\.[0-9]+\.[0-9]+)-001', seed)
+def select_tag(seed, revision, tags, pushed_tag=None, preview=False, test=False):
+    match = re.fullmatch(r'v([0-9]+)\.([0-9]+)\.([0-9]+)-001', seed)
     if not match:
         raise ValueError('kernel/TINGSU_VERSION must start a series, e.g. v0.0.1-001')
-    series = match[1]
-    pattern = re.compile(rf'{re.escape(series)}-([0-9]{{3}})-([0-9a-f]{{12,40}})')
-    latest = current = 0
+    first_series = tuple(map(int, match.groups()))
+    pattern = re.compile(r'v([0-9]+)\.([0-9]+)\.([0-9]+)-([0-9]{3,})-([0-9a-f]{12,40})')
+    latest = 0
+    current = None
+    stable_series = None
     for tag in tags:
-        # A push-triggered stable tag is already present in the checkout.
         if tag == pushed_tag:
             continue
-        found = pattern.fullmatch(tag.removeprefix(TEST_PREFIX).removeprefix(LOCAL_TEST_PREFIX))
-        if found:
-            number = int(found[1])
-            latest = max(latest, number)
-            if found[2] == revision:
-                current = max(current, number)
-    number = current if preview and current else latest + 1
-    if number > 999:
-        raise ValueError(f'{series} has reached 999; start a new series')
-    prefix = TEST_PREFIX if pushed_tag and pushed_tag.startswith(TEST_PREFIX) else ''
-    tag = f'{prefix}{series}-{number:03d}-{revision}'
+        name = tag.removeprefix(TEST_PREFIX).removeprefix(LOCAL_TEST_PREFIX)
+        found = pattern.fullmatch(name)
+        if not found:
+            continue
+        series = tuple(map(int, found.groups()[:3]))
+        number = int(found[4])
+        latest = max(latest, number)
+        if found[5] == revision and (current is None or number > current[0]):
+            current = (number, name)
+        if tag == name and (stable_series is None or series > stable_series):
+            stable_series = series
+
+    if preview and current:
+        return current[1]
+    is_test = test or bool(pushed_tag and pushed_tag.startswith(TEST_PREFIX))
+    series = first_series
+    if stable_series:
+        major, minor, patch_number = stable_series
+        if not is_test and not preview:
+            minor_carry, patch_number = divmod(patch_number + 1, 10)
+            major_carry, minor = divmod(minor + minor_carry, 10)
+            major += major_carry
+        series = max(first_series, (major, minor, patch_number))
+    major, minor, patch = series
+    prefix = TEST_PREFIX if is_test else ''
+    tag = f'{prefix}v{major}.{minor}.{patch}-{latest + 1:03d}-{revision}'
     if pushed_tag is not None and pushed_tag != tag:
-        raise ValueError(f'The next stable tag must be {tag}')
+        raise ValueError(f'The next release tag must be {tag}')
     return tag
 
 
@@ -54,9 +70,8 @@ def main():
         parser.error('Fetch the full commit history and tags before building')
     seed = (ROOT / 'kernel/TINGSU_VERSION').read_text(encoding='ascii').strip()
     try:
-        tag = select_tag(seed, git('rev-parse', '--short=12', 'HEAD'),
-                         git('tag', '--list').splitlines(), args.pushed_tag, args.preview)
-        print(f'{TEST_PREFIX}{tag}' if args.test_tag else tag)
+        print(select_tag(seed, git('rev-parse', '--short=12', 'HEAD'),
+                         git('tag', '--list').splitlines(), args.pushed_tag, args.preview, args.test_tag))
     except ValueError as error:
         parser.error(str(error))
 
