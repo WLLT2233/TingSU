@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -208,9 +206,9 @@ internal fun HomeStatusHero(
     val working = state.ksuVersion != null
     val supported = state.kernelVersion.isGKI()
     val style = LocalUiStyle.current
-    val square = working && style == UiStyle.Miuix && layout == HomeLayout.TingSu
+    val miuixWorking = working && style == UiStyle.Miuix && layout == HomeLayout.TingSu
     val landscape = isLandscapeWindow()
-    val dynamicMiuix = square && MiuixTheme.isDynamicColor
+    val dynamicMiuix = miuixWorking && MiuixTheme.isDynamicColor
     val statusColor = when {
         dynamicMiuix -> MiuixTheme.colorScheme.primary
         working -> colors.success
@@ -220,17 +218,17 @@ internal fun HomeStatusHero(
     val heroInk = when {
         hasWallpaper -> Color.White
         dynamicMiuix -> MiuixTheme.colorScheme.onSecondaryContainerVariant
-        square -> MiuixTheme.colorScheme.onSurfaceContainer
+        miuixWorking -> MiuixTheme.colorScheme.onSurfaceContainer
         else -> colors.heroText
     }
     val statusWash = when {
         dynamicMiuix -> MiuixTheme.colorScheme.secondaryContainerVariant
-        square -> if (isInDarkTheme()) Color(0xFF1A3825) else Color(0xFFDFFAE4)
+        miuixWorking -> if (isInDarkTheme()) Color(0xFF1A3825) else Color(0xFFDFFAE4)
         else -> colors.hero
     }
     val heroWash = when {
         !hasWallpaper -> statusWash
-        square -> lerp(Color(0xFF10141B), statusWash, if (isInDarkTheme()) 0.65f else 0.14f)
+        miuixWorking -> lerp(Color(0xFF10141B), statusWash, if (isInDarkTheme()) 0.65f else 0.14f)
         else -> Color(0xFF10141B)
     }
     val heroHeight = when {
@@ -251,10 +249,7 @@ internal fun HomeStatusHero(
         else -> stringResource(R.string.home_unsupported_reason)
     }
     val install = actions?.onInstallClick?.takeUnless { state.isLateLoadMode }
-    val cardSize = if (square) {
-        Modifier.widthIn(max = if (landscape) 280.dp else 440.dp).fillMaxWidth().aspectRatio(1f)
-    } else Modifier.fillMaxWidth()
-    val cardFill = if (square && !hasWallpaper) {
+    val cardFill = if (miuixWorking && !hasWallpaper) {
         Modifier.background(heroWash)
     } else {
         Modifier.background(
@@ -265,19 +260,19 @@ internal fun HomeStatusHero(
         )
     }
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        DashboardHeroFrame(cardSize.then(cardModifier), cardFill, tilted = working && style != UiStyle.Material, onClick = install) {
+        DashboardHeroFrame(Modifier.fillMaxWidth().then(cardModifier), cardFill, tilted = working && style != UiStyle.Material, onClick = install) {
             StatusStickerLayer {
                 Box(Modifier.matchParentSize()) {
                     DashboardIcon(
                         if (working) Icons.Rounded.CheckCircleOutline else Icons.Rounded.ErrorOutline,
                         statusColor.copy(alpha = if (hasWallpaper) 0.72f else 0.58f),
                         Modifier.align(Alignment.BottomEnd).offset(14.dp, 15.dp)
-                            .size(if (square) 144.dp else if (heroHeight < 150.dp) 96.dp else 126.dp),
+                            .size(if (heroHeight < 150.dp) 96.dp else 126.dp),
                     )
                 }
                 Column(
                     Modifier.fillMaxWidth()
-                        .then(if (square) Modifier.fillMaxHeight() else Modifier.heightIn(min = heroHeight))
+                        .heightIn(min = heroHeight)
                         .padding(horizontal = 18.dp, vertical = 14.dp),
                 ) {
                     if (working) {
@@ -302,7 +297,7 @@ internal fun HomeStatusHero(
                     }
                     Spacer(Modifier.height(8.dp).weight(1f))
                     Column(Modifier.padding(end = if (narrow) 0.dp else 30.dp)) {
-                        DashboardText(title, if (narrow || !square && heroHeight < 150.dp) 24 else 30, heroInk, weight = FontWeight.SemiBold)
+                        DashboardText(title, if (narrow || heroHeight < 150.dp) 24 else 30, heroInk, weight = FontWeight.SemiBold)
                         DashboardText(description, 14, heroInk.copy(alpha = 0.9f))
                         if (layout == HomeLayout.Dashboard) {
                             if (HomeDisplayItem.KernelVersion in prefs.homeDisplay) {
