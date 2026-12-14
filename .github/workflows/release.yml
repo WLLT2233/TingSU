@@ -58,6 +58,13 @@ jobs:
             fi
           fi
           version=${tag#test/}
+          if [[ "$artifact_only" == false ]]; then
+            notes="docs/releases/${version%-*}.md"
+            if ! [[ -s "$notes" ]] || ! grep -Fxq '## 中文' "$notes" || ! grep -Fxq '## English' "$notes"; then
+              echo "Add Chinese and English release notes to $notes." >&2
+              exit 1
+            fi
+          fi
           echo "base=${version%-*}" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
@@ -104,12 +111,7 @@ jobs:
           draft: true
           fail_on_unmatched_files: true
           files: release-assets/*
-          body: |
-            Install the signed TingSu Manager APK. It includes the LKM matrix for ARM64
-            and x86_64 and ksuinit for all three Android architectures.
-
-            Standalone downloads include the LKM matrix, ksud, ksuinit, and the
-            R8 mappings. See SHA256SUMS to verify the downloads.
+          body_path: docs/releases/${{ needs.version.outputs.base }}.md
 
       - name: Publish only after every asset has uploaded
         env:

@@ -5,9 +5,9 @@ import org.junit.Test
 
 class UiStyleTest {
     @Test
-    fun newInstallDefaultsToCoui() {
-        assertEquals(UiStyle.Coui, UiStyle.fromValue(null))
-        assertEquals(UiStyle.Coui, UiStyle.fromValue("unknown"))
+    fun newInstallDefaultsToMiuix() {
+        assertEquals(UiStyle.Miuix, UiStyle.fromValue(null))
+        assertEquals(UiStyle.Miuix, UiStyle.fromValue("unknown"))
     }
 
     @Test

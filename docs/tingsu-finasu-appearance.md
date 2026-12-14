@@ -15,3 +15,11 @@ tokens. Monitoring uses basic Android device readings (battery, RAM and internal
 storage), not FinaSU's detailed CPU history or module charts. The themes store,
 FPT packages, per-surface wallpapers and multimedia settings are not included
 in this home customization port.
+
+Local font import and reset follow the FinaSU font settings at revision
+`b6e1ce740db797a4b4d795bdeb71a9228cbcb358` (`ui/theme/FontConfig.kt`).
+TingSu applies the imported font through the typography of its three UI styles.
+Wallpaper color controls follow [SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)
+revision `1439545f12bffe0263690ba862139b70ee5f20cf`
+(`ui/theme/AppearanceImageEffects.kt`, GPL-3.0). TingSu applies the color matrix
+directly to the existing wallpaper renderer and live preview.

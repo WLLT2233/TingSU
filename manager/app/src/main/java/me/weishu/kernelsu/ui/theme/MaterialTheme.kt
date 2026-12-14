@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowInsetsControllerCompat
@@ -39,11 +40,13 @@ fun MaterialKernelSUTheme(
     }
 
     val animatedColorScheme = colorScheme.animateAsState()
+    val font = appearanceFontFamily()
+    val typography = remember(font) { font?.let { Typography.withFont(it) } ?: Typography }
 
     MaterialExpressiveTheme(
         colorScheme = animatedColorScheme,
         motionScheme = MotionScheme.expressive(),
-        typography = Typography,
+        typography = typography,
         content = {
             MonetColorsProvider.UpdateCss(colorScheme)
             content()

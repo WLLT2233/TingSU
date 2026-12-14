@@ -6,7 +6,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import com.materialkolor.dynamiccolor.ColorSpec
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.COUIThemeColor
@@ -136,7 +135,7 @@ fun KernelSUTheme(
         UiMode.Miuix -> MiuixKernelSUTheme(
             appSettings = appSettings,
         ) {
-            if (LocalUiStyle.current == UiStyle.Coui) CouiKernelSUTheme(appSettings, content)
+            if (LocalUiStyle.current == UiStyle.Coui) CouiKernelSUTheme(content)
             else content()
         }
 
@@ -148,33 +147,45 @@ fun KernelSUTheme(
 }
 
 @Composable
-private fun CouiKernelSUTheme(settings: AppSettings, content: @Composable () -> Unit) {
+private fun CouiKernelSUTheme(content: @Composable () -> Unit) {
     val dark = isInDarkTheme()
-    // COUI 2.1.0's seed calculator uses MaterialKolor 5. Reuse the app's
-    // MaterialKolor 6 palette and apply its accent through COUI's own color tokens.
-    val accent = if (settings.colorMode.isMonet) MiuixTheme.colorScheme.primary
-        else if (dark) Color(0xFF82B7FA) else Color(0xFF2469C1)
-    val pureBlack = dark && settings.colorMode.isMonet && settings.miuixPureBlack
-    val colors = remember(dark, accent, pureBlack) {
-        val base = if (dark) couiDarkScheme() else couiLightScheme()
-        val themed = base.withThemeColor(COUIThemeColor.fromColor(accent))
-        val page = when {
-            pureBlack -> Color.Black
-            dark -> Color(0xFF171A20)
-            else -> Color(0xFFF3F5F8)
-        }
-        val card = if (dark) Color(0xFF23272F) else Color.White
-        themed.copy(
-            background = page,
-            backgroundWithCard = page,
-            surface = card,
-            card = card,
-            cardBackground = card,
-            bottomBar = card,
-            containerTheme = lerp(card, accent, if (dark) 0.17f else 0.11f),
-        )
+    val miuix = MiuixTheme.colorScheme
+    val accent = miuix.primary
+    val base = remember(dark, accent) {
+        (if (dark) couiDarkScheme() else couiLightScheme()).withThemeColor(COUIThemeColor.fromColor(accent))
     }
-    COUITheme(colors = colors, content = content)
+    val colors = base.copy(
+            primary = miuix.primary,
+            onPrimary = miuix.onPrimary,
+            error = miuix.error,
+            onError = miuix.onError,
+            background = miuix.background,
+            backgroundWithCard = miuix.surface,
+            backgroundElevated = miuix.surfaceContainerHigh,
+            backgroundElevatedWithCard = miuix.surfaceContainerHigh,
+            surface = miuix.surfaceContainer,
+            surfaceTop = miuix.surface,
+            surfaceWithCard = miuix.surfaceContainer,
+            surfaceContainerHighest = miuix.surfaceContainerHighest,
+            card = miuix.surfaceContainer,
+            cardBackground = miuix.surfaceContainer,
+            cardPressed = miuix.surfaceContainerHigh,
+            bar = miuix.surface,
+            bottomBar = miuix.surfaceContainer,
+            labelPrimary = miuix.onSurface,
+            labelPrimaryVariant = miuix.onSurfaceContainer,
+            labelSecondary = miuix.onSurfaceVariantSummary,
+            labelSecondaryVariant = miuix.onSurfaceSecondary,
+            labelTertiary = miuix.onSurfaceVariantActions,
+            outline = miuix.outline,
+            divider = miuix.dividerLine,
+            containerTheme = miuix.primaryContainer,
+            secondaryContainer = miuix.secondaryContainer,
+    )
+    val font = appearanceFontFamily()
+    val defaults = COUITheme.textStyles
+    val textStyles = remember(defaults, font) { font?.let { defaults.withFont(it) } ?: defaults }
+    COUITheme(colors = colors, textStyles = textStyles, content = content)
 }
 
 @Composable

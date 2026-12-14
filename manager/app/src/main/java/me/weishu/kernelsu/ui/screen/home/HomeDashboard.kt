@@ -83,20 +83,26 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 private data class DashboardColors(
     val surface: Color, val text: Color, val secondary: Color, val accent: Color,
     val hero: Color, val heroText: Color, val success: Color, val error: Color,
+    val notInstalled: Color, val notInstalledText: Color,
+    val unsupported: Color, val unsupportedText: Color,
 )
 
 @Composable
 private fun dashboardColors(): DashboardColors = when (LocalUiStyle.current) {
     UiStyle.Coui -> with(COUITheme.colorScheme) {
-        DashboardColors(backgroundWithCard, labelPrimary, labelSecondary, primary, containerTheme, labelPrimary, success, error)
+        val miuix = MiuixTheme.colorScheme
+        DashboardColors(card, labelPrimary, labelSecondary, primary, secondaryContainer, miuix.onSecondaryContainer,
+            success, error, miuix.surfaceContainer, miuix.onSurfaceContainer, miuix.errorContainer, miuix.onErrorContainer)
     }
     UiStyle.Miuix -> with(MiuixTheme.colorScheme) {
         DashboardColors(surfaceContainer, onSurface, onSurfaceVariantSummary, primary,
-            secondaryContainer, onSecondaryContainer, Color(0xFF36D167), error)
+            secondaryContainer, onSecondaryContainer, Color(0xFF36D167), error,
+            surfaceContainer, onSurfaceContainer, errorContainer, onErrorContainer)
     }
     UiStyle.Material -> with(MaterialTheme.colorScheme) {
         DashboardColors(surfaceContainerHigh, onSurface, onSurfaceVariant, primary,
-            secondaryContainer, onSecondaryContainer, Color(0xFF36D167), error)
+            secondaryContainer, onSecondaryContainer, Color(0xFF36D167), error,
+            errorContainer, onErrorContainer, errorContainer, onErrorContainer)
     }
 }
 
@@ -205,30 +211,36 @@ internal fun HomeStatusHero(
     val colors = dashboardColors()
     val working = state.ksuVersion != null
     val supported = state.kernelVersion.isGKI()
+    val notInstalled = !working && supported
     val style = LocalUiStyle.current
-    val miuixWorking = working && style == UiStyle.Miuix && layout == HomeLayout.TingSu
+    val miuixWorking = working && style != UiStyle.Material && layout == HomeLayout.TingSu
     val landscape = isLandscapeWindow()
     val dynamicMiuix = miuixWorking && MiuixTheme.isDynamicColor
     val statusColor = when {
         dynamicMiuix -> MiuixTheme.colorScheme.primary
         working -> colors.success
+        supported -> colors.notInstalledText
         else -> colors.error
     }
     val hasWallpaper = hasAppWallpaper()
     val heroInk = when {
+        notInstalled -> colors.notInstalledText
         hasWallpaper -> Color.White
         dynamicMiuix -> MiuixTheme.colorScheme.onSecondaryContainerVariant
         miuixWorking -> MiuixTheme.colorScheme.onSurfaceContainer
-        else -> colors.heroText
+        working -> colors.heroText
+        else -> colors.unsupportedText
     }
     val statusWash = when {
         dynamicMiuix -> MiuixTheme.colorScheme.secondaryContainerVariant
         miuixWorking -> if (isInDarkTheme()) Color(0xFF1A3825) else Color(0xFFDFFAE4)
-        else -> colors.hero
+        working -> colors.hero
+        supported -> colors.notInstalled
+        else -> colors.unsupported
     }
     val heroWash = when {
-        !hasWallpaper -> statusWash
-        miuixWorking -> lerp(Color(0xFF10141B), statusWash, if (isInDarkTheme()) 0.65f else 0.14f)
+        !hasWallpaper || notInstalled -> statusWash
+        miuixWorking || !working -> lerp(Color(0xFF10141B), statusWash, if (isInDarkTheme()) 0.65f else 0.14f)
         else -> Color(0xFF10141B)
     }
     val heroHeight = when {
@@ -249,7 +261,7 @@ internal fun HomeStatusHero(
         else -> stringResource(R.string.home_unsupported_reason)
     }
     val install = actions?.onInstallClick?.takeUnless { state.isLateLoadMode }
-    val cardFill = if (miuixWorking && !hasWallpaper) {
+    val cardFill = if (notInstalled || (!hasWallpaper && (miuixWorking || !working))) {
         Modifier.background(heroWash)
     } else {
         Modifier.background(

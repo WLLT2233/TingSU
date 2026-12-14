@@ -26,6 +26,7 @@ internal data class StatusSticker(
 
 internal class AppearancePreferences private constructor(context: Context) {
     private val prefs = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
+    val font by lazy { AppearanceFont(context) }
     private val labels = mutableStateMapOf<String, String>().apply {
         prefs.all.forEach { (key, value) -> if (key.startsWith("label_") && value is String) put(key, value) }
     }
@@ -39,6 +40,12 @@ internal class AppearancePreferences private constructor(context: Context) {
     var homeBackgroundStrength by mutableStateOf(prefs.getInt("home_background_strength", 60).coerceIn(10, 100) / 100f)
         private set
     var wallpaperBlur by mutableStateOf(prefs.getInt("wallpaper_blur", 0).coerceIn(0, 40).toFloat())
+        private set
+    var wallpaperColors by mutableStateOf(WallpaperColorAdjustments(
+        brightness = prefs.getInt("wallpaper_brightness", 0).coerceIn(-50, 50),
+        contrast = prefs.getInt("wallpaper_contrast", 100).coerceIn(50, 150),
+        saturation = prefs.getInt("wallpaper_saturation", 100).coerceIn(0, 200),
+    ))
         private set
     var wallpaperTopTint by mutableStateOf(prefs.getInt("wallpaper_top_tint", 35).coerceIn(0, 100) / 100f)
         private set
@@ -66,6 +73,8 @@ internal class AppearancePreferences private constructor(context: Context) {
     var startupAnimation by mutableStateOf(prefs.getBoolean("startup_animation", true))
         private set
     var interfaceAnimation by mutableStateOf(prefs.getBoolean("interface_animation", true))
+        private set
+    var landscapeTopNavigation by mutableStateOf(prefs.getBoolean("landscape_top_navigation", false))
         private set
     var themedIcon by mutableStateOf(prefs.getBoolean("themed_icon", true))
         private set
@@ -142,6 +151,15 @@ internal class AppearancePreferences private constructor(context: Context) {
         if (persist) prefs.edit().putInt("wallpaper_blur", radius.roundToInt()).apply()
     }
 
+    fun updateWallpaperColors(colors: WallpaperColorAdjustments, persist: Boolean = false) {
+        wallpaperColors = colors
+        if (persist) prefs.edit()
+            .putInt("wallpaper_brightness", colors.brightness)
+            .putInt("wallpaper_contrast", colors.contrast)
+            .putInt("wallpaper_saturation", colors.saturation)
+            .apply()
+    }
+
     fun setWallpaperBarTint(bottom: Boolean, alpha: Float, persist: Boolean = false) {
         if (bottom) wallpaperBottomTint = alpha else wallpaperTopTint = alpha
         if (persist) prefs.edit().putInt(
@@ -162,6 +180,11 @@ internal class AppearancePreferences private constructor(context: Context) {
     fun updateInterfaceAnimation(enabled: Boolean) {
         interfaceAnimation = enabled
         prefs.edit().putBoolean("interface_animation", enabled).apply()
+    }
+
+    fun updateLandscapeTopNavigation(enabled: Boolean) {
+        landscapeTopNavigation = enabled
+        prefs.edit().putBoolean("landscape_top_navigation", enabled).apply()
     }
 
     fun updateCompactHome(compact: Boolean) {

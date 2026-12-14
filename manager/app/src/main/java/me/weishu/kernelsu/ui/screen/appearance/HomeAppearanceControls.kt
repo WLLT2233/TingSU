@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -89,6 +91,9 @@ internal fun HomeBackgroundControls(prefs: AppearancePreferences) {
             WallpaperSlotControls(prefs, WallpaperOrientation.Landscape)
             if (prefs.hasAnyWallpaper) {
                 AppearanceCopy(stringResource(R.string.wallpaper_shared_effects), title = true)
+                Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(14.dp))) {
+                    AppBackground {}
+                }
                 AppearanceCopy(stringResource(R.string.appearance_background_strength, (prefs.homeBackgroundStrength * 100).roundToInt()))
                 val onChange: (Float) -> Unit = { prefs.setHomeBackgroundStrength(it) }
                 val onFinish = { prefs.setHomeBackgroundStrength(prefs.homeBackgroundStrength, persist = true) }
@@ -96,6 +101,7 @@ internal fun HomeBackgroundControls(prefs: AppearancePreferences) {
                 AppearanceCopy(stringResource(R.string.wallpaper_blur, prefs.wallpaperBlur.roundToInt()))
                 AppearanceSlider(prefs.wallpaperBlur, { prefs.setWallpaperBlur(it) },
                     { prefs.setWallpaperBlur(prefs.wallpaperBlur, persist = true) }, 0f..40f)
+                WallpaperColorControls(prefs)
                 for (bottom in listOf(false, true)) {
                     val tint = if (bottom) prefs.wallpaperBottomTint else prefs.wallpaperTopTint
                     AppearanceCopy(stringResource(if (bottom) R.string.wallpaper_bottom_tint else R.string.wallpaper_top_tint,
@@ -108,6 +114,29 @@ internal fun HomeBackgroundControls(prefs: AppearancePreferences) {
             }
         }
     }
+}
+
+@Composable
+private fun WallpaperColorControls(prefs: AppearancePreferences) {
+    val colors = prefs.wallpaperColors
+    val save = { prefs.updateWallpaperColors(prefs.wallpaperColors, persist = true) }
+    AppearanceCopy(stringResource(R.string.wallpaper_brightness, colors.brightness))
+    AppearanceSlider(colors.brightness.toFloat(), {
+        prefs.updateWallpaperColors(prefs.wallpaperColors.copy(brightness = it.roundToInt()))
+    }, save, -50f..50f)
+    AppearanceCopy(stringResource(R.string.wallpaper_contrast, colors.contrast))
+    AppearanceSlider(colors.contrast.toFloat(), {
+        prefs.updateWallpaperColors(prefs.wallpaperColors.copy(contrast = it.roundToInt()))
+    }, save, 50f..150f)
+    AppearanceCopy(stringResource(R.string.wallpaper_saturation, colors.saturation))
+    AppearanceSlider(colors.saturation.toFloat(), {
+        prefs.updateWallpaperColors(prefs.wallpaperColors.copy(saturation = it.roundToInt()))
+    }, save, 0f..200f)
+    AppearanceAction(
+        text = stringResource(R.string.wallpaper_reset_colors),
+        onClick = { prefs.updateWallpaperColors(WallpaperColorAdjustments(), persist = true) },
+        enabled = colors != WallpaperColorAdjustments(),
+    )
 }
 
 @Composable

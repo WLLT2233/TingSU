@@ -9,7 +9,7 @@
     <string name="appearance_home">首页</string>
     <string name="appearance_colors">颜色</string>
     <string name="appearance_preview">实时预览 · %1$s</string>
-    <string name="appearance_preview_summary">设置会立即反映在预览中，点击可放大。</string>
+    <string name="appearance_preview_expand">放大实时预览</string>
     <string name="appearance_icons">应用图标</string>
     <string name="appearance_complete_status">显示完整状态</string>
     <string name="appearance_hide_notices">隐藏可选的首页提示</string>
@@ -77,6 +77,16 @@
     <string name="wallpaper_landscape">横屏壁纸</string>
     <string name="wallpaper_landscape_fallback">未设置横屏壁纸时，沿用竖屏壁纸。</string>
     <string name="wallpaper_shared_effects">横竖屏共用效果</string>
+    <string name="wallpaper_brightness">亮度 %1$d%%</string>
+    <string name="wallpaper_contrast">对比度 %1$d%%</string>
+    <string name="wallpaper_saturation">饱和度 %1$d%%</string>
+    <string name="wallpaper_reset_colors">恢复壁纸原色</string>
+    <string name="landscape_nav_use_side">将导航栏移到侧边</string>
+    <string name="landscape_nav_use_top">将导航栏移到顶部</string>
+    <string name="appearance_font_choose">选择应用字体</string>
+    <string name="appearance_font_summary">为管理器界面使用 TTF 或 OTF 字体</string>
+    <string name="appearance_font_reset">恢复默认字体</string>
+    <string name="appearance_font_error">无法更新字体，请选择不超过 32 MB 的有效 TTF 或 OTF 文件。</string>
     <string name="management_clear_search">清空搜索</string>
     <string name="appearance_home_background_summary">选择 PNG、JPEG 或 WebP 图片，作为 TingSu 各页面共用的背景。</string>
     <string name="appearance_choose_background">选择图片</string>

@@ -1,80 +1,73 @@
-**English** | [Español](README_ES.md) | [简体中文](README_CN.md) | [繁體中文](README_TW.md) | [日本語](README_JP.md) | [한국어](README_KR.md) | [Polski](README_PL.md) | [Português (Brasil)](README_PT-BR.md) | [Türkçe](README_TR.md) | [Русский](README_RU.md) | [Tiếng Việt](README_VI.md) | [Indonesia](README_ID.md) | [עברית](README_IW.md) | [हिंदी](README_IN.md) | [Italiano](README_IT.md)
-
 # TingSu
 
-<img src="https://kernelsu.org/logo.png" style="width: 96px;" alt="logo">
+<img src="../manager/app/src/main/res/drawable-nodpi/ic_launcher_foreground.jpg" width="106" alt="TingSu cat app icon">
 
-TingSu is based on KernelSU, a kernel-based root solution for Android devices. The links below refer to the upstream KernelSU project.
+[简体中文](../README.md) · [Latest stable release](https://github.com/WLLT2233/TingSU/releases/latest) · [All releases](https://github.com/WLLT2233/TingSU/releases)
 
-[![Latest release](https://img.shields.io/github/v/release/tiann/KernelSU?label=Release&logo=github)](https://github.com/tiann/KernelSU/releases/latest)
-[![Weblate](https://img.shields.io/badge/Localization-Weblate-teal?logo=weblate)](https://hosted.weblate.org/engage/kernelsu)
-[![Channel](https://img.shields.io/badge/Follow-Telegram-blue.svg?logo=telegram)](https://t.me/KernelSU)
-[![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-orange.svg?logo=gnu)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
-[![GitHub License](https://img.shields.io/github/license/tiann/KernelSU?logo=gnu)](/LICENSE)
+TingSu is an Android root manager based on [KernelSU](https://github.com/tiann/KernelSU). Its package name is `ft.ting`. The home screen shows the TingSu version and its upstream KernelSU base.
 
-## Upstream updates
+## Manager
 
-TingSu follows `tiann/KernelSU` on `main`. If the `upstream` remote is not already configured, add it with `git remote add upstream https://github.com/tiann/KernelSU.git`. Run `git fetch upstream` and then `git log --oneline HEAD..upstream/main` to review incoming commits. Keep TingSu changes on a separate branch before rebasing that branch onto `upstream/main`.
+- Manage superuser access, app profiles, modules, and metamodules.
+- Choose Miuix, COUI, or Material. Miuix is the default. In landscape, move navigation between the side and top.
+- Set separate portrait and landscape wallpapers with crop, blur, brightness, contrast, and saturation. Customize the home layout, cards, stickers, title image, labels, and app font.
 
-If you cloned with `--depth`, run `git fetch --unshallow --tags origin` before building a release. The build derives its version from Git history and tags.
+## Downloads and compatibility
 
-The manager links to upstream release notes. To update an installed TingSu manager, use a newer APK with the same `ft.ting` application ID and signing key. An upstream KernelSU APK cannot update TingSu in place.
+Download the signed APK from the [stable release](https://github.com/WLLT2233/TingSU/releases/latest). In-place updates require the same package name and signing certificate. See the [KernelSU installation guide](https://kernelsu.org/guide/installation.html).
 
-## Building and publishing TingSu
+The stable APK embeds 18 LKMs for ARM64 and x86_64 across nine KMIs. Match the KMI to the device kernel.
 
-For a test APK without a GitHub Release, first fetch tags, then push the `test/v...` tag printed by `python scripts/tingsu_version.py --test-tag`. Download the verified APK from the run's `manager` artifact, not the intermediate Gradle artifact. A public prerelease still uses **Publish TingSu** with `test` on `main` or `dev`; use `stable` on `main` for a stable release.
+| Android kernel branch | LKM |
+| --- | --- |
+| Android 12 | `android12-5.10` |
+| Android 13 | `android13-5.10`, `android13-5.15` |
+| Android 14 | `android14-5.15`, `android14-6.1` |
+| Android 15 | `android15-6.6` |
+| Android 16 | `android16-6.12` |
+| Android 17 | `android17-6.18-kg5`, `android17-6.18-kg6` |
 
-Test and release tags share a three-digit counter, starting at `v0.0.1-001-<short Git SHA>`. Keep the tags, and only change `kernel/TINGSU_VERSION` when starting another series. Pushing the exact tag printed by `python scripts/tingsu_version.py` triggers a stable release. Configure `KEYSTORE` (Base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` to sign both test and stable APKs with the same certificate.
+Releases also include standalone LKMs, `ksud` for eight targets, `ksuinit` for ARM64, x86_64, and RISC-V, R8 mappings, and `SHA256SUMS`. RISC-V has userspace components in this matrix.
 
-On Windows, use a full clone, Python 3, JDK 21 or newer, Android SDK 37.2, Build Tools 37.0.0, NDK r30, CMake and Rust with `aarch64-linux-android`. Run `pwsh -NoProfile -File scripts/build-preview.ps1 -Test` to build a debug-signed ARM64 APK in `dist/` without allocating a release number.
+## Local builds
 
-For an ARM64 APK with boot-patch support, export the Android debug signing certificate as DER and run `bash scripts/build-lkm.sh <cert.der> <artifact-directory>` on a Linux Docker host. This builds all eight KMIs for ARM64 and x86_64 using the same DDK build as CI. Install Android NDK r29 (`29.0.14206865`) alongside r30 on Windows and run `pwsh -NoProfile -File scripts/build-preview.ps1 -LkmArtifacts <artifact-directory> -Test`. The script validates all ARM64 modules against the APK certificate and builds the static `ksuinit` before packaging.
+For a Windows ARM64 preview, use a full Git clone, PowerShell 7, Python 3, JDK 21, Android SDK platform 37.2, Build Tools 37.0.0, NDK `30.0.16248370`, CMake 3.22.1, and Rust with the `aarch64-linux-android` target. Run from the repository root.
 
-## Features
+```powershell
+pwsh -NoProfile -File scripts/build-preview.ps1 -Test
+```
 
-1. Kernel-based `su` and root access management.
-2. Module system based on [metamodules](https://kernelsu.org/guide/metamodule.html): Pluggable infrastructure for systemless modifications.
-3. [App Profile](https://kernelsu.org/guide/app-profile.html): Lock up the root power in a cage.
+The script compiles and embeds ARM64 `ksud` and writes the debug APK and checksum to `dist/`. To include LKMs in a local debug build, run the [LKM build script](../scripts/build-lkm.sh) in Linux Docker with the same debug signing certificate, then rerun the preview script with `-LkmArtifacts <artifact directory>`. This also requires NDK `29.0.14206865` to build `ksuinit`.
 
-## Compatibility state
+## Upstream and releases
 
-KernelSU officially supports Android GKI 2.0 devices (kernel 5.10+). Older kernels (4.14+) are also supported, but the kernel will need to be built manually.
+Develop and publish stable builds from `main`. Add the upstream remote once, then review and integrate its changes.
 
-With this, WSA, ChromeOS, and container-based Android are all supported.
+```bash
+git switch main
+git remote add upstream https://github.com/tiann/KernelSU.git
+git fetch upstream
+git log --oneline main..upstream/main
+git merge upstream/main
+```
 
-Currently, the `arm64-v8a` and `x86_64` architectures are supported.
+Update the [upstream version record](../kernel/KERNELSU_BASE_VERSION) after merging. Run `git describe --tags --always` on the integrated upstream commit to obtain the version name. The number in parentheses is 30000 plus the upstream commit count.
 
-> [!CAUTION]
-> Recent kernel versions have implemented a breaking change causing KernelSU to fail and potentially trigger a kernel panic on `x86_64`! Check the website for more info!
+- Versions use `v0.0.3-016-<12-character Git hash>`, starting at `v0.0.1-001`. Stable versions advance through the first three fields with decimal carry, for example `v0.0.9 → v0.1.0` and `v0.9.9 → v1.0.0`. Test and stable builds share the release serial.
+- For a test build, fetch tags, generate a tag with `python scripts/tingsu_version.py --test-tag`, and push it. Download the `manager` artifact from the corresponding Actions run.
+- For a stable build, fetch tags, generate and push the tag from `python scripts/tingsu_version.py`, or run **Publish TingSu** on `main` with `stable` selected. Commit bilingual notes under `docs/releases/` for every public release, using the version and serial as the filename, for example `v0.0.3-016.md`.
+- Actions signs with `KEYSTORE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`. The workflow publishes after verifying the embedded and uploaded artifacts.
 
-## Usage
+## Credits and licenses
 
-- [Installation](https://kernelsu.org/guide/installation.html)
-- [How to build](https://kernelsu.org/guide/how-to-build.html)
-- [Official website](https://kernelsu.org/)
+- [KernelSU](https://github.com/tiann/KernelSU) provides the upstream kernel, userspace, and Manager.
+- [FinaSU](https://github.com/LyraVoid/FinaSU) informs the home layouts, title image, custom font, and local build flow.
+- [SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova) informs wallpaper cropping, theme transitions, and image color adjustment.
+- [7kimisu](https://github.com/hartgerinktarcila-design/7kimisu) provides a reference for multi-KMI builds and packaging.
+- [COUI](https://github.com/suqi8/coui) and [Miuix](https://github.com/miuix-kotlin-multiplatform/miuix) provide Compose components.
+- [Kernel-Assisted Superuser](https://git.zx2c4.com/kernel-assisted-superuser/about/) inspired KernelSU.
+- [Magisk](https://github.com/topjohnwu/Magisk) provides a root toolkit reference.
+- [genuine](https://github.com/brevent/genuine/) provides an APK v2 signature verification reference.
+- [Diamorphine](https://github.com/m0nad/Diamorphine) is credited by the original KernelSU project.
 
-## Translation
-
-To help translate KernelSU, we no longer accept translation contributions via Weblate. All translations are now handled using LLMs.
-
-If you would like to add support for a new language, feel free to open a PR. Please note that modifications to existing English and Chinese translations are not accepted.
-
-## Discussion
-
-- Telegram: [@KernelSU](https://t.me/KernelSU)
-
-## Security
-
-For information on reporting security vulnerabilities in KernelSU, see [SECURITY.md](/SECURITY.md).
-
-## License
-
-- Files under the `kernel` and `uapi` directories are [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html). The `uapi` headers additionally carry the [Linux-syscall-note](https://spdx.org/licenses/Linux-syscall-note.html), so userspace programs may include them.
-- All other parts except the `kernel` and `uapi` directories are [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
-
-## Credits
-
-- [Kernel-Assisted Superuser](https://git.zx2c4.com/kernel-assisted-superuser/about/): The KernelSU idea.
-- [Magisk](https://github.com/topjohnwu/Magisk): The powerful root tool.
-- [genuine](https://github.com/brevent/genuine/): APK v2 signature validation.
-- [Diamorphine](https://github.com/m0nad/Diamorphine): Some rootkit skills.
+`kernel/` and `uapi/` use GPL-2.0-only, with the Linux-syscall-note for `uapi/` headers. Other components use GPL-3.0-or-later. See [LICENSE](../LICENSE) and [security reporting](../SECURITY.md).

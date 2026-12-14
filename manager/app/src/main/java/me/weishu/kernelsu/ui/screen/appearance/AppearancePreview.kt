@@ -13,16 +13,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -47,7 +48,9 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -65,6 +68,7 @@ import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.screen.home.HomeDashboard
 import me.weishu.kernelsu.ui.screen.home.HomeStatusHero
 import me.weishu.kernelsu.ui.screen.home.HomeUiState
+import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -145,51 +149,36 @@ private data class StickerDrawLayer(
 @Composable
 internal fun AppearancePreview(state: HomeUiState, modifier: Modifier = Modifier) {
     val mode = LocalUiStyle.current.label
+    val landscape = isLandscapeWindow()
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     var enlarged by rememberSaveable { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AppearancePanel(Modifier.fillMaxWidth(), onClick = { enlarged = true }) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                AppearanceCopy(stringResource(R.string.appearance_preview, mode), title = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    val swatches = when (LocalUiStyle.current) {
-                        UiStyle.Coui -> COUITheme.colorScheme.let { listOf(it.primary, it.containerTheme, it.labelSecondary) }
-                        UiStyle.Miuix -> MiuixTheme.colorScheme.let { listOf(it.primary, it.secondaryContainer, it.onSurfaceVariantSummary) }
-                        UiStyle.Material -> MaterialTheme.colorScheme.let { listOf(it.primary, it.primaryContainer, it.onSurfaceVariant) }
-                    }
-                    swatches.forEach {
-                        Box(Modifier.size(14.dp).background(it, CircleShape))
-                    }
-                }
-                AppearanceCopy(stringResource(R.string.appearance_preview_summary))
+    val title = stringResource(R.string.appearance_preview, mode)
+    AppearancePanel(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppearanceCopy(title, Modifier.weight(1f), title = true)
+            AppearanceIconButton(Icons.Rounded.OpenInFull, stringResource(R.string.appearance_preview_expand)) {
+                enlarged = true
             }
         }
-        HomeAppearanceDetails(state, Modifier.heightIn(max = 300.dp))
+        val height = if (landscape) (windowHeight * 0.35f).coerceIn(100.dp, 160.dp) else 236.dp
+        HomeAppearanceDetails(state, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp).height(height))
     }
     if (enlarged) AppearanceDialog(
-        title = stringResource(R.string.appearance_preview, mode),
+        title = title,
         onDismiss = { enlarged = false },
         confirmLabel = stringResource(R.string.close),
         onConfirm = { enlarged = false },
-        content = { HomeAppearanceDetails(state, Modifier.heightIn(max = 440.dp)) },
+        content = { HomeAppearanceDetails(state, Modifier.height((windowHeight * 0.55f).coerceIn(100.dp, 480.dp))) },
     )
 }
 
 @Composable
-private fun homePreviewBackgroundColor() = when (LocalUiStyle.current) {
-    UiStyle.Coui -> COUITheme.colorScheme.backgroundWithCard
-    UiStyle.Miuix -> MiuixTheme.colorScheme.background
-    UiStyle.Material -> MaterialTheme.colorScheme.surfaceContainer
-}
-
-@Composable
 private fun HomeAppearanceDetails(state: HomeUiState, modifier: Modifier) {
-    val prefs = AppearancePreferences.get(LocalContext.current)
-    val wallpaper = prefs.activeWallpaper(currentWallpaperOrientation())
-    val bitmap = rememberAppearanceBitmap(wallpaper.filename)
-    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(homePreviewBackgroundColor())) {
-        if (bitmap != null) WallpaperImage(bitmap, Modifier.matchParentSize(), wallpaper.fit, wallpaper.framing,
-            prefs.homeBackgroundStrength, prefs.wallpaperBlur)
-        CompositionLocalProvider(LocalHasWallpaper provides (bitmap != null)) {
+    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))) {
+        AppBackground {
             HomeDashboard(state, actions = null,
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(12.dp), showTitle = true)
         }

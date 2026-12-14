@@ -65,6 +65,8 @@ internal enum class ImportFileType(
 ) {
     Wallpaper(listOf("image/png", "image/jpeg", "image/webp"), setOf("png", "jpeg", "jpg", "webp")),
     Image(listOf("image/*"), emptySet()),
+    Font(listOf("font/*", "application/x-font-ttf", "application/x-font-opentype", "application/octet-stream"),
+        setOf("ttf", "otf"), listOf("font/ttf", "font/otf", "application/x-font-ttf", "application/x-font-opentype")),
     Zip(listOf("application/zip", "application/x-zip", "application/x-zip-compressed", "application/octet-stream"),
         setOf("zip"), listOf("application/zip", "application/x-zip", "application/x-zip-compressed")),
     BootImage(listOf("*/*"), setOf("img"), emptyList()),

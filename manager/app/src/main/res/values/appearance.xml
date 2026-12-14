@@ -9,7 +9,7 @@
     <string name="appearance_home">Home card</string>
     <string name="appearance_colors">Colors</string>
     <string name="appearance_preview">Live preview · %1$s</string>
-    <string name="appearance_preview_summary">Changes appear here immediately. Tap to enlarge.</string>
+    <string name="appearance_preview_expand">Enlarge live preview</string>
     <string name="appearance_icons">App icons</string>
     <string name="appearance_complete_status">Show complete device status</string>
     <string name="appearance_hide_notices">Hide optional home notices</string>
@@ -77,6 +77,16 @@
     <string name="wallpaper_landscape">Landscape wallpaper</string>
     <string name="wallpaper_landscape_fallback">Uses the portrait wallpaper until you choose a landscape image.</string>
     <string name="wallpaper_shared_effects">Shared wallpaper effects</string>
+    <string name="wallpaper_brightness">Brightness: %1$d%%</string>
+    <string name="wallpaper_contrast">Contrast: %1$d%%</string>
+    <string name="wallpaper_saturation">Saturation: %1$d%%</string>
+    <string name="wallpaper_reset_colors">Reset wallpaper colors</string>
+    <string name="landscape_nav_use_side">Move navigation to the side</string>
+    <string name="landscape_nav_use_top">Move navigation to the top</string>
+    <string name="appearance_font_choose">Choose app font</string>
+    <string name="appearance_font_summary">Use a TTF or OTF font throughout the manager</string>
+    <string name="appearance_font_reset">Restore the default font</string>
+    <string name="appearance_font_error">Could not update the font. Choose a valid TTF or OTF file up to 32 MB.</string>
     <string name="management_clear_search">Clear search</string>
     <string name="appearance_home_background_summary">Choose a PNG, JPEG, or WebP image to use behind pages throughout TingSu.</string>
     <string name="appearance_choose_background">Choose image</string>

@@ -1,7 +1,7 @@
 package me.weishu.kernelsu.ui
 
 import me.weishu.kernelsu.ui.component.bottombar.NavigationRailCoui
-import me.weishu.kernelsu.ui.component.bottombar.LandscapeNavigationRail
+import me.weishu.kernelsu.ui.component.bottombar.LandscapeNavigation
 import me.weishu.kernelsu.ui.component.bottombar.miuixSafeInsets
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
 
@@ -15,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -38,8 +39,10 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -384,6 +387,8 @@ fun MainScreen(
     val enableBlur = LocalEnableBlur.current
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
     val landscape = isLandscapeWindow()
+    val appearance = AppearancePreferences.get(LocalContext.current)
+    val landscapeTop = landscape && appearance.landscapeTopNavigation
     val useNavigationRail = useNavigationRail(enableFloatingBottomBar)
     val uiMode = LocalUiMode.current
     val isFullFeatured = Natives.isFullFeatured()
@@ -413,7 +418,7 @@ fun MainScreen(
     val mainPagerState = rememberMainPagerState(
         pagerState = pagerState,
         destinations = destinations,
-        animatePageChanges = { glassRailState?.let { !it.expanded } ?: !useNavigationRail },
+        animatePageChanges = { glassRailState?.let { !it.expanded } ?: (landscapeTop || !useNavigationRail) },
     )
     val pagerMode = PagerInterceptionMode.entries.getOrElse(pagerInterceptionMode) {
         PagerInterceptionMode.Native
@@ -574,10 +579,22 @@ fun MainScreen(
         if (landscape) {
             val safeInsets = miuixSafeInsets()
             val bottomPadding = safeInsets.asPaddingValues().calculateBottomPadding()
-            Row(Modifier.fillMaxSize()) {
-                LandscapeNavigationRail(navigationBadge, safeInsets)
-                Box(Modifier.weight(1f).consumeWindowInsets(safeInsets.only(WindowInsetsSides.Start))) {
-                    pagerContent(bottomPadding)
+            val currentPagerContent by rememberUpdatedState(pagerContent)
+            val landscapePager = remember { movableContentOf<Dp> { currentPagerContent(it) } }
+            val toggleNavigation = { appearance.updateLandscapeTopNavigation(!landscapeTop) }
+            if (landscapeTop) {
+                Column(Modifier.fillMaxSize()) {
+                    LandscapeNavigation(navigationBadge, safeInsets, top = true, onToggle = toggleNavigation)
+                    Box(Modifier.weight(1f).consumeWindowInsets(safeInsets.only(WindowInsetsSides.Top))) {
+                        landscapePager(bottomPadding)
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxSize()) {
+                    LandscapeNavigation(navigationBadge, safeInsets, top = false, onToggle = toggleNavigation)
+                    Box(Modifier.weight(1f).consumeWindowInsets(safeInsets.only(WindowInsetsSides.Start))) {
+                        landscapePager(bottomPadding)
+                    }
                 }
             }
         } else if (useNavigationRail) {

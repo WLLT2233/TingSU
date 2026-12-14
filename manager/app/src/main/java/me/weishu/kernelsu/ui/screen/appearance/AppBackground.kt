@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -73,7 +74,9 @@ internal fun WallpaperImage(
     framing: WallpaperFraming,
     alpha: Float = 1f,
     blur: Float = 0f,
+    colors: WallpaperColorAdjustments = WallpaperColorAdjustments(),
 ) {
+    val colorFilter = remember(colors) { colors.colorFilter() }
     Canvas(modifier.clipToBounds().blur(blur.dp, BlurredEdgeTreatment.Rectangle)) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         val crop = framing.ratio?.let { wallpaperCropViewport(size.width, size.height, it.aspect, fit) }
@@ -88,6 +91,7 @@ internal fun WallpaperImage(
                 dstOffset = IntOffset((crop.left + placement.left).roundToInt(), (crop.top + placement.top).roundToInt()),
                 dstSize = IntSize(placement.width.roundToInt().coerceAtLeast(1), placement.height.roundToInt().coerceAtLeast(1)),
                 alpha = alpha,
+                colorFilter = colorFilter,
             )
         }
     }
@@ -129,6 +133,7 @@ internal fun AppBackground(contentModifier: Modifier = Modifier, content: @Compo
                     fit = wallpaper.fit, framing = wallpaper.framing,
                     alpha = prefs.homeBackgroundStrength,
                     blur = prefs.wallpaperBlur,
+                    colors = prefs.wallpaperColors,
                 )
             }
         }

@@ -41,7 +41,10 @@ fun MiuixKernelSUTheme(
             }
             val colors = MiuixTheme.colorScheme
             val pureBlack = appSettings.miuixPureBlack && appSettings.colorMode.isMonet && darkTheme
-            MiuixTheme(colors = if (pureBlack) colors.withPureBlackBackground() else colors) {
+            val font = appearanceFontFamily()
+            val defaults = MiuixTheme.textStyles
+            val textStyles = remember(defaults, font) { font?.let { defaults.withFont(it) } ?: defaults }
+            MiuixTheme(colors = if (pureBlack) colors.withPureBlackBackground() else colors, textStyles = textStyles) {
                 MonetColorsProvider.UpdateCss()
                 content()
             }

@@ -112,9 +112,12 @@ internal fun AppearanceControls(section: AppearanceSection, homeState: HomeUiSta
     val navigator = LocalNavigator.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (section) {
-            AppearanceSection.Labels -> AppearancePanel {
-                AppearanceChoice(appearanceLabel(R.string.appearance_icons), onClick = { navigator.push(Route.AppearanceIcons) })
-                AppearanceChoice(appearanceLabel(R.string.appearance_text), onClick = { navigator.push(Route.AppearanceText) })
+            AppearanceSection.Labels -> {
+                AppearancePanel {
+                    AppearanceChoice(appearanceLabel(R.string.appearance_icons), onClick = { navigator.push(Route.AppearanceIcons) })
+                    AppearanceChoice(appearanceLabel(R.string.appearance_text), onClick = { navigator.push(Route.AppearanceText) })
+                }
+                AppearanceFontControls(prefs.font)
             }
             AppearanceSection.Home -> {
                 HomeLayoutControls(prefs)

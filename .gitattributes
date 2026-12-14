@@ -1,3 +1,4 @@
 *.bat eol=crlf
 /.github/scripts/build-ddk-lkm.sh text eol=lf
 /scripts/build-lkm.sh text eol=lf
+/docs/releases/*.md text eol=lf
