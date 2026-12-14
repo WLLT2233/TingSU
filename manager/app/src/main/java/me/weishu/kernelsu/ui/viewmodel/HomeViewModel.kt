@@ -27,6 +27,7 @@ import me.weishu.kernelsu.ui.util.getSELinuxStatusRaw
 import me.weishu.kernelsu.ui.util.module.LatestVersionInfo
 import me.weishu.kernelsu.ui.util.resolveDeviceName
 import me.weishu.kernelsu.ui.util.rootAvailable
+import me.weishu.kernelsu.ui.util.withNewRootShell
 
 class HomeViewModel(
     private val settingsRepo: SettingsRepository = SettingsRepositoryImpl()
@@ -55,7 +56,7 @@ class HomeViewModel(
     fun refresh() {
         viewModelScope.launch {
             val baseState = withContext(Dispatchers.IO) {
-                val state = buildState()
+                val state = buildState(recheckRoot = true)
                 if (!state.isRootPreview) state else {
                     state.copy(
                         previewModuleCount = ModuleRepositoryImpl().getModules().getOrNull()?.size,
@@ -89,14 +90,14 @@ class HomeViewModel(
         }
     }
 
-    private fun buildState(): HomeUiState {
+    private fun buildState(recheckRoot: Boolean = false): HomeUiState {
         val kernelVersion = getKernelVersion()
         val isManager = Natives.isManager
         val ksuVersion = if (isManager) Natives.version else null
         val kernelUAPIVersion = if (isManager) Natives.kernelUAPIVersion else null
         val managerUAPIVersion = Natives.managerUAPIVersion
         val lkmMode = ksuVersion?.let { if (kernelVersion.isGKI()) Natives.isLkmMode else null }
-        val isRootAvailable = rootAvailable()
+        val isRootAvailable = rootAvailable() || (recheckRoot && withNewRootShell { isRoot })
         val managerVersion = getManagerVersion(ksuApp)
 
         return HomeUiState(

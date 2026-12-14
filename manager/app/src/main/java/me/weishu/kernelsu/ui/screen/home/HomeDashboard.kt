@@ -61,6 +61,9 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceAction
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 import me.weishu.kernelsu.ui.screen.appearance.HomeDisplayItem
 import me.weishu.kernelsu.ui.screen.appearance.HomeLayout
+import me.weishu.kernelsu.ui.screen.appearance.CustomHomeCard
+import me.weishu.kernelsu.ui.navigation3.LocalNavigator
+import me.weishu.kernelsu.ui.navigation3.Route
 import me.weishu.kernelsu.ui.screen.appearance.HomeTitleImage
 import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
 import me.weishu.kernelsu.ui.screen.appearance.StatusStickerLayer
@@ -118,7 +121,10 @@ internal fun HomeDashboard(
     val updates = homeUpdateNotices(state, actions, prefs.hideNotices)
     val working = state.ksuVersion != null
     val layout = prefs.homeLayout
-    val readings = if (layout.showsDeviceStats) rememberDeviceReadings(preview = actions == null) else null
+    val custom = layout == HomeLayout.Custom
+    val readings = if (layout.showsDeviceStats || (custom && CustomHomeCard.Readings in prefs.customHomeCards)) {
+        rememberDeviceReadings(preview = actions == null)
+    } else null
     val hero: @Composable (Modifier, Boolean) -> Unit = { size, narrow ->
         HomeStatusHero(state, actions, size, if (working) updates else emptyList(), layout, narrow)
     }
@@ -127,8 +133,36 @@ internal fun HomeDashboard(
         DashboardInformation(state.systemInfo, prefs.homeDisplay, spacing, combineGroups = layout == HomeLayout.Circle)
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
-        DashboardTitle(showTitle, prefs.homeTitleImage)
+        if (!custom) DashboardTitle(showTitle, prefs.homeTitleImage)
         when (layout) {
+            HomeLayout.Custom -> {
+                hero(Modifier, false)
+                HomeWarnings(state, actions, updates = if (working) emptyList() else updates)
+                val cardContent: @Composable (CustomHomeCard) -> Unit = { card ->
+                    when (card) {
+                        CustomHomeCard.Title -> DashboardTitle(showText = true, prefs.homeTitleImage)
+                        CustomHomeCard.Counts -> stats()
+                        CustomHomeCard.System -> info()
+                        CustomHomeCard.Readings -> if (readings != null) DeviceReadingsCard(readings, showBars = true)
+                        CustomHomeCard.Files -> if (actions != null) {
+                            val navigator = LocalNavigator.current
+                            AppearanceAction(stringResource(R.string.file_workspace_title),
+                                { navigator.push(Route.FileWorkspace()) })
+                        }
+                    }
+                }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val columns = if (maxWidth >= 660.dp && prefs.customHomeColumns) 2 else 1
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+                        prefs.customHomeCards.chunked(columns).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                                row.forEach { card -> Box(Modifier.weight(1f)) { cardContent(card) } }
+                                if (row.size < columns) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
             HomeLayout.Grid -> BoxWithConstraints(Modifier.fillMaxWidth()) {
                 if (maxWidth >= 360.dp && hasDashboardCounts(state, prefs)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = Alignment.CenterVertically) {
@@ -168,8 +202,10 @@ internal fun HomeDashboard(
                 stats()
             }
         }
-        HomeWarnings(state, actions, updates = if (working) emptyList() else updates)
-        if (layout != HomeLayout.Focus) info()
+        if (!custom) {
+            HomeWarnings(state, actions, updates = if (working) emptyList() else updates)
+            if (layout != HomeLayout.Focus) info()
+        }
     }
 }
 
@@ -213,35 +249,33 @@ internal fun HomeStatusHero(
     val supported = state.kernelVersion.isGKI()
     val notInstalled = !working && supported
     val style = LocalUiStyle.current
-    val miuixWorking = working && style != UiStyle.Material && layout == HomeLayout.TingSu
     val landscape = isLandscapeWindow()
-    val dynamicMiuix = miuixWorking && MiuixTheme.isDynamicColor
+    val dark = isInDarkTheme()
+    val dynamicMiuix = working && style == UiStyle.Miuix && MiuixTheme.isDynamicColor
     val statusColor = when {
         dynamicMiuix -> MiuixTheme.colorScheme.primary
-        working -> colors.success
+        working -> if (dark) Color(0xFF98DDB0) else Color(0xFF19643B)
         supported -> colors.notInstalledText
         else -> colors.error
     }
-    val hasWallpaper = hasAppWallpaper()
+    val statusImage = if (working) rememberAppearanceBitmap(prefs.statusBackground) else null
+    val hasWallpaper = hasAppWallpaper() || statusImage != null
     val heroInk = when {
         notInstalled -> colors.notInstalledText
         hasWallpaper -> Color.White
         dynamicMiuix -> MiuixTheme.colorScheme.onSecondaryContainerVariant
-        miuixWorking -> MiuixTheme.colorScheme.onSurfaceContainer
-        working -> colors.heroText
+        working -> if (dark) Color(0xFFE1F3E7) else Color(0xFF183B26)
         else -> colors.unsupportedText
     }
     val statusWash = when {
         dynamicMiuix -> MiuixTheme.colorScheme.secondaryContainerVariant
-        miuixWorking -> if (isInDarkTheme()) Color(0xFF1A3825) else Color(0xFFDFFAE4)
-        working -> colors.hero
+        working -> if (dark) Color(0xFF1A3825) else Color(0xFFDFFAE4)
         supported -> colors.notInstalled
         else -> colors.unsupported
     }
     val heroWash = when {
         !hasWallpaper || notInstalled -> statusWash
-        miuixWorking || !working -> lerp(Color(0xFF10141B), statusWash, if (isInDarkTheme()) 0.65f else 0.14f)
-        else -> Color(0xFF10141B)
+        else -> lerp(Color(0xFF10141B), statusWash, if (dark) 0.42f else 0.24f)
     }
     val heroHeight = when {
         prefs.compactHome -> 112.dp
@@ -261,7 +295,7 @@ internal fun HomeStatusHero(
         else -> stringResource(R.string.home_unsupported_reason)
     }
     val install = actions?.onInstallClick?.takeUnless { state.isLateLoadMode }
-    val cardFill = if (notInstalled || (!hasWallpaper && (miuixWorking || !working))) {
+    val cardFill = if (notInstalled || !hasWallpaper) {
         Modifier.background(heroWash)
     } else {
         Modifier.background(
@@ -273,6 +307,10 @@ internal fun HomeStatusHero(
     }
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         DashboardHeroFrame(Modifier.fillMaxWidth().then(cardModifier), cardFill, tilted = working && style != UiStyle.Material, onClick = install) {
+            if (statusImage != null) {
+                Image(statusImage, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = prefs.statusBackgroundDim)))
+            }
             StatusStickerLayer {
                 Box(Modifier.matchParentSize()) {
                     DashboardIcon(

@@ -6,12 +6,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.core.net.toUri
@@ -21,12 +16,10 @@ import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.data.script.ScriptRepository
-import me.weishu.kernelsu.ksuApp
-import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
+import me.weishu.kernelsu.ui.component.ImportFileType
 import me.weishu.kernelsu.ui.screen.flash.FlashIt
 import me.weishu.kernelsu.ui.screen.scriptrun.ScriptRunArg
 import me.weishu.kernelsu.ui.util.DownloadService
-import me.weishu.kernelsu.ui.util.getFileName
 import me.weishu.kernelsu.ui.webui.WebUIActivity
 
 private const val SCHEME_KSU = "ksu"
@@ -39,39 +32,8 @@ private const val PARAM_TOKEN = "token"
  * Resolved intent action to execute after validation.
  */
 private sealed interface PendingAction {
-    /** Install module(s) from URI — triggered by DownloadService notification or ZIP file open. */
-    data class InstallModule(
-        val uri: Uri,
-        val displayName: String,
-        val requiresConfirmation: Boolean,
-    ) : PendingAction {
-        companion object {
-            val InstallModuleSaver = listSaver<InstallModule?, Any>(
-                save = { module ->
-                    if (module == null) {
-                        emptyList()
-                    } else {
-                        listOf(
-                            module.uri,
-                            module.displayName,
-                            module.requiresConfirmation
-                        )
-                    }
-                },
-                restore = { list ->
-                    if (list.isEmpty()) {
-                        null
-                    } else {
-                        InstallModule(
-                            uri = list[0] as Uri,
-                            displayName = list[1] as String,
-                            requiresConfirmation = list[2] as Boolean
-                        )
-                    }
-                }
-            )
-        }
-    }
+    data class InstallModule(val uri: Uri) : PendingAction
+    data class ReviewFiles(val uris: List<Uri>) : PendingAction
 
     /** Execute a module's action script — triggered by shortcut or deep link. */
     data class ExecuteAction(val moduleId: String) : PendingAction
@@ -93,11 +55,24 @@ private fun buildInternalWebUiUri(moduleId: String): Uri {
         .build()
 }
 
-fun getDisplayName(uri: Uri): String {
-    return uri.getFileName(ksuApp) ?: uri.lastPathSegment ?: "Unknown"
-}
+internal const val MAX_INCOMING_FILES = 64
 
-private val ZIP_MIME_TYPES = setOf("application/zip", "application/x-zip-compressed", "application/x-zip")
+internal fun isFileWorkspaceAction(action: String?, mime: String?): Boolean =
+    mime != null && ImportFileType.Zip.accepts("", mime) &&
+        (action == Intent.ACTION_VIEW || action == Intent.ACTION_SEND || action == Intent.ACTION_SEND_MULTIPLE)
+
+@Suppress("DEPRECATION")
+private fun incomingFiles(intent: Intent): List<Uri> = runCatching {
+    val streams = when (intent.action) {
+        Intent.ACTION_VIEW -> return@runCatching listOfNotNull(intent.data).filter { it.scheme == "content" }
+        Intent.ACTION_SEND -> listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+        Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+        else -> emptyList()
+    }
+    val clips = intent.clipData
+    (streams.asSequence() + (0 until (clips?.itemCount ?: 0)).asSequence().mapNotNull { clips?.getItemAt(it)?.uri })
+        .filter { it.scheme == "content" }.distinct().take(MAX_INCOMING_FILES).toList()
+}.getOrDefault(emptyList())
 
 /**
  * Resolve an intent snapshot into a [PendingAction].
@@ -111,21 +86,11 @@ private fun resolveIntent(intent: Intent): PendingAction? {
         val uriString = intent.getStringExtra(DownloadService.EXTRA_MODULE_URI)
             ?: return null
         val uri = uriString.toUri()
-        return PendingAction.InstallModule(
-            uri = uri,
-            displayName = getDisplayName(uri),
-            requiresConfirmation = false,
-        )
+        return PendingAction.InstallModule(uri)
     }
 
-    // File manager: open ZIP
-    val viewUri = intent.data
-    if (viewUri != null && viewUri.scheme == "content" && intent.type in ZIP_MIME_TYPES) {
-        return PendingAction.InstallModule(
-            uri = viewUri,
-            displayName = getDisplayName(viewUri),
-            requiresConfirmation = true,
-        )
+    if (isFileWorkspaceAction(intent.action, intent.type)) {
+        return incomingFiles(intent).takeIf { it.isNotEmpty() }?.let { PendingAction.ReviewFiles(it) }
     }
 
     // Check deep links
@@ -158,7 +123,6 @@ fun IntentDispatcher(intentChannel: ReceiveChannel<Intent>) {
     val navigator = LocalNavigator.current
     val isSafeMode = Natives.isSafeMode
     val isManager = Natives.isManager
-    var pendingZipInstall by rememberSaveable(stateSaver = PendingAction.InstallModule.InstallModuleSaver) { mutableStateOf(null) }
     val scope = rememberCoroutineScope()
 
     // A one-shot script ZIP opens the run page, which also offers installing it as a module.
@@ -173,19 +137,17 @@ fun IntentDispatcher(intentChannel: ReceiveChannel<Intent>) {
         }
     }
 
-    val installDialog = rememberConfirmDialog(
-        onConfirm = {
-            pendingZipInstall?.let { action -> openModuleZip(action.uri) }
-            pendingZipInstall = null
-        },
-        onDismiss = { pendingZipInstall = null }
-    )
-
     CollectIntentChannel(intentChannel) { intent ->
-        if (!isManager) return@CollectIntentChannel
         val action = resolveIntent(intent) ?: return@CollectIntentChannel
+        if (!isManager && action !is PendingAction.ReviewFiles) return@CollectIntentChannel
 
         when (action) {
+            is PendingAction.ReviewFiles -> {
+                val route = Route.FileWorkspace(action.uris.map(Uri::toString))
+                if (navigator.current() is Route.FileWorkspace) {
+                    if (navigator.current() != route && route !in navigator.backStack) navigator.replace(route)
+                } else navigator.push(route)
+            }
             is PendingAction.InstallModule -> {
                 if (isSafeMode) {
                     Toast.makeText(
@@ -195,18 +157,7 @@ fun IntentDispatcher(intentChannel: ReceiveChannel<Intent>) {
                     ).show()
                     return@CollectIntentChannel
                 }
-                if (action.requiresConfirmation) {
-                    pendingZipInstall = action
-                    installDialog.showConfirm(
-                        title = resources.getString(R.string.module),
-                        content = resources.getString(
-                            R.string.module_install_prompt_with_name,
-                            "\n${action.displayName}"
-                        )
-                    )
-                } else {
-                    openModuleZip(action.uri)
-                }
+                openModuleZip(action.uri)
             }
 
             is PendingAction.ExecuteAction -> {

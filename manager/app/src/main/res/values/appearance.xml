@@ -83,6 +83,7 @@
     <string name="wallpaper_reset_colors">Reset wallpaper colors</string>
     <string name="landscape_nav_use_side">Move navigation to the side</string>
     <string name="landscape_nav_use_top">Move navigation to the top</string>
+    <string name="landscape_nav_use_bottom">Move navigation to the bottom</string>
     <string name="appearance_font_choose">Choose app font</string>
     <string name="appearance_font_summary">Use a TTF or OTF font throughout the manager</string>
     <string name="appearance_font_reset">Restore the default font</string>
@@ -127,4 +128,18 @@
     <string name="home_metric_temperature_value">%1$.1f °C</string>
     <string name="home_metric_usage_value">%1$s / %2$s</string>
     <string name="home_device_stats">Device readings</string>
+    <string name="home_layout_custom">Custom layout</string>
+    <string name="home_layout_custom_summary">Add, remove, and reorder optional cards. Status, install, and warnings stay visible.</string>
+    <string name="home_custom_title">App title</string>
+    <string name="home_custom_counts">Module and superuser shortcuts</string>
+    <string name="home_custom_readings">Live device readings</string>
+    <string name="home_custom_system">System information</string>
+    <string name="home_custom_columns">Two columns on wide displays</string>
+    <string name="home_custom_up">Move up</string>
+    <string name="home_custom_down">Move down</string>
+    <string name="home_custom_remove">Remove</string>
+    <string name="home_custom_add">Add: %1$s</string>
+    <string name="home_status_background">Working card background</string>
+    <string name="home_status_background_summary">Only applies to the working status card.</string>
+    <string name="home_status_background_dim">Background dimming</string>
 </resources>

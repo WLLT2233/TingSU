@@ -121,6 +121,7 @@ internal fun AppearanceControls(section: AppearanceSection, homeState: HomeUiSta
             }
             AppearanceSection.Home -> {
                 HomeLayoutControls(prefs)
+                StatusBackgroundControls(prefs)
                 HomeTitleControls(prefs)
                 HomeBackgroundControls(prefs)
                 HomeDisplayControls(prefs)

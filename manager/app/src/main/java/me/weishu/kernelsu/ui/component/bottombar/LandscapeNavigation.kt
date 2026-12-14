@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -23,12 +24,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.VerticalAlignTop
-import androidx.compose.material.icons.rounded.ViewSidebar
+import androidx.compose.material.icons.rounded.VerticalAlignBottom
+import androidx.compose.material.icons.automirrored.rounded.ViewSidebar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -46,33 +50,65 @@ import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.screen.appearance.appBackgroundColor
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.screen.appearance.wallpaperBarColor
+import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
+import me.weishu.kernelsu.ui.theme.LocalEnableBlur
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.blur.drawBackdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.blur
 
 @Composable
 internal fun LandscapeNavigation(
     navigationBadge: NavigationBadgeState,
     insets: WindowInsets,
-    top: Boolean,
+    position: LandscapeNavPosition,
+    floating: Boolean,
+    pageBackdrop: LayerBackdrop?,
     onToggle: () -> Unit,
 ) {
     val pager = LocalMainPagerState.current
     val style = LocalUiStyle.current
+    val top = position == LandscapeNavPosition.Top
     val (selectedBg, selectedFg, normalFg) = when (style) {
         UiStyle.Coui -> with(COUITheme.colorScheme) { Triple(containerTheme, labelPrimary, labelSecondary) }
         UiStyle.Miuix -> with(MiuixTheme.colorScheme) { Triple(primaryContainer, onPrimaryContainer, onSurface) }
         UiStyle.Material -> with(MaterialTheme.colorScheme) { Triple(secondaryContainer, onSecondaryContainer, onSurfaceVariant) }
     }
-    val shape = RoundedCornerShape(14.dp)
-    val barColor = wallpaperBarColor(appBackgroundColor(), bottom = !top)
+    val shape = RoundedCornerShape(if (style == UiStyle.Material) 20.dp else 14.dp)
+    val barShape = RoundedCornerShape(26.dp)
+    val base = when (style) {
+        UiStyle.Coui -> COUITheme.colorScheme.bar
+        UiStyle.Material -> MaterialTheme.colorScheme.surfaceContainerHigh
+        UiStyle.Miuix -> appBackgroundColor()
+    }
+    val barColor = wallpaperBarColor(base, bottom = !top)
+    val backdrop = (LocalWallpaperBackdrop.current ?: pageBackdrop).takeIf { floating && LocalEnableBlur.current }
+    val horizontalSurface = if (floating) {
+        Modifier.shadow(4.dp, barShape)
+            .clip(barShape)
+            .then(if (backdrop == null) Modifier else Modifier.drawBackdrop(
+                backdrop = backdrop,
+                shape = { barShape },
+                effects = { blur(20.dp.toPx(), 20.dp.toPx()) },
+                onDrawSurface = { drawRect(base.copy(alpha = 0.78f)) },
+            ))
+            .then(if (backdrop == null) Modifier.background(base) else Modifier)
+            .border(1.dp, normalFg.copy(alpha = 0.15f), barShape)
+    } else Modifier.background(barColor)
     val toggle = @Composable {
-        val label = stringResource(if (top) R.string.landscape_nav_use_side else R.string.landscape_nav_use_top)
+        val (labelId, icon) = when (position.next()) {
+            LandscapeNavPosition.Side -> R.string.landscape_nav_use_side to Icons.AutoMirrored.Rounded.ViewSidebar
+            LandscapeNavPosition.Top -> R.string.landscape_nav_use_top to Icons.Rounded.VerticalAlignTop
+            LandscapeNavPosition.Bottom -> R.string.landscape_nav_use_bottom to Icons.Rounded.VerticalAlignBottom
+        }
+        val label = stringResource(labelId)
         Box(
             Modifier.size(48.dp).clip(shape).clickable(role = Role.Button, onClickLabel = label, onClick = onToggle),
             contentAlignment = Alignment.Center,
         ) {
-            LandscapeIcon(if (top) Icons.Rounded.ViewSidebar else Icons.Rounded.VerticalAlignTop, label, normalFg)
+            LandscapeIcon(icon, label, normalFg)
         }
     }
     val tab = @Composable { index: Int, destination: BottomBarDestination, modifier: Modifier ->
@@ -98,18 +134,26 @@ internal fun LandscapeNavigation(
             LandscapeLabel(appearanceLabel(destination.label), foreground, Modifier.padding(horizontal = 2.dp))
         }
     }
-    if (top) {
-        Row(
-            Modifier.fillMaxWidth().background(barColor)
-                .windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+    if (position != LandscapeNavPosition.Side) {
+        val edge = if (top) WindowInsetsSides.Top else WindowInsetsSides.Bottom
+        Box(
+            Modifier.fillMaxWidth()
+                .then(if (floating) Modifier else Modifier.background(barColor))
+                .windowInsetsPadding(insets.only(edge + WindowInsetsSides.Horizontal))
+                .padding(horizontal = if (floating) 16.dp else 0.dp, vertical = if (floating) 8.dp else 0.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Row(Modifier.weight(1f).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                pager.destinations.forEachIndexed { index, destination -> tab(index, destination, Modifier.weight(1f)) }
+            Row(
+                Modifier.widthIn(max = 600.dp).fillMaxWidth().then(horizontalSurface)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(Modifier.weight(1f).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    pager.destinations.forEachIndexed { index, destination -> tab(index, destination, Modifier.weight(1f)) }
+                }
+                toggle()
             }
-            toggle()
         }
     } else {
         Box(

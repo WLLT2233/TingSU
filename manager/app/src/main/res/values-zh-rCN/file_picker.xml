@@ -8,4 +8,26 @@
     <string name="file_picker_loading">正在读取文件夹…</string>
     <string name="file_picker_unreadable">无法读取此文件夹，请重新选择文件夹或使用系统文件选择器。</string>
     <string name="file_picker_empty">没有符合条件的文件或文件夹。</string>
+    <string name="file_workspace_title">文件工作台</string>
+    <string name="file_workspace_browse">浏览文件</string>
+    <string name="file_workspace_add_zip">添加模块 ZIP</string>
+    <string name="file_workspace_hint">打开的文件会先在这里显示，确认后才会安装。</string>
+    <string name="file_workspace_empty">队列为空。可以浏览文件夹，或从其他应用分享 ZIP。</string>
+    <string name="file_workspace_quick_install">快捷安装</string>
+    <string name="file_workspace_remove">移出队列</string>
+    <string name="file_workspace_install_selected">安装所选（%1$d）</string>
+    <string name="file_workspace_install_warning">仅安装可信来源的 ZIP。请核对以下文件后继续。</string>
+    <string name="file_workspace_unreadable">无法读取文件，请重新选择或分享。</string>
+    <string name="file_picker_new_folder">新建文件夹</string>
+    <string name="file_picker_rename">重命名</string>
+    <string name="file_picker_delete">删除</string>
+    <string name="file_picker_delete_prompt">从存储中删除「%1$s」？此操作无法在此撤销。</string>
+    <string name="file_picker_write_failed">文件提供方拒绝或未完成操作，请检查文件夹权限。</string>
+    <string name="file_terminal">终端</string>
+    <string name="file_terminal_hint">本地应用 Shell，不自动申请 Root，也不会执行分享进来的内容。</string>
+    <string name="file_terminal_start">启动 Shell</string>
+    <string name="file_terminal_stop">停止 Shell</string>
+    <string name="file_terminal_send">发送命令</string>
+    <string name="file_terminal_clear">清屏</string>
+    <string name="file_terminal_start_failed">无法启动本地 Shell。</string>
 </resources>

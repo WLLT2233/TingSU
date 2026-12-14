@@ -1,5 +1,7 @@
 package me.weishu.kernelsu.ui.screen.appearance
 
+import me.weishu.kernelsu.ui.component.bottombar.LandscapeNavPosition
+
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -55,6 +57,14 @@ internal class AppearancePreferences private constructor(context: Context) {
         private set
     var homeLayout by mutableStateOf(HomeLayout.fromToken(prefs.getString("home_layout_style", null)))
         private set
+    var customHomeCards by mutableStateOf(CustomHomeCard.restore(prefs.getString("home_custom_order", null)))
+        private set
+    var customHomeColumns by mutableStateOf(prefs.getBoolean("home_custom_two_columns", true))
+        private set
+    var statusBackground by mutableStateOf(prefs.getString("home_status_background", null)?.takeIf(::isAppearanceImageName))
+        private set
+    var statusBackgroundDim by mutableStateOf(prefs.getFloat("home_status_background_dim", 0.45f).finiteIn(0.25f, 0.85f, 0.45f))
+        private set
     var homeTitleImage by mutableStateOf(HomeTitleImage(
         filename = prefs.getString("home_title_image", null)?.takeIf(::isAppearanceImageName),
         enabled = prefs.getBoolean("home_title_image_enabled", false),
@@ -74,7 +84,9 @@ internal class AppearancePreferences private constructor(context: Context) {
         private set
     var interfaceAnimation by mutableStateOf(prefs.getBoolean("interface_animation", true))
         private set
-    var landscapeTopNavigation by mutableStateOf(prefs.getBoolean("landscape_top_navigation", false))
+    internal var landscapeNavPosition by mutableStateOf(LandscapeNavPosition.restore(
+        prefs.getString("landscape_nav_position", null), prefs.getBoolean("landscape_top_navigation", false),
+    ))
         private set
     var themedIcon by mutableStateOf(prefs.getBoolean("themed_icon", true))
         private set
@@ -182,9 +194,9 @@ internal class AppearancePreferences private constructor(context: Context) {
         prefs.edit().putBoolean("interface_animation", enabled).apply()
     }
 
-    fun updateLandscapeTopNavigation(enabled: Boolean) {
-        landscapeTopNavigation = enabled
-        prefs.edit().putBoolean("landscape_top_navigation", enabled).apply()
+    internal fun updateLandscapeNavPosition(position: LandscapeNavPosition) {
+        landscapeNavPosition = position
+        prefs.edit().putString("landscape_nav_position", position.preference).apply()
     }
 
     fun updateCompactHome(compact: Boolean) {
@@ -195,6 +207,26 @@ internal class AppearancePreferences private constructor(context: Context) {
     fun updateHomeLayout(layout: HomeLayout) {
         homeLayout = layout
         prefs.edit().putString("home_layout_style", layout.token).apply()
+    }
+
+    fun updateCustomHomeCards(cards: List<CustomHomeCard>) {
+        customHomeCards = cards.distinct()
+        prefs.edit().putString("home_custom_order", customHomeCards.joinToString(",") { it.name }).apply()
+    }
+
+    fun updateCustomHomeColumns(enabled: Boolean) {
+        customHomeColumns = enabled
+        prefs.edit().putBoolean("home_custom_two_columns", enabled).apply()
+    }
+
+    fun updateStatusBackground(filename: String?) {
+        statusBackground = filename
+        prefs.edit().putString("home_status_background", filename).apply()
+    }
+
+    fun updateStatusBackgroundDim(dim: Float, persist: Boolean = true) {
+        statusBackgroundDim = dim.coerceIn(0.25f, 0.85f)
+        if (persist) prefs.edit().putFloat("home_status_background_dim", statusBackgroundDim).apply()
     }
 
     fun updateHomeTitleImage(image: HomeTitleImage, persist: Boolean = true) {
@@ -214,8 +246,11 @@ internal class AppearancePreferences private constructor(context: Context) {
         hideNotices = false
         compactHome = false
         homeLayout = HomeLayout.TingSu
+        customHomeCards = CustomHomeCard.defaults
+        customHomeColumns = true
         prefs.edit().remove("complete_status").remove("home_display_items")
-            .remove("hide_notices").remove("home_compact").remove("home_layout_style").apply()
+            .remove("hide_notices").remove("home_compact").remove("home_layout_style")
+            .remove("home_custom_order").remove("home_custom_two_columns").apply()
     }
 
     fun updateHideNotices(value: Boolean) {

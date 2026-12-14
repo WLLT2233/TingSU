@@ -2,6 +2,8 @@ package me.weishu.kernelsu.ui.screen.appearance
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -51,6 +53,7 @@ internal fun HomeLayoutControls(prefs: AppearancePreferences) {
                             HomeLayout.Focus -> R.string.home_layout_focus_summary
                             HomeLayout.Dashboard -> R.string.home_layout_dashboard_summary
                             HomeLayout.Stats -> R.string.home_layout_stats_summary
+                            HomeLayout.Custom -> R.string.home_layout_custom_summary
                         }),
                     ) {
                         prefs.updateHomeLayout(layout)
@@ -60,6 +63,81 @@ internal fun HomeLayoutControls(prefs: AppearancePreferences) {
             }
         },
     )
+    if (prefs.homeLayout == HomeLayout.Custom) CustomHomeEditor(prefs)
+}
+
+@Composable
+private fun CustomHomeEditor(prefs: AppearancePreferences) {
+    val active = prefs.customHomeCards
+    AppearancePanel(Modifier.fillMaxWidth()) {
+        AppearanceCopy(stringResource(R.string.home_layout_custom_summary), Modifier.padding(12.dp))
+        AppearanceToggle(stringResource(R.string.home_custom_columns), prefs.customHomeColumns, prefs::updateCustomHomeColumns)
+        active.forEachIndexed { index, card ->
+            AppearanceCopy(stringResource(card.label), Modifier.padding(horizontal = 12.dp), title = true)
+            FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AppearanceAction(stringResource(R.string.home_custom_up), {
+                    prefs.updateCustomHomeCards(active.toMutableList().apply { add(index - 1, removeAt(index)) })
+                }, enabled = index > 0)
+                AppearanceAction(stringResource(R.string.home_custom_down), {
+                    prefs.updateCustomHomeCards(active.toMutableList().apply { add(index + 1, removeAt(index)) })
+                }, enabled = index < active.lastIndex)
+                AppearanceAction(stringResource(R.string.home_custom_remove), { prefs.updateCustomHomeCards(active - card) })
+            }
+        }
+        CustomHomeCard.entries.filterNot { it in active }.forEach { card ->
+            AppearanceChoice(stringResource(R.string.home_custom_add, stringResource(card.label)), onClick = {
+                prefs.updateCustomHomeCards(active + card)
+            })
+        }
+    }
+}
+
+@Composable
+internal fun StatusBackgroundControls(prefs: AppearancePreferences) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var importing by remember { mutableStateOf(false) }
+    val picker = rememberFloatingSingleFilePicker(R.string.home_status_background, ImportFileType.Wallpaper) { uri ->
+        if (importing) return@rememberFloatingSingleFilePicker
+        importing = true
+        scope.launch {
+            var imported: String? = null
+            try {
+                withContext(Dispatchers.IO) { imported = runCatching { importHomeBackground(context, uri) }.getOrNull() }
+                val filename = imported
+                if (filename == null) {
+                    Toast.makeText(context, R.string.appearance_import_failed, Toast.LENGTH_SHORT).show()
+                } else {
+                    val old = prefs.statusBackground
+                    prefs.updateStatusBackground(filename)
+                    imported = null
+                    if (old != null) withContext(Dispatchers.IO + NonCancellable) { appearanceImage(context, old).delete() }
+                }
+            } finally {
+                imported?.let { unused -> withContext(Dispatchers.IO + NonCancellable) { appearanceImage(context, unused).delete() } }
+                importing = false
+            }
+        }
+    }
+    AppearancePanel(Modifier.fillMaxWidth()) {
+        AppearanceChoice(stringResource(R.string.home_status_background), enabled = !importing,
+            summary = stringResource(R.string.home_status_background_summary), onClick = picker)
+        prefs.statusBackground?.let { filename ->
+            Column(Modifier.padding(horizontal = 12.dp)) {
+                AppearanceCopy(stringResource(R.string.home_status_background_dim))
+                AppearanceSlider(
+                    value = prefs.statusBackgroundDim,
+                    range = 0.25f..0.85f,
+                    onChange = { prefs.updateStatusBackgroundDim(it, persist = false) },
+                    onFinish = { prefs.updateStatusBackgroundDim(prefs.statusBackgroundDim) },
+                )
+                AppearanceAction(stringResource(R.string.appearance_title_clear), {
+                    prefs.updateStatusBackground(null)
+                    scope.launch(Dispatchers.IO + NonCancellable) { appearanceImage(context, filename).delete() }
+                }, enabled = !importing)
+            }
+        }
+    }
 }
 
 @Composable

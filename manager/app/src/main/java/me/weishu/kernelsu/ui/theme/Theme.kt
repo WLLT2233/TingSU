@@ -6,6 +6,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.materialkolor.dynamiccolor.ColorSpec
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.COUIThemeColor
@@ -150,38 +151,21 @@ fun KernelSUTheme(
 private fun CouiKernelSUTheme(content: @Composable () -> Unit) {
     val dark = isInDarkTheme()
     val miuix = MiuixTheme.colorScheme
-    val accent = miuix.primary
+    val accent = if (MiuixTheme.isDynamicColor) miuix.primary else Color(if (dark) 0xFF8AC0FF else 0xFF1559AC)
     val base = remember(dark, accent) {
         (if (dark) couiDarkScheme() else couiLightScheme()).withThemeColor(COUIThemeColor.fromColor(accent))
     }
-    val colors = base.copy(
-            primary = miuix.primary,
-            onPrimary = miuix.onPrimary,
-            error = miuix.error,
-            onError = miuix.onError,
-            background = miuix.background,
-            backgroundWithCard = miuix.surface,
-            backgroundElevated = miuix.surfaceContainerHigh,
-            backgroundElevatedWithCard = miuix.surfaceContainerHigh,
-            surface = miuix.surfaceContainer,
-            surfaceTop = miuix.surface,
-            surfaceWithCard = miuix.surfaceContainer,
-            surfaceContainerHighest = miuix.surfaceContainerHighest,
-            card = miuix.surfaceContainer,
-            cardBackground = miuix.surfaceContainer,
-            cardPressed = miuix.surfaceContainerHigh,
-            bar = miuix.surface,
-            bottomBar = miuix.surfaceContainer,
-            labelPrimary = miuix.onSurface,
-            labelPrimaryVariant = miuix.onSurfaceContainer,
-            labelSecondary = miuix.onSurfaceVariantSummary,
-            labelSecondaryVariant = miuix.onSurfaceSecondary,
-            labelTertiary = miuix.onSurfaceVariantActions,
-            outline = miuix.outline,
-            divider = miuix.dividerLine,
-            containerTheme = miuix.primaryContainer,
-            secondaryContainer = miuix.secondaryContainer,
-    )
+    // Match the restrained neutral surfaces without replacing COUI's foreground or interaction roles.
+    val colors = remember(base, miuix) {
+        base.copy(
+            background = lerp(base.background, miuix.background, 0.35f),
+            backgroundWithCard = lerp(base.backgroundWithCard, miuix.surface, 0.35f),
+            card = lerp(base.card, miuix.surfaceContainer, 0.35f),
+            cardBackground = lerp(base.cardBackground, miuix.surfaceContainer, 0.35f),
+            bar = lerp(base.bar, miuix.surface, 0.35f),
+            bottomBar = lerp(base.bottomBar, miuix.surfaceContainer, 0.35f),
+        )
+    }
     val font = appearanceFontFamily()
     val defaults = COUITheme.textStyles
     val textStyles = remember(defaults, font) { font?.let { defaults.withFont(it) } ?: defaults }

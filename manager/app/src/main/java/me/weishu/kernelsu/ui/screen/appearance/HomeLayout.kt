@@ -11,12 +11,26 @@ internal enum class HomeLayout(val token: String, @param:StringRes val label: In
     Grid("kernelsu", R.string.home_layout_grid),
     Focus("focus", R.string.home_layout_focus),
     Dashboard("dashboard_ui", R.string.home_layout_dashboard),
-    Stats("stats", R.string.home_layout_stats);
+    Stats("stats", R.string.home_layout_stats),
+    Custom("custom", R.string.home_layout_custom);
 
     val showsDeviceStats: Boolean get() = this == Focus || this == Stats
 
     companion object {
         fun fromToken(token: String?): HomeLayout = entries.firstOrNull { it.token == token } ?: TingSu
+    }
+}
+
+internal enum class CustomHomeCard(@param:StringRes val label: Int) {
+    Title(R.string.home_custom_title), Counts(R.string.home_custom_counts),
+    Readings(R.string.home_custom_readings), System(R.string.home_custom_system),
+    Files(R.string.file_workspace_title);
+
+    companion object {
+        val defaults = listOf(Title, Counts, System)
+        fun restore(saved: String?): List<CustomHomeCard> = saved?.split(',')?.mapNotNull { token ->
+            entries.firstOrNull { it.name == token }
+        }?.distinct() ?: defaults
     }
 }
 

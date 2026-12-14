@@ -83,6 +83,7 @@
     <string name="wallpaper_reset_colors">恢复壁纸原色</string>
     <string name="landscape_nav_use_side">将导航栏移到侧边</string>
     <string name="landscape_nav_use_top">将导航栏移到顶部</string>
+    <string name="landscape_nav_use_bottom">将导航栏移到底部</string>
     <string name="appearance_font_choose">选择应用字体</string>
     <string name="appearance_font_summary">为管理器界面使用 TTF 或 OTF 字体</string>
     <string name="appearance_font_reset">恢复默认字体</string>
@@ -127,4 +128,18 @@
     <string name="home_metric_temperature_value">%1$.1f °C</string>
     <string name="home_metric_usage_value">%1$s / %2$s</string>
     <string name="home_device_stats">设备数据</string>
+    <string name="home_layout_custom">自由布局</string>
+    <string name="home_layout_custom_summary">自由添加、移除和排序非核心卡片；状态、安装入口和警告会保留。</string>
+    <string name="home_custom_title">应用标题</string>
+    <string name="home_custom_counts">模块与超级用户入口</string>
+    <string name="home_custom_readings">实时设备状态</string>
+    <string name="home_custom_system">系统信息</string>
+    <string name="home_custom_columns">宽屏使用双栏</string>
+    <string name="home_custom_up">上移</string>
+    <string name="home_custom_down">下移</string>
+    <string name="home_custom_remove">移除</string>
+    <string name="home_custom_add">添加：%1$s</string>
+    <string name="home_status_background">工作中卡片背景</string>
+    <string name="home_status_background_summary">仅应用到「工作中」卡片，不影响全局壁纸或未安装状态。</string>
+    <string name="home_status_background_dim">背景压暗</string>
 </resources>

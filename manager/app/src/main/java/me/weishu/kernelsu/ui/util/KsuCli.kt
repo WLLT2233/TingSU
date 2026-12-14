@@ -146,8 +146,14 @@ fun install() {
 }
 
 fun listModules(requireSuccess: Boolean = false): String {
-    val shell = getRootShell()
+    // A preview can gain authorization after a cached shell fell back to sh.
+    if (!Natives.isManager || !getRootShell().isRoot) {
+        return withNewRootShell(globalMnt = true) { readModuleList(this, requireSuccess) }
+    }
+    return readModuleList(getRootShell(), requireSuccess)
+}
 
+private fun readModuleList(shell: Shell, requireSuccess: Boolean): String {
     if (requireSuccess) check(shell.isRoot) { "Root access is required to list modules" }
     val result = shell.newJob()
         .add("${getKsuDaemonPath().shellQuote()} module list").to(ArrayList(), null).exec()
@@ -191,10 +197,8 @@ internal fun moduleAccessError(shell: Shell, write: Boolean): Int? {
     return null
 }
 
-internal fun previewModuleAccessError(): Int? {
-    val shell = getRootShell(globalMnt = true)
-    if (!shell.isRoot) return R.string.module_root_permission_required
-    return moduleAccessError(shell, write = true)
+internal fun previewModuleAccessError(): Int? = withNewRootShell(globalMnt = true) {
+    if (!isRoot) R.string.module_root_permission_required else moduleAccessError(this, write = true)
 }
 
 private fun changeModule(operation: String, id: String): Boolean {

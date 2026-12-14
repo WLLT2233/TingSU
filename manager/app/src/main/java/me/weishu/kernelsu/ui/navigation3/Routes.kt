@@ -80,6 +80,14 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
+    data class FileWorkspace(val incoming: List<String> = emptyList()) : Route
+
+    @Parcelize
+    @Serializable
+    data object Terminal : Route
+
+    @Parcelize
+    @Serializable
     data class ModuleRepoDetail(@Serializable(with = RepoModuleArgSerializer::class) val module: RepoModuleArg) : Route
 
     @Parcelize

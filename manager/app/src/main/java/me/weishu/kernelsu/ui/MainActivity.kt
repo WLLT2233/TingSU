@@ -2,6 +2,7 @@ package me.weishu.kernelsu.ui
 
 import me.weishu.kernelsu.ui.component.bottombar.NavigationRailCoui
 import me.weishu.kernelsu.ui.component.bottombar.LandscapeNavigation
+import me.weishu.kernelsu.ui.component.bottombar.LandscapeNavPosition
 import me.weishu.kernelsu.ui.component.bottombar.miuixSafeInsets
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
 
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -100,7 +102,10 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceIconScreen
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceTextScreen
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 import me.weishu.kernelsu.ui.screen.appearance.AppBackground
+import me.weishu.kernelsu.ui.screen.appearance.FileWorkspaceScreen
+import me.weishu.kernelsu.ui.screen.appearance.LocalTerminalScreen
 import me.weishu.kernelsu.ui.screen.appearance.rememberAppearanceTransition
+import me.weishu.kernelsu.ui.screen.appearance.interfaceAnimationsEnabled
 import me.weishu.kernelsu.ui.screen.appearance.LocalCouiWallpaperBackdrop
 import me.weishu.kernelsu.ui.screen.appearance.appBackgroundColor
 import me.weishu.kernelsu.ui.util.BackgroundNavTransition
@@ -257,6 +262,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    IntentDispatcher(intentChannel = intentChannel)
                     val navDisplay = @Composable { hasWallpaper: Boolean ->
                         NavDisplay(
                             backStack = navigator.backStack,
@@ -299,6 +305,8 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             entry<Route.Install>(swipeDismiss = swipeDismiss) { InstallScreen() }
+                            entry<Route.FileWorkspace>(swipeDismiss = swipeDismiss) { FileWorkspaceScreen(it) }
+                            entry<Route.Terminal>(swipeDismiss = swipeDismiss) { LocalTerminalScreen() }
                             entry<Route.Flash>(swipeDismiss = if (flashBackEnabled) swipeDismiss else NavSwipeDirection.None) { key ->
                                 FlashScreen(
                                     key.flashIt,
@@ -332,13 +340,14 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    val currentNavDisplay by rememberUpdatedState(navDisplay)
+                    val stableNavDisplay = remember { movableContentOf<Boolean> { currentNavDisplay(it) } }
                     AppBackground(contentModifier = appearanceTransition) { hasWallpaper ->
                         when (uiMode) {
                             UiMode.Material -> androidx.compose.material3.Scaffold(
                                 containerColor = appPageColor()
                             ) {
-                                IntentDispatcher(intentChannel = intentChannel)
-                                navDisplay(hasWallpaper)
+                                stableNavDisplay(hasWallpaper)
                             }
 
                             UiMode.Miuix -> {
@@ -346,10 +355,9 @@ class MainActivity : ComponentActivity() {
                                 Scaffold(containerColor = appPageColor()) {
                                     CompositionLocalProvider(LocalPageBackdrop provides pageBackdrop) {
                                         GlassModalFocusHost(activeDestination = navigator.current()) {
-                                            IntentDispatcher(intentChannel = intentChannel)
                                             GlassMenuHost {
                                                 Box(Modifier.then(if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier)) {
-                                                    navDisplay(hasWallpaper)
+                                                    stableNavDisplay(hasWallpaper)
                                                 }
                                             }
                                         }
@@ -388,7 +396,8 @@ fun MainScreen(
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
     val landscape = isLandscapeWindow()
     val appearance = AppearancePreferences.get(LocalContext.current)
-    val landscapeTop = landscape && appearance.landscapeTopNavigation
+    val landscapePosition = appearance.landscapeNavPosition
+    val animateInterface = interfaceAnimationsEnabled()
     val useNavigationRail = useNavigationRail(enableFloatingBottomBar)
     val uiMode = LocalUiMode.current
     val isFullFeatured = Natives.isFullFeatured()
@@ -418,7 +427,7 @@ fun MainScreen(
     val mainPagerState = rememberMainPagerState(
         pagerState = pagerState,
         destinations = destinations,
-        animatePageChanges = { glassRailState?.let { !it.expanded } ?: (landscapeTop || !useNavigationRail) },
+        animatePageChanges = { animateInterface },
     )
     val pagerMode = PagerInterceptionMode.entries.getOrElse(pagerInterceptionMode) {
         PagerInterceptionMode.Native
@@ -478,8 +487,9 @@ fun MainScreen(
     }
     val surfaceColor = appBackgroundColor()
     val hasWallpaper = hasAppWallpaper()
-    val captureFloatingPage = enableFloatingBottomBar && enableBlur && !useNavigationRail && !hasWallpaper
-    val floatingMiuixBackdrop = if (uiStyle == UiStyle.Miuix && captureFloatingPage && isRuntimeShaderSupported()) {
+    val landscapeFloating = landscape && landscapePosition != LandscapeNavPosition.Side && enableFloatingBottomBar
+    val captureFloatingPage = enableFloatingBottomBar && enableBlur && !hasWallpaper && (!useNavigationRail || landscapeFloating)
+    val floatingMiuixBackdrop = if ((uiStyle == UiStyle.Miuix || landscapeFloating) && captureFloatingPage && isRuntimeShaderSupported()) {
         rememberLayerBackdrop(backgroundColor = surfaceColor)
     } else null
     val floatingCouiBackdrop = if (uiStyle == UiStyle.Coui && captureFloatingPage && isCouiShaderSupported()) {
@@ -576,24 +586,31 @@ fun MainScreen(
             }
         }
 
+        val currentPagerContent by rememberUpdatedState(pagerContent)
+        val stablePager = remember { movableContentOf<Dp> { currentPagerContent(it) } }
         if (landscape) {
             val safeInsets = miuixSafeInsets()
             val bottomPadding = safeInsets.asPaddingValues().calculateBottomPadding()
-            val currentPagerContent by rememberUpdatedState(pagerContent)
-            val landscapePager = remember { movableContentOf<Dp> { currentPagerContent(it) } }
-            val toggleNavigation = { appearance.updateLandscapeTopNavigation(!landscapeTop) }
-            if (landscapeTop) {
+            val nav = @Composable {
+                LandscapeNavigation(navigationBadge, safeInsets, landscapePosition, landscapeFloating, floatingMiuixBackdrop) {
+                    appearance.updateLandscapeNavPosition(landscapePosition.next())
+                }
+            }
+            if (landscapePosition != LandscapeNavPosition.Side) {
+                val top = landscapePosition == LandscapeNavPosition.Top
                 Column(Modifier.fillMaxSize()) {
-                    LandscapeNavigation(navigationBadge, safeInsets, top = true, onToggle = toggleNavigation)
-                    Box(Modifier.weight(1f).consumeWindowInsets(safeInsets.only(WindowInsetsSides.Top))) {
-                        landscapePager(bottomPadding)
+                    if (top) nav()
+                    val reservedEdge = if (top) WindowInsetsSides.Top else WindowInsetsSides.Bottom
+                    Box(Modifier.weight(1f).consumeWindowInsets(safeInsets.only(reservedEdge))) {
+                        stablePager(if (top) bottomPadding else 0.dp)
                     }
+                    if (!top) nav()
                 }
             } else {
                 Row(Modifier.fillMaxSize()) {
-                    LandscapeNavigation(navigationBadge, safeInsets, top = false, onToggle = toggleNavigation)
+                    nav()
                     Box(Modifier.weight(1f).consumeWindowInsets(safeInsets.only(WindowInsetsSides.Start))) {
-                        landscapePager(bottomPadding)
+                        stablePager(bottomPadding)
                     }
                 }
             }
@@ -615,7 +632,7 @@ fun MainScreen(
                                 .weight(1f)
                                 .consumeWindowInsets(startInsets)
                         ) {
-                            pagerContent(navBarBottomPadding)
+                            stablePager(navBarBottomPadding)
                         }
                     }
                 }
@@ -624,12 +641,12 @@ fun MainScreen(
                     if (uiStyle == UiStyle.Coui) {
                         Row {
                             NavigationRailCoui(navigationBadge)
-                            Box(Modifier.weight(1f).consumeWindowInsets(startInsets)) { pagerContent(navBarBottomPadding) }
+                            Box(Modifier.weight(1f).consumeWindowInsets(startInsets)) { stablePager(navBarBottomPadding) }
                         }
                     } else if (glassRailState != null) {
-                        NavigationRailMiuix(navigationBadge, glassRailState) { pagerContent(navBarBottomPadding) }
+                        NavigationRailMiuix(navigationBadge, glassRailState) { stablePager(navBarBottomPadding) }
                     } else {
-                        pagerContent(navBarBottomPadding)
+                        stablePager(navBarBottomPadding)
                     }
                 }
             }
@@ -652,11 +669,11 @@ fun MainScreen(
                     bottomBar = bottomBar,
                     containerColor = appPageColor()
                 ) { innerPadding ->
-                    pagerContent(innerPadding.calculateBottomPadding())
+                    stablePager(innerPadding.calculateBottomPadding())
                 }
 
                 UiMode.Miuix -> Scaffold(bottomBar = bottomBar, containerColor = appPageColor(), popupHost = {}) { innerPadding ->
-                    pagerContent(innerPadding.calculateBottomPadding())
+                    stablePager(innerPadding.calculateBottomPadding())
                 }
             }
         }

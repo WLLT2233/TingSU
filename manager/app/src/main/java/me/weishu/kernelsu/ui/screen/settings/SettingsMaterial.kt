@@ -364,6 +364,12 @@ fun SettingPagerMaterial(
                     },
                     {
                         SegmentedListItem(
+                            onClick = actions.onOpenFiles,
+                            headlineContent = { Text(stringResource(R.string.file_workspace_title)) },
+                        )
+                    },
+                    {
+                        SegmentedListItem(
                             onClick = actions.onOpenAbout,
                             headlineContent = { Text(appearanceLabel(R.string.about)) },
                             leadingContent = {
