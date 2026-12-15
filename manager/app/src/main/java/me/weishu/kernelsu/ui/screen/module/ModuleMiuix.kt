@@ -36,9 +36,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -618,17 +616,14 @@ private fun ModuleList(
 ) {
     val loadingDialog = rememberLoadingDialog()
     val scope = rememberCoroutineScope()
-    LazyColumn(
+    AdaptiveModuleList(
+        modules = modules,
         state = listState,
         modifier = modifier.focusRestorer().fillMaxHeight(),
         contentPadding = contentPadding,
+        rowSpacing = 0.dp,
         overscrollEffect = null,
-    ) {
-        items(
-            items = modules,
-            key = { it.id },
-            contentType = { "module" }
-        ) { module ->
+    ) { module ->
             val currentModuleState = rememberUpdatedState(module)
             val moduleUpdateInfo = updateInfoMap[module.id] ?: ModuleUpdateInfo.Empty
             val content: @Composable () -> Unit = {
@@ -673,7 +668,6 @@ private fun ModuleList(
             }
 
             content()
-        }
     }
 }
 
@@ -700,16 +694,19 @@ fun ModuleItem(
     val hasDescription = module.description.isNotBlank()
     val maxLinesLimit = LocalModuleDescriptionMaxLines.current
     var expanded by rememberSaveable(module.id) { mutableStateOf(false) }
+    val banner = rememberModuleBanner(module)
+    val bannerSurface = colorScheme.surfaceContainer
 
     Card(
         modifier = Modifier
             .padding(horizontal = 12.dp)
             .padding(bottom = 12.dp),
-        insideMargin = PaddingValues(16.dp),
+        insideMargin = PaddingValues(0.dp),
         onClick = if (hasDescription) {
             { expanded = !expanded }
         } else null
     ) {
+        Column(Modifier.fillMaxWidth().moduleBanner(banner, bannerSurface).padding(16.dp)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -983,6 +980,7 @@ fun ModuleItem(
                     }
                 }
             }
+        }
         }
     }
 }

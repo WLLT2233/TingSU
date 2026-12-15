@@ -37,9 +37,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -462,17 +461,18 @@ private fun ModuleList(
     closeSearch: () -> Unit = {},
 ) {
     val loadingDialog = rememberLoadingDialog()
-    LazyColumn(
+    AdaptiveModuleList(
+        modules = displayModules,
         state = listState,
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(13.dp),
+        rowSpacing = 13.dp,
+        overscrollEffect = rememberOverscrollEffect(),
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
             bottom = 16.dp + bottomInnerPadding + 56.dp + 16.dp
         ),
-    ) {
-        items(displayModules, key = { it.id }, contentType = { "module" }) { module ->
+    ) { module ->
             val scope = rememberCoroutineScope()
             val moduleUpdateInfo = updateInfoMap[module.id] ?: ModuleUpdateInfo.Empty
 
@@ -508,7 +508,6 @@ private fun ModuleList(
                 onExecuteAction = { actions.onExecuteModuleAction(module) },
                 closeSearch = closeSearch
             )
-        }
     }
 }
 
@@ -687,6 +686,7 @@ private fun ModuleItem(
     val canOpenWebUi = canManage && module.hasWebUi && !module.remove && module.enabled
     val cardInteractionSource = remember { MutableInteractionSource() }
     val descriptionInteractionSource = remember { MutableInteractionSource() }
+    val banner = rememberModuleBanner(module)
 
     TonalCard(
         modifier = Modifier.fillMaxWidth(),
@@ -704,7 +704,8 @@ private fun ModuleItem(
         val textDecoration = if (!module.remove) null else TextDecoration.LineThrough
 
         Column(
-            modifier = Modifier.padding(16.dp, 14.dp, 16.dp, 10.dp)
+            modifier = Modifier.moduleBanner(banner, MaterialTheme.colorScheme.surfaceContainer)
+                .padding(16.dp, 14.dp, 16.dp, 10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
