@@ -204,6 +204,13 @@ base {
 }
 
 dependencies {
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
+    implementation("dev.rikka.hidden:compat:4.4.0")
+    compileOnly("dev.rikka.hidden:stub:4.4.0")
+    implementation("com.google.code.gson:gson:2.13.1")
+    implementation("io.github.vvb2060.ndk:boringssl:20250114")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.80.2")
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.splashscreen)
 

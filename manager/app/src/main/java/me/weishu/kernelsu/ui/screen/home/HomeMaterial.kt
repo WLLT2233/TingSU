@@ -26,7 +26,7 @@ import me.weishu.kernelsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopup
 
 @Composable
-fun HomePagerMaterial(state: HomeUiState, actions: HomeActions, bottomInnerPadding: Dp) {
+fun HomePagerMaterial(bottomInnerPadding: Dp, dashboard: @Composable () -> Unit) {
     val insets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     val landscape = isLandscapeWindow()
     ExpressiveScaffold(
@@ -44,7 +44,7 @@ fun HomePagerMaterial(state: HomeUiState, actions: HomeActions, bottomInnerPaddi
             Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)
                 .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
         ) {
-            HomeDashboard(state, actions, Modifier.padding(top = 8.dp))
+            dashboard()
             Spacer(Modifier.height(bottomInnerPadding + 12.dp))
         }
     }

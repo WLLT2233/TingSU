@@ -25,3 +25,7 @@ target_link_libraries(kernelsu ${log-lib})
 
 add_library(adbroot SHARED adbroot.cc)
 target_link_libraries(adbroot ${log-lib})
+
+find_package(boringssl REQUIRED CONFIG)
+add_library(tingbridge_pairing SHARED tingbridge/adb_pairing.cpp)
+target_link_libraries(tingbridge_pairing boringssl::crypto_static ${log-lib})

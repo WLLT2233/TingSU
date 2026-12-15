@@ -1,0 +1,17 @@
+TingBridge incorporates and modifies Apache-2.0 source code from:
+
+RikkaApps/Shizuku at b844bc491f1790c72328e1a8e5b2349f8978f0ea
+https://github.com/RikkaApps/Shizuku
+Modifications: TingSu package names, standalone lifecycle, owner-only management,
+per-identity authorization, and a reduced set of manager and server components.
+
+RikkaApps/Shizuku-API at a27f6e4151ba7b39965ca47edb2bf0aeed7102e5
+https://github.com/RikkaApps/Shizuku-API
+Modifications: server integration and Binder identity cleanup.
+
+rushiranpise/Shizuku-Next at e1a643ca2797274b84992378e3879629f6883b01
+https://github.com/rushiranpise/Shizuku-Next
+Modifications: loopback-only TLS ADB transport, Android Keystore credentials,
+and a standalone JNI library for pairing.
+
+See shizuku.txt for the complete Apache License, Version 2.0.

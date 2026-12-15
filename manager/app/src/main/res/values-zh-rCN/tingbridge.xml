@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tingbridge_name">TingBridge</string>
+    <string name="tingbridge_su">SU</string>
+    <string name="tingbridge_status">TingBridge 服务</string>
+    <string name="tingbridge_off">已停止</string>
+    <string name="tingbridge_active">正在以 %1$s 身份运行</string>
+    <string name="tingbridge_root">Root</string>
+    <string name="tingbridge_adb">ADB Shell</string>
+    <string name="tingbridge_start">启动 TingBridge</string>
+    <string name="tingbridge_start_root">使用 Root 启动</string>
+    <string name="tingbridge_wireless">无线 ADB</string>
+    <string name="tingbridge_usb">有线 ADB</string>
+    <string name="tingbridge_usb_details">开启 USB 调试，将手机连接到电脑并确认调试授权，然后使用 Android Platform Tools 运行这条命令。</string>
+    <string name="tingbridge_usb_copy">复制命令</string>
+    <string name="tingbridge_developer_settings">打开开发者选项</string>
+    <string name="tingbridge_pair_details">在系统「无线调试」中选择「使用配对码配对设备」，填入显示的配对端口和六位配对码。</string>
+    <string name="tingbridge_wireless_details">配对后，使用系统「无线调试」主界面显示的端口启动服务。</string>
+    <string name="tingbridge_pair_port">配对端口</string>
+    <string name="tingbridge_pair_code">六位配对码</string>
+    <string name="tingbridge_connect_port">无线调试端口</string>
+    <string name="tingbridge_pair">配对</string>
+    <string name="tingbridge_paired">配对成功</string>
+    <string name="tingbridge_invalid_port">请输入 1 到 65535 之间的端口。</string>
+    <string name="tingbridge_invalid_code">请输入系统显示的六位配对码。</string>
+    <string name="tingbridge_working">正在等待 TingBridge…</string>
+    <string name="tingbridge_error">TingBridge 操作失败：%1$s</string>
+    <string name="tingbridge_wait_timeout">服务未在规定时间内响应。请检查系统调试或 Root 授权后重试。</string>
+    <string name="tingbridge_owner_only">请在设备主用户中管理 TingBridge。</string>
+    <string name="tingbridge_apps">TingBridge 应用授权</string>
+    <string name="tingbridge_apps_empty">未找到兼容的应用。</string>
+    <string name="tingbridge_refresh">刷新</string>
+    <string name="tingbridge_permission_title">TingBridge 授权请求</string>
+    <string name="tingbridge_permission_message">是否允许 %1$s（%2$s）通过 TingBridge 使用 %3$s 权限？</string>
+    <string name="tingbridge_allow">允许</string>
+    <string name="tingbridge_allow_once">本次允许</string>
+    <string name="tingbridge_deny">拒绝</string>
+    <string name="tingbridge_close">关闭</string>
+</resources>

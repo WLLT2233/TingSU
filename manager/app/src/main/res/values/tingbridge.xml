@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tingbridge_name">TingBridge</string>
+    <string name="tingbridge_su">SU</string>
+    <string name="tingbridge_status">TingBridge service</string>
+    <string name="tingbridge_off">Stopped</string>
+    <string name="tingbridge_active">Running as %1$s</string>
+    <string name="tingbridge_root">Root</string>
+    <string name="tingbridge_adb">ADB shell</string>
+    <string name="tingbridge_start">Start TingBridge</string>
+    <string name="tingbridge_start_root">Start with Root</string>
+    <string name="tingbridge_wireless">Wireless ADB</string>
+    <string name="tingbridge_usb">USB ADB</string>
+    <string name="tingbridge_usb_details">Enable USB debugging, connect your phone to a computer, then run this command with Android Platform Tools.</string>
+    <string name="tingbridge_usb_copy">Copy command</string>
+    <string name="tingbridge_developer_settings">Open developer options</string>
+    <string name="tingbridge_pair_details">In Android’s Wireless debugging settings, choose Pair device with pairing code. Enter the pairing port and six-digit code displayed there.</string>
+    <string name="tingbridge_wireless_details">Use the port on the main Wireless debugging screen to start the service after pairing.</string>
+    <string name="tingbridge_pair_port">Pairing port</string>
+    <string name="tingbridge_pair_code">Six-digit pairing code</string>
+    <string name="tingbridge_connect_port">Wireless debugging port</string>
+    <string name="tingbridge_pair">Pair</string>
+    <string name="tingbridge_paired">Paired</string>
+    <string name="tingbridge_invalid_port">Enter a port between 1 and 65535.</string>
+    <string name="tingbridge_invalid_code">Enter the six-digit Android pairing code.</string>
+    <string name="tingbridge_working">Waiting for TingBridge…</string>
+    <string name="tingbridge_error">TingBridge operation failed: %1$s</string>
+    <string name="tingbridge_wait_timeout">The service did not respond in time. Check Android debugging or Root authorization and retry.</string>
+    <string name="tingbridge_owner_only">Manage TingBridge from the device owner profile.</string>
+    <string name="tingbridge_apps">TingBridge app permissions</string>
+    <string name="tingbridge_apps_empty">No compatible apps found.</string>
+    <string name="tingbridge_refresh">Refresh</string>
+    <string name="tingbridge_permission_title">TingBridge permission request</string>
+    <string name="tingbridge_permission_message">Allow %1$s (%2$s) to use %3$s through TingBridge?</string>
+    <string name="tingbridge_allow">Allow</string>
+    <string name="tingbridge_allow_once">Allow this session</string>
+    <string name="tingbridge_deny">Deny</string>
+    <string name="tingbridge_close">Close</string>
+</resources>

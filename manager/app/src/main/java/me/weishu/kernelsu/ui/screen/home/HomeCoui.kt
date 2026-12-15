@@ -19,7 +19,7 @@ import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopupCoui
 import me.weishu.kernelsu.ui.screen.appearance.CouiPage
 
 @Composable
-internal fun HomePagerCoui(state: HomeUiState, actions: HomeActions, bottomInnerPadding: Dp) {
+internal fun HomePagerCoui(bottomInnerPadding: Dp, dashboard: @Composable () -> Unit) {
     CouiPage(
         title = if (isLandscapeWindow()) appearanceLabel(R.string.app_name) else "",
         actions = { RebootListPopupCoui() },
@@ -28,7 +28,7 @@ internal fun HomePagerCoui(state: HomeUiState, actions: HomeActions, bottomInner
             Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)
                 .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
         ) {
-            HomeDashboard(state, actions, Modifier.padding(top = 8.dp))
+            dashboard()
             Spacer(Modifier.height(bottomInnerPadding + 12.dp))
         }
     }

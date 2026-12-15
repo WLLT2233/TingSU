@@ -5,10 +5,16 @@ import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +45,7 @@ fun HomePager(
     val context = LocalContext.current
     val loadingDialog = rememberLoadingDialog()
     val scope = rememberCoroutineScope()
+    var bridge by rememberSaveable { mutableStateOf(false) }
     if (isCurrentPage) {
         LifecycleResumeEffect(viewModel) {
             viewModel.refresh()
@@ -67,19 +74,18 @@ fun HomePager(
     )
 
     CompositionLocalProvider(LocalHomePageActive provides isCurrentPage) {
+        val dashboard: @Composable () -> Unit = {
+            HomeServiceSwitch(bridge) { bridge = it }
+            if (bridge) {
+                TingBridgeHome(rootAvailable = uiState.isRootAvailable)
+            } else {
+                HomeDashboard(uiState, actions, Modifier.padding(top = 8.dp))
+            }
+        }
         when (LocalUiStyle.current) {
-            UiStyle.Coui -> HomePagerCoui(uiState, actions, bottomInnerPadding)
-            UiStyle.Miuix -> HomePagerMiuix(
-                state = uiState,
-                actions = actions,
-                bottomInnerPadding = bottomInnerPadding,
-            )
-
-            UiStyle.Material -> HomePagerMaterial(
-                state = uiState,
-                actions = actions,
-                bottomInnerPadding = bottomInnerPadding,
-            )
+            UiStyle.Coui -> HomePagerCoui(bottomInnerPadding, dashboard)
+            UiStyle.Miuix -> HomePagerMiuix(bottomInnerPadding, dashboard)
+            UiStyle.Material -> HomePagerMaterial(bottomInnerPadding, dashboard)
         }
     }
 }

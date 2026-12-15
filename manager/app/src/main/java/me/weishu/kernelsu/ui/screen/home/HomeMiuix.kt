@@ -33,7 +33,7 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
-fun HomePagerMiuix(state: HomeUiState, actions: HomeActions, bottomInnerPadding: Dp) {
+fun HomePagerMiuix(bottomInnerPadding: Dp, dashboard: @Composable () -> Unit) {
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop(LocalEnableBlur.current)
     val landscape = isLandscapeWindow()
@@ -64,7 +64,7 @@ fun HomePagerMiuix(state: HomeUiState, actions: HomeActions, bottomInnerPadding:
                 contentPadding = innerPadding,
                 overscrollEffect = null,
             ) {
-                item { HomeDashboard(state, actions, Modifier.padding(top = 8.dp)) }
+                item { dashboard() }
                 item { Spacer(Modifier.height(bottomInnerPadding + 12.dp)) }
             }
         }
