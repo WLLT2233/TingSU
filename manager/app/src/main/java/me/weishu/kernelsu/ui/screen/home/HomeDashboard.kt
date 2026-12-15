@@ -54,6 +54,7 @@ import io.github.suqi8.coui.kmp.basic.Icon as CouiIcon
 import io.github.suqi8.coui.kmp.basic.Text as CouiText
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.appearance.currentAppearance
 import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.component.WarningLevel
@@ -116,7 +117,7 @@ internal fun HomeDashboard(
     modifier: Modifier = Modifier,
     showTitle: Boolean = !isLandscapeWindow(),
 ) {
-    val prefs = AppearancePreferences.get(LocalContext.current)
+    val prefs = currentAppearance()
     val spacing = if (prefs.compactHome) 6.dp else 12.dp
     val updates = homeUpdateNotices(state, actions, prefs.hideNotices)
     val working = state.ksuVersion != null
@@ -243,7 +244,7 @@ internal fun HomeStatusHero(
     narrow: Boolean = false,
     cardModifier: Modifier = Modifier,
 ) {
-    val prefs = AppearancePreferences.get(LocalContext.current)
+    val prefs = currentAppearance()
     val colors = dashboardColors()
     val working = state.ksuVersion != null
     val supported = state.kernelVersion.isGKI()

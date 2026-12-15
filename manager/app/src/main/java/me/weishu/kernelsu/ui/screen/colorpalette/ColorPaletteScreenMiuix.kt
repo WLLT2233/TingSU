@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,7 +56,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.materialkolor.dynamiccolor.ColorSpec
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceControls
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceAdaptiveLayout
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreview
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceSection
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceTabs
@@ -112,6 +115,9 @@ fun ColorPaletteScreenMiuix(
     val enableBlurState = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlurState)
     var section by rememberSaveable { mutableStateOf(AppearanceSection.Colors) }
+    val preview: (@Composable () -> Unit)? = if (section == AppearanceSection.Colors || section == AppearanceSection.Home) {
+        { AppearancePreview(homeState) }
+    } else null
     val uiState = state.uiState
     val wide = shouldShowSplitPane()
 
@@ -121,7 +127,7 @@ fun ColorPaletteScreenMiuix(
             GlassTopAppBar(
                 backdrop = backdrop,
                 progressiveBlur = true,
-                expandable = !wide,
+                expandable = !wide && !isLandscapeWindow(),
                 title = appearanceLabel(R.string.settings_theme),
                 navigationIcon = {
                     GlassIconButton(
@@ -147,233 +153,234 @@ fun ColorPaletteScreenMiuix(
         val showScaleDialog = rememberSaveable { mutableStateOf(false) }
 
         Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .scrollEndHaptic()
-                    .overScrollTopAppBar(scrollBehavior)
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = innerPadding,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                overscrollEffect = null,
-            ) {
-                item(key = "appearanceCategories") {
-                    Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
-                        AppearanceTabs(section) { section = it }
-                    }
-                }
-                if (section == AppearanceSection.Colors || section == AppearanceSection.Home) item(key = "appearancePreview") {
-                    AppearancePreview(homeState, Modifier.padding(horizontal = 12.dp))
-                }
-                if (section == AppearanceSection.Labels || section == AppearanceSection.Home) item {
-                    AppearanceControls(section, homeState, Modifier.padding(horizontal = 12.dp))
-                }
-                if (section == AppearanceSection.Colors) item(key = "themePreviews") {
-                    ThemeModePreviews(state, wide, actions.onSetThemeMode)
-                }
-                if (section == AppearanceSection.Colors) item(key = "themePreferences") {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                    ) {
-                        FollowSystemSetting(state.currentColorMode, actions.onSetThemeMode)
-                        SwitchPreference(
-                            title = stringResource(id = R.string.settings_monet),
-                            checked = uiState.miuixMonet,
-                            onCheckedChange = {
-                                actions.onSetMiuixMonet(it)
-                            }
-                        )
-
-                        AnimatedVisibility(
-                            visible = uiState.miuixMonet
-                        ) {
-                            Column {
-                                val colorItems = listOf(
-                                    stringResource(id = R.string.settings_key_color_default),
-                                    stringResource(id = R.string.color_red),
-                                    stringResource(id = R.string.color_pink),
-                                    stringResource(id = R.string.color_purple),
-                                    stringResource(id = R.string.color_deep_purple),
-                                    stringResource(id = R.string.color_indigo),
-                                    stringResource(id = R.string.color_blue),
-                                    stringResource(id = R.string.color_cyan),
-                                    stringResource(id = R.string.color_teal),
-                                    stringResource(id = R.string.color_green),
-                                    stringResource(id = R.string.color_yellow),
-                                    stringResource(id = R.string.color_amber),
-                                    stringResource(id = R.string.color_orange),
-                                    stringResource(id = R.string.color_brown),
-                                    stringResource(id = R.string.color_blue_grey),
-                                    stringResource(id = R.string.color_sakura),
-                                )
-                                val colorValues = listOf(0) + keyColorOptions
-                                GlassDropdownPreference(
-                                    backdrop = LocalPageBackdrop.current,
-                                    title = stringResource(id = R.string.settings_key_color),
-                                    items = colorItems,
-                                    selectedIndex = colorValues.indexOf(uiState.keyColor).takeIf { it >= 0 } ?: 0,
-                                    onSelectedIndexChange = { index ->
-                                        actions.onSetKeyColor(colorValues[index])
-                                    }
-                                )
-
-                                val styles = PaletteStyle.entries
-                                GlassDropdownPreference(
-                                    backdrop = LocalPageBackdrop.current,
-                                    title = stringResource(R.string.settings_color_style),
-                                    items = styles.map { it.name },
-                                    selectedIndex = state.currentPaletteStyle.ordinal,
-                                    onSelectedIndexChange = { index ->
-                                        actions.onSetColorStyle(styles[index].name)
-                                    },
-                                )
-
-                                val isCmf = state.currentPaletteStyle == PaletteStyle.Cmf
-                                val specs = if (isCmf) listOf(ColorSpec.SpecVersion.SPEC_2026)
-                                else ColorSpec.SpecVersion.entries.filter { it != ColorSpec.SpecVersion.SPEC_2026 }
-                                GlassDropdownPreference(
-                                    backdrop = LocalPageBackdrop.current,
-                                    title = stringResource(R.string.settings_color_spec),
-                                    items = specs.map { it.name },
-                                    selectedIndex = specs.indexOf(state.currentColorSpec).coerceAtLeast(0),
-                                    enabled = !isCmf,
-                                    onSelectedIndexChange = { index ->
-                                        actions.onSetColorSpec(specs[index].name)
-                                    },
-                                )
-                                SwitchPreference(
-                                    title = stringResource(R.string.settings_theme_pure_black),
-                                    summary = stringResource(R.string.settings_theme_pure_black_summary),
-                                    checked = uiState.miuixPureBlack,
-                                    onCheckedChange = actions.onSetMiuixPureBlack,
-                                )
-                            }
+            AppearanceAdaptiveLayout(Modifier.fillMaxSize().padding(innerPadding), preview) { inlinePreview ->
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .scrollEndHaptic()
+                        .overScrollTopAppBar(scrollBehavior)
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    overscrollEffect = null,
+                ) {
+                    item(key = "appearanceCategories") {
+                        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
+                            AppearanceTabs(section) { section = it }
                         }
                     }
-                }
-                if (section == AppearanceSection.Interface) item(key = "interface") {
-                    ThemeSettingsGroup(R.string.settings_theme_group_interface) {
-                        StartupAnimationSetting()
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (inlinePreview && preview != null) item(key = "appearancePreview") {
+                        AppearancePreview(homeState, Modifier.padding(horizontal = 12.dp))
+                    }
+                    if (section == AppearanceSection.Labels || section == AppearanceSection.Home) item {
+                        AppearanceControls(section, homeState, Modifier.padding(horizontal = 12.dp))
+                    }
+                    if (section == AppearanceSection.Colors) item(key = "themePreviews") {
+                        ThemeModePreviews(state, wide, actions.onSetThemeMode)
+                    }
+                    if (section == AppearanceSection.Colors) item(key = "themePreferences") {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                        ) {
+                            FollowSystemSetting(state.currentColorMode, actions.onSetThemeMode)
                             SwitchPreference(
-                                title = stringResource(id = R.string.settings_enable_blur),
-                                summary = stringResource(id = R.string.settings_enable_blur_summary),
-                                checked = uiState.enableBlur,
+                                title = stringResource(id = R.string.settings_monet),
+                                checked = uiState.miuixMonet,
                                 onCheckedChange = {
-                                    actions.onSetEnableBlur(it)
+                                    actions.onSetMiuixMonet(it)
                                 }
                             )
+
+                            AnimatedVisibility(
+                                visible = uiState.miuixMonet
+                            ) {
+                                Column {
+                                    val colorItems = listOf(
+                                        stringResource(id = R.string.settings_key_color_default),
+                                        stringResource(id = R.string.color_red),
+                                        stringResource(id = R.string.color_pink),
+                                        stringResource(id = R.string.color_purple),
+                                        stringResource(id = R.string.color_deep_purple),
+                                        stringResource(id = R.string.color_indigo),
+                                        stringResource(id = R.string.color_blue),
+                                        stringResource(id = R.string.color_cyan),
+                                        stringResource(id = R.string.color_teal),
+                                        stringResource(id = R.string.color_green),
+                                        stringResource(id = R.string.color_yellow),
+                                        stringResource(id = R.string.color_amber),
+                                        stringResource(id = R.string.color_orange),
+                                        stringResource(id = R.string.color_brown),
+                                        stringResource(id = R.string.color_blue_grey),
+                                        stringResource(id = R.string.color_sakura),
+                                    )
+                                    val colorValues = listOf(0) + keyColorOptions
+                                    GlassDropdownPreference(
+                                        backdrop = LocalPageBackdrop.current,
+                                        title = stringResource(id = R.string.settings_key_color),
+                                        items = colorItems,
+                                        selectedIndex = colorValues.indexOf(uiState.keyColor).takeIf { it >= 0 } ?: 0,
+                                        onSelectedIndexChange = { index ->
+                                            actions.onSetKeyColor(colorValues[index])
+                                        }
+                                    )
+
+                                    val styles = PaletteStyle.entries
+                                    GlassDropdownPreference(
+                                        backdrop = LocalPageBackdrop.current,
+                                        title = stringResource(R.string.settings_color_style),
+                                        items = styles.map { it.name },
+                                        selectedIndex = state.currentPaletteStyle.ordinal,
+                                        onSelectedIndexChange = { index ->
+                                            actions.onSetColorStyle(styles[index].name)
+                                        },
+                                    )
+
+                                    val isCmf = state.currentPaletteStyle == PaletteStyle.Cmf
+                                    val specs = if (isCmf) listOf(ColorSpec.SpecVersion.SPEC_2026)
+                                    else ColorSpec.SpecVersion.entries.filter { it != ColorSpec.SpecVersion.SPEC_2026 }
+                                    GlassDropdownPreference(
+                                        backdrop = LocalPageBackdrop.current,
+                                        title = stringResource(R.string.settings_color_spec),
+                                        items = specs.map { it.name },
+                                        selectedIndex = specs.indexOf(state.currentColorSpec).coerceAtLeast(0),
+                                        enabled = !isCmf,
+                                        onSelectedIndexChange = { index ->
+                                            actions.onSetColorSpec(specs[index].name)
+                                        },
+                                    )
+                                    SwitchPreference(
+                                        title = stringResource(R.string.settings_theme_pure_black),
+                                        summary = stringResource(R.string.settings_theme_pure_black_summary),
+                                        checked = uiState.miuixPureBlack,
+                                        onCheckedChange = actions.onSetMiuixPureBlack,
+                                    )
+                                }
+                            }
                         }
-                        var sliderValue by remember(uiState.pageScale) { mutableFloatStateOf(uiState.pageScale) }
-                        ArrowPreference(
-                            title = appearanceLabel(R.string.settings_page_scale),
-                            summary = stringResource(id = R.string.settings_page_scale_summary),
-                            endActions = {
-                                Text(
-                                    text = "${(sliderValue * 100).toInt()}%",
-                                    color = colorScheme.onSurfaceVariantActions,
-                                    fontSize = textStyles.body2.fontSize,
-                                )
-                            },
-                            onClick = { showScaleDialog.value = true },
-                            holdDownState = showScaleDialog.value,
-                            bottomAction = {
-                                Slider(
-                                    value = sliderValue,
-                                    onValueChange = { sliderValue = it },
-                                    onValueChangeFinished = { actions.onSetPageScale(sliderValue) },
-                                    valueRange = 0.8f..1.1f,
-                                    showKeyPoints = true,
-                                    keyPoints = listOf(0.8f, 0.9f, 1f, 1.1f),
-                                    magnetThreshold = 0.01f,
-                                    hapticEffect = SliderDefaults.SliderHapticEffect.Step,
-                                )
-                            },
-                        )
                     }
-                }
-                if (section == AppearanceSection.Navigation) item(key = "navigation") {
-                    ThemeSettingsGroup(R.string.settings_theme_group_navigation) {
-                        SwitchPreference(
-                            title = stringResource(R.string.settings_floating_bottom_bar),
-                            checked = uiState.enableFloatingBottomBar,
-                            onCheckedChange = actions.onSetEnableFloatingBottomBar,
-                        )
-                        SwitchPreference(
-                            title = appearanceLabel(R.string.settings_navigation_badge),
-                            summary = stringResource(id = R.string.settings_navigation_badge_summary),
-                            checked = uiState.enableNavigationBadge,
-                            onCheckedChange = actions.onSetEnableNavigationBadge,
-                        )
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                            SwitchPreference(
-                                title = appearanceLabel(R.string.settings_enable_predictive_back),
-                                summary = stringResource(id = R.string.settings_enable_predictive_back_summary),
-                                checked = uiState.enablePredictiveBack,
-                                onCheckedChange = actions.onSetEnablePredictiveBack,
+                    if (section == AppearanceSection.Interface) item(key = "interface") {
+                        ThemeSettingsGroup(R.string.settings_theme_group_interface) {
+                            StartupAnimationSetting()
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                SwitchPreference(
+                                    title = stringResource(id = R.string.settings_enable_blur),
+                                    summary = stringResource(id = R.string.settings_enable_blur_summary),
+                                    checked = uiState.enableBlur,
+                                    onCheckedChange = {
+                                        actions.onSetEnableBlur(it)
+                                    }
+                                )
+                            }
+                            var sliderValue by remember(uiState.pageScale) { mutableFloatStateOf(uiState.pageScale) }
+                            ArrowPreference(
+                                title = appearanceLabel(R.string.settings_page_scale),
+                                summary = stringResource(id = R.string.settings_page_scale_summary),
+                                endActions = {
+                                    Text(
+                                        text = "${(sliderValue * 100).toInt()}%",
+                                        color = colorScheme.onSurfaceVariantActions,
+                                        fontSize = textStyles.body2.fontSize,
+                                    )
+                                },
+                                onClick = { showScaleDialog.value = true },
+                                holdDownState = showScaleDialog.value,
+                                bottomAction = {
+                                    Slider(
+                                        value = sliderValue,
+                                        onValueChange = { sliderValue = it },
+                                        onValueChangeFinished = { actions.onSetPageScale(sliderValue) },
+                                        valueRange = 0.8f..1.1f,
+                                        showKeyPoints = true,
+                                        keyPoints = listOf(0.8f, 0.9f, 1f, 1.1f),
+                                        magnetThreshold = 0.01f,
+                                        hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                                    )
+                                },
                             )
                         }
-                        SwitchPreference(
-                            title = appearanceLabel(R.string.settings_enable_swipe_dismiss),
-                            summary = stringResource(id = R.string.settings_enable_swipe_dismiss_summary),
-                            checked = uiState.enableSwipeDismiss,
-                            onCheckedChange = actions.onSetEnableSwipeDismiss,
-                        )
-                        GlassDropdownPreference(
-                            backdrop = LocalPageBackdrop.current,
-                            title = stringResource(id = R.string.settings_pager_gesture_mode),
-                            items = listOf(
-                                stringResource(id = R.string.settings_pager_gesture_native),
-                                stringResource(id = R.string.settings_pager_gesture_cross_axis),
-                            ),
-                            selectedIndex = uiState.pagerInterceptionMode,
-                            onSelectedIndexChange = actions.onSetPagerInterceptionMode,
-                        )
                     }
-                }
+                    if (section == AppearanceSection.Navigation) item(key = "navigation") {
+                        ThemeSettingsGroup(R.string.settings_theme_group_navigation) {
+                            SwitchPreference(
+                                title = stringResource(R.string.settings_floating_bottom_bar),
+                                checked = uiState.enableFloatingBottomBar,
+                                onCheckedChange = actions.onSetEnableFloatingBottomBar,
+                            )
+                            SwitchPreference(
+                                title = appearanceLabel(R.string.settings_navigation_badge),
+                                summary = stringResource(id = R.string.settings_navigation_badge_summary),
+                                checked = uiState.enableNavigationBadge,
+                                onCheckedChange = actions.onSetEnableNavigationBadge,
+                            )
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                                SwitchPreference(
+                                    title = appearanceLabel(R.string.settings_enable_predictive_back),
+                                    summary = stringResource(id = R.string.settings_enable_predictive_back_summary),
+                                    checked = uiState.enablePredictiveBack,
+                                    onCheckedChange = actions.onSetEnablePredictiveBack,
+                                )
+                            }
+                            SwitchPreference(
+                                title = appearanceLabel(R.string.settings_enable_swipe_dismiss),
+                                summary = stringResource(id = R.string.settings_enable_swipe_dismiss_summary),
+                                checked = uiState.enableSwipeDismiss,
+                                onCheckedChange = actions.onSetEnableSwipeDismiss,
+                            )
+                            GlassDropdownPreference(
+                                backdrop = LocalPageBackdrop.current,
+                                title = stringResource(id = R.string.settings_pager_gesture_mode),
+                                items = listOf(
+                                    stringResource(id = R.string.settings_pager_gesture_native),
+                                    stringResource(id = R.string.settings_pager_gesture_cross_axis),
+                                ),
+                                selectedIndex = uiState.pagerInterceptionMode,
+                                onSelectedIndexChange = actions.onSetPagerInterceptionMode,
+                            )
+                        }
+                    }
 
-                if (section == AppearanceSection.Details) item(key = "module") {
-                    ThemeSettingsGroup(R.string.module) {
-                        var linesValue by remember(uiState.moduleDescriptionMaxLines) { mutableIntStateOf(uiState.moduleDescriptionMaxLines) }
-                        BasicComponent(
-                            title = stringResource(id = R.string.settings_module_description_max_lines),
-                            summary = stringResource(id = R.string.settings_module_description_max_lines_summary),
-                            endActions = {
-                                Text(
-                                    text = "$linesValue " + stringResource(R.string.unit_lines),
-                                    color = colorScheme.onSurfaceVariantActions,
-                                    fontSize = textStyles.body2.fontSize,
-                                )
-                            },
-                            bottomAction = {
-                                Slider(
-                                    value = linesValue.toFloat(),
-                                    onValueChange = {
-                                        linesValue = it.roundToInt()
-                                    },
-                                    onValueChangeFinished = {
-                                        actions.onSetModuleDescriptionMaxLines(linesValue)
-                                    },
-                                    valueRange = 1f..5f,
-                                    showKeyPoints = true,
-                                    keyPoints = listOf(1f, 2f, 3f, 4f, 5f),
-                                    magnetThreshold = 0.25f,
-                                    hapticEffect = SliderDefaults.SliderHapticEffect.Step,
-                                )
-                            },
+                    if (section == AppearanceSection.Details) item(key = "module") {
+                        ThemeSettingsGroup(R.string.module) {
+                            var linesValue by remember(uiState.moduleDescriptionMaxLines) { mutableIntStateOf(uiState.moduleDescriptionMaxLines) }
+                            BasicComponent(
+                                title = stringResource(id = R.string.settings_module_description_max_lines),
+                                summary = stringResource(id = R.string.settings_module_description_max_lines_summary),
+                                endActions = {
+                                    Text(
+                                        text = "$linesValue " + stringResource(R.string.unit_lines),
+                                        color = colorScheme.onSurfaceVariantActions,
+                                        fontSize = textStyles.body2.fontSize,
+                                    )
+                                },
+                                bottomAction = {
+                                    Slider(
+                                        value = linesValue.toFloat(),
+                                        onValueChange = {
+                                            linesValue = it.roundToInt()
+                                        },
+                                        onValueChangeFinished = {
+                                            actions.onSetModuleDescriptionMaxLines(linesValue)
+                                        },
+                                        valueRange = 1f..5f,
+                                        showKeyPoints = true,
+                                        keyPoints = listOf(1f, 2f, 3f, 4f, 5f),
+                                        magnetThreshold = 0.25f,
+                                        hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    item {
+                        Spacer(
+                            Modifier.height(
+                                WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+                                        WindowInsets.captionBar.asPaddingValues().calculateBottomPadding() +
+                                        12.dp
+                            )
                         )
                     }
-                }
-                item {
-                    Spacer(
-                        Modifier.height(
-                            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-                                    WindowInsets.captionBar.asPaddingValues().calculateBottomPadding() +
-                                    12.dp
-                        )
-                    )
                 }
             }
         }

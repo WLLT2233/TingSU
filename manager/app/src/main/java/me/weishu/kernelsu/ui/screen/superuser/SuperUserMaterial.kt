@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import me.weishu.kernelsu.ui.util.readableListWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.outlined.Article
@@ -254,6 +255,7 @@ fun SuperUserPagerMaterial(
                     LazyColumn(
                         state = searchListState,
                         modifier = Modifier
+                            .readableListWidth()
                             .fillMaxSize()
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -288,6 +290,7 @@ fun SuperUserPagerMaterial(
                     LazyColumn(
                         state = searchListState,
                         modifier = Modifier
+                            .readableListWidth()
                             .fillMaxSize()
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -348,6 +351,7 @@ fun SuperUserPagerMaterial(
             LazyColumn(
                 state = listState,
                 modifier = Modifier
+                    .readableListWidth()
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                 verticalArrangement = Arrangement.spacedBy(2.dp),

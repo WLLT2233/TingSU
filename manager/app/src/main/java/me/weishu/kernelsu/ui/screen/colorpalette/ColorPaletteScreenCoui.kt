@@ -40,11 +40,11 @@ internal fun ColorPaletteScreenCoui(
 ) {
     var section by rememberSaveable { mutableStateOf(AppearanceSection.Colors) }
     val settings = state.uiState
-    AppearancePage(R.string.settings_theme, onBack = actions.onBack) {
+    val preview: (@Composable () -> Unit)? = if (section == AppearanceSection.Colors || section == AppearanceSection.Home) {
+        { AppearancePreview(homeState) }
+    } else null
+    AppearancePage(R.string.settings_theme, onBack = actions.onBack, widePreview = preview) {
         item(key = "sections") { AppearanceTabs(section) { section = it } }
-        if (section in listOf(AppearanceSection.Colors, AppearanceSection.Home)) {
-            item(key = "preview") { AppearancePreview(homeState) }
-        }
         item(key = section.name) {
             when (section) {
                 AppearanceSection.Home, AppearanceSection.Labels -> AppearanceControls(section, homeState)

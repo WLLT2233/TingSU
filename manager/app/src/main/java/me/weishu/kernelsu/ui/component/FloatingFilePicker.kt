@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -77,6 +78,7 @@ internal enum class ImportFileType(
         setOf("ttf", "otf"), listOf("font/ttf", "font/otf", "application/x-font-ttf", "application/x-font-opentype")),
     Zip(listOf("application/zip", "application/x-zip", "application/x-zip-compressed", "application/octet-stream"),
         setOf("zip"), listOf("application/zip", "application/x-zip", "application/x-zip-compressed")),
+    Theme(listOf("*/*"), setOf("tingsutheme"), emptyList()),
     BootImage(listOf("*/*"), setOf("img"), emptyList()),
     Lkm(listOf("*/*"), setOf("ko"), emptyList()),
     All(listOf("*/*"), emptySet());
@@ -221,7 +223,8 @@ private fun FloatingFilePicker(
     val dismiss by rememberUpdatedState(onDismiss)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val frosted = filePickerBlurEnabled()
-        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
+            val twoPane = landscape && maxWidth >= 520.dp
             Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { dismiss() } })
             Column(
                 Modifier
@@ -248,10 +251,10 @@ private fun FloatingFilePicker(
                         creating = true
                     }, enabled = !busy)
                 }
-                if (!landscape) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { controls() }
+                if (!twoPane) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { controls() }
                 val files = entries?.getOrNull()
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (landscape) LazyColumn(Modifier.widthIn(max = 180.dp)) {
+                if (twoPane) LazyColumn(Modifier.widthIn(max = 180.dp)) {
                     item { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { controls() } }
                 }
                 LazyColumn(Modifier.weight(1f).fillMaxHeight()) {

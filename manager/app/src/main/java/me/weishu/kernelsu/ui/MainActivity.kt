@@ -99,6 +99,7 @@ import me.weishu.kernelsu.ui.navigation3.rememberNavigator
 import me.weishu.kernelsu.ui.screen.about.AboutScreen
 import me.weishu.kernelsu.ui.screen.appprofile.AppProfileScreen
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceIconScreen
+import me.weishu.kernelsu.ui.screen.appearance.ThemeLibraryScreen
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceTextScreen
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 import me.weishu.kernelsu.ui.screen.appearance.AppBackground
@@ -292,6 +293,10 @@ class MainActivity : ComponentActivity() {
                             entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { ColorPaletteScreen(homeViewModel) }
                             entry<Route.AppearanceText>(swipeDismiss = swipeDismiss) { AppearanceTextScreen() }
                             entry<Route.AppearanceIcons>(swipeDismiss = swipeDismiss) { AppearanceIconScreen() }
+                            entry<Route.ThemeLibrary>(swipeDismiss = swipeDismiss) {
+                                val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
+                                ThemeLibraryScreen(homeState)
+                            }
                             entry<Route.AppProfileTemplate>(swipeDismiss = swipeDismiss) { AppProfileTemplateScreen() }
                             entry<Route.TemplateEditor>(swipeDismiss = swipeDismiss) { key -> TemplateEditorScreen(key.template, key.readOnly) }
                             entry<Route.AppProfile>(swipeDismiss = swipeDismiss) { key -> AppProfileScreen(key.uid) }

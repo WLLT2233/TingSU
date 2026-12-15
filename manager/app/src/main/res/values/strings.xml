@@ -382,4 +382,21 @@
     <string name="script_param_below_min">Must be at least %d</string>
     <string name="script_param_above_max">Must be at most %d</string>
     <string name="script_param_invalid">Invalid value</string>
+    <string name="theme_library">Theme library</string>
+    <string name="theme_library_summary">Save multiple themes, preview them live and share portable theme packs.</string>
+    <string name="theme_save">Save current theme</string>
+    <string name="theme_import">Import</string>
+    <string name="theme_export">Export</string>
+    <string name="theme_share">Share</string>
+    <string name="theme_apply">Apply</string>
+    <string name="theme_remove">Delete</string>
+    <string name="theme_preview">Previewing</string>
+    <string name="theme_empty">No saved themes. Save the current appearance or import a theme pack.</string>
+    <string name="theme_apply_confirm">Apply “%1$s” and replace the current appearance?</string>
+    <string name="theme_remove_confirm">Delete “%1$s” from this library? The current appearance will not change.</string>
+    <string name="theme_applied">Theme applied.</string>
+    <string name="theme_saved">Saved to the theme library.</string>
+    <string name="theme_exported">Theme exported.</string>
+    <string name="theme_name_invalid">Enter a name with 1–64 characters.</string>
+    <string name="theme_operation_failed">Could not complete the operation. Check the theme pack and available storage.</string>
 </resources>

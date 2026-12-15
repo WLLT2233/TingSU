@@ -70,6 +70,7 @@ import me.weishu.kernelsu.ui.util.ownerNameForUid
 import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
 import me.weishu.kernelsu.ui.util.rememberTopBarOverlap
 import me.weishu.kernelsu.ui.util.shouldShowSplitPane
+import me.weishu.kernelsu.ui.util.readableListWidth
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import me.weishu.kernelsu.ui.util.verticalOnly
 import me.weishu.kernelsu.ui.util.withContentPadding
@@ -248,6 +249,7 @@ fun SuperUserPagerMiuix(
                 LazyColumn(
                     state = lazyListState,
                     modifier = Modifier
+                        .readableListWidth()
                         .fillMaxHeight()
                         .scrollEndHaptic()
                         .overScrollTopAppBar(scrollBehavior)
@@ -313,7 +315,7 @@ fun SuperUserPagerMiuix(
                         state = searchListState,
                         contentPadding = searchPadding,
                         overscrollEffect = null,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.readableListWidth().fillMaxSize(),
                     ) {
                         item {
                             Spacer(Modifier.height(6.dp))
@@ -355,7 +357,7 @@ fun SuperUserPagerMiuix(
                 state = searchListState,
                 contentPadding = searchPadding,
                 overscrollEffect = null,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.readableListWidth().fillMaxSize(),
             ) {
                 item {
                     Spacer(Modifier.height(6.dp))

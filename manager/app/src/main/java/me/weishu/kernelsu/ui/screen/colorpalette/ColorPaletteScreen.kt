@@ -3,6 +3,7 @@ package me.weishu.kernelsu.ui.screen.colorpalette
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -23,6 +24,10 @@ fun ColorPaletteScreen(homeViewModel: HomeViewModel) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val viewModel = viewModel<SettingsViewModel>()
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val currentPaletteStyle = try {

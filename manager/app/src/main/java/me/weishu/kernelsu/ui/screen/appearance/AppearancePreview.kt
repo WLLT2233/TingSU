@@ -86,10 +86,10 @@ internal fun AppearanceImage(
 
 @Composable
 internal fun rememberAppearanceBitmap(filename: String?): ImageBitmap? = key(filename) {
-    val context = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(null, filename, context) {
-        if (filename != null) value = withContext(Dispatchers.IO) {
-            BitmapFactory.decodeFile(appearanceImage(context, filename).absolutePath)?.asImageBitmap()
+    val file = filename?.let { themeImageFile(it) }
+    val bitmap by produceState<ImageBitmap?>(null, file) {
+        if (file != null) value = withContext(Dispatchers.IO) {
+            BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
         }
     }
     bitmap
@@ -97,7 +97,7 @@ internal fun rememberAppearanceBitmap(filename: String?): ImageBitmap? = key(fil
 
 @Composable
 internal fun StatusStickerLayer(content: @Composable BoxScope.() -> Unit) {
-    val prefs = AppearancePreferences.get(LocalContext.current)
+    val prefs = currentAppearance()
     val artwork = prefs.stickers.mapNotNull { sticker ->
         key(sticker.filename) { rememberAppearanceBitmap(sticker.filename)?.let { sticker to it } }
     }
@@ -176,7 +176,7 @@ internal fun AppearancePreview(state: HomeUiState, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun HomeAppearanceDetails(state: HomeUiState, modifier: Modifier) {
+internal fun HomeAppearanceDetails(state: HomeUiState, modifier: Modifier) {
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))) {
         AppBackground {
             HomeDashboard(state, actions = null,

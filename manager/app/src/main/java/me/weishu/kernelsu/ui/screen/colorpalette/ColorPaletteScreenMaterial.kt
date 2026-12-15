@@ -57,6 +57,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.rememberTopAppBarState
@@ -92,7 +93,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceControls
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceAdaptiveLayout
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreview
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceSection
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceTabs
@@ -127,6 +130,9 @@ fun ColorPaletteScreenMaterial(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     var section by rememberSaveable { mutableStateOf(AppearanceSection.Colors) }
+    val preview: (@Composable () -> Unit)? = if (section == AppearanceSection.Colors || section == AppearanceSection.Home) {
+        { AppearancePreview(homeState) }
+    } else null
     val uiState = state.uiState
     val currentColorMode = state.currentColorMode
     val currentKeyColor = uiState.keyColor
@@ -137,7 +143,12 @@ fun ColorPaletteScreenMaterial(
 
     ExpressiveScaffold(
         topBar = {
-            LargeFlexibleTopAppBar(
+            if (isLandscapeWindow()) TopAppBar(
+                title = { Text(appearanceLabel(R.string.settings_theme)) },
+                navigationIcon = { TopBarBackButton(onClick = actions.onBack) },
+                colors = expressiveTopAppBarColors(),
+                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+            ) else LargeFlexibleTopAppBar(
                 navigationIcon = {
                     TopBarBackButton(onClick = actions.onBack)
                 },
@@ -178,318 +189,319 @@ fun ColorPaletteScreenMaterial(
             }
         }
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            verticalArrangement = Arrangement.spacedBy(13.dp)
-        ) {
-            item { Column(Modifier.padding(horizontal = 16.dp)) { AppearanceTabs(section) { section = it } } }
-            if (section == AppearanceSection.Colors || section == AppearanceSection.Home) item {
-                AppearancePreview(homeState, Modifier.padding(horizontal = 16.dp))
-            }
-            if (section == AppearanceSection.Labels || section == AppearanceSection.Home) item {
-                AppearanceControls(section, homeState, Modifier.padding(horizontal = 16.dp))
-            }
-            if (section == AppearanceSection.Colors) item { ThemePreviewCard() }
+        AppearanceAdaptiveLayout(Modifier.fillMaxSize().padding(paddingValues), preview) { inlinePreview ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
+            ) {
+                item { Column(Modifier.padding(horizontal = 16.dp)) { AppearanceTabs(section) { section = it } } }
+                if (inlinePreview && preview != null) item {
+                    AppearancePreview(homeState, Modifier.padding(horizontal = 16.dp))
+                }
+                if (section == AppearanceSection.Labels || section == AppearanceSection.Home) item {
+                    AppearanceControls(section, homeState, Modifier.padding(horizontal = 16.dp))
+                }
+                if (section == AppearanceSection.Colors) item { ThemePreviewCard() }
 
-            if (section == AppearanceSection.Colors) item {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    item(key = 0) {
-                        ColorButtonMaterial(
-                            palette = swatches[0],
-                            isSelected = currentKeyColor == 0,
-                            onClick = {
-                                actions.onSetKeyColor(0)
-                            }
-                        )
-                    }
+                if (section == AppearanceSection.Colors) item {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        item(key = 0) {
+                            ColorButtonMaterial(
+                                palette = swatches[0],
+                                isSelected = currentKeyColor == 0,
+                                onClick = {
+                                    actions.onSetKeyColor(0)
+                                }
+                            )
+                        }
 
-                    items(keyColorOptions, key = { it }) { color ->
-                        ColorButtonMaterial(
-                            palette = swatches[color],
-                            isSelected = currentKeyColor == color,
-                            onClick = {
-                                actions.onSetKeyColor(color)
-                            }
-                        )
+                        items(keyColorOptions, key = { it }) { color ->
+                            ColorButtonMaterial(
+                                palette = swatches[color],
+                                isSelected = currentKeyColor == color,
+                                onClick = {
+                                    actions.onSetKeyColor(color)
+                                }
+                            )
+                        }
                     }
                 }
-            }
 
-            if (section == AppearanceSection.Colors) item {
-                val options = listOf(
-                    listOf(ColorMode.SYSTEM) to stringResource(R.string.settings_theme_mode_system),
-                    listOf(ColorMode.LIGHT) to stringResource(R.string.settings_theme_mode_light),
-                    listOf(ColorMode.DARK) to stringResource(R.string.settings_theme_mode_dark),
-                    listOf(ColorMode.DARK_AMOLED) to stringResource(R.string.settings_theme_mode_dark)
-                )
+                if (section == AppearanceSection.Colors) item {
+                    val options = listOf(
+                        listOf(ColorMode.SYSTEM) to stringResource(R.string.settings_theme_mode_system),
+                        listOf(ColorMode.LIGHT) to stringResource(R.string.settings_theme_mode_light),
+                        listOf(ColorMode.DARK) to stringResource(R.string.settings_theme_mode_dark),
+                        listOf(ColorMode.DARK_AMOLED) to stringResource(R.string.settings_theme_mode_dark)
+                    )
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    options.chunked(4).forEach { rowOptions ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
-                        ) {
-                            rowOptions.forEachIndexed { index, [modes, label] ->
-                                ExpressiveToggleButton(
-                                    checked = currentColorMode in modes,
-                                    onCheckedChange = {
-                                        if (it) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                            actions.onSetColorMode(modes.first())
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .semantics { role = Role.RadioButton },
-                                    shapes = when (index) {
-                                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                        rowOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                    },
-                                ) {
-                                    Icon(
-                                        imageVector = when (modes.first()) {
-                                            ColorMode.SYSTEM -> Icons.Filled.Brightness4
-                                            ColorMode.LIGHT -> Icons.Filled.Brightness7
-                                            ColorMode.DARK -> Icons.Filled.Brightness3
-                                            ColorMode.DARK_AMOLED -> Icons.Filled.Brightness1
-                                            else -> Icons.Filled.Brightness4
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        options.chunked(4).forEach { rowOptions ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+                            ) {
+                                rowOptions.forEachIndexed { index, [modes, label] ->
+                                    ExpressiveToggleButton(
+                                        checked = currentColorMode in modes,
+                                        onCheckedChange = {
+                                            if (it) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                                actions.onSetColorMode(modes.first())
+                                            }
                                         },
-                                        contentDescription = label
-                                    )
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .semantics { role = Role.RadioButton },
+                                        shapes = when (index) {
+                                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                            rowOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                        },
+                                    ) {
+                                        Icon(
+                                            imageVector = when (modes.first()) {
+                                                ColorMode.SYSTEM -> Icons.Filled.Brightness4
+                                                ColorMode.LIGHT -> Icons.Filled.Brightness7
+                                                ColorMode.DARK -> Icons.Filled.Brightness3
+                                                ColorMode.DARK_AMOLED -> Icons.Filled.Brightness1
+                                                else -> Icons.Filled.Brightness4
+                                            },
+                                            contentDescription = label
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            if (section == AppearanceSection.Colors) item {
-                SegmentedColumn(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    content = listOf(
-                        {
-                            val styles = PaletteStyle.entries
-                            SegmentedDropdownItem(
-                                icon = Icons.Rounded.Style,
-                                title = stringResource(R.string.settings_color_style),
-                                items = styles.map { it.name },
-                                selectedIndex = styles.indexOf(colorStyle),
-                                onItemSelected = { index ->
-                                    actions.onSetColorStyle(styles[index].name)
-                                }
-                            )
-                        },
-                        {
-                            val isCmf = colorStyle == PaletteStyle.Cmf
-                            val specs = if (isCmf) listOf(ColorSpec.SpecVersion.SPEC_2026)
-                            else ColorSpec.SpecVersion.entries.filter { it != ColorSpec.SpecVersion.SPEC_2026 }
-                            SegmentedDropdownItem(
-                                icon = Icons.Rounded.DesignServices,
-                                title = stringResource(R.string.settings_color_spec),
-                                items = specs.map { it.name },
-                                selectedIndex = specs.indexOf(colorSpec).coerceAtLeast(0),
-                                enabled = !isCmf,
-                                onItemSelected = { index ->
-                                    actions.onSetColorSpec(specs[index].name)
-                                }
-                            )
-                        }
+                if (section == AppearanceSection.Colors) item {
+                    SegmentedColumn(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        content = listOf(
+                            {
+                                val styles = PaletteStyle.entries
+                                SegmentedDropdownItem(
+                                    icon = Icons.Rounded.Style,
+                                    title = stringResource(R.string.settings_color_style),
+                                    items = styles.map { it.name },
+                                    selectedIndex = styles.indexOf(colorStyle),
+                                    onItemSelected = { index ->
+                                        actions.onSetColorStyle(styles[index].name)
+                                    }
+                                )
+                            },
+                            {
+                                val isCmf = colorStyle == PaletteStyle.Cmf
+                                val specs = if (isCmf) listOf(ColorSpec.SpecVersion.SPEC_2026)
+                                else ColorSpec.SpecVersion.entries.filter { it != ColorSpec.SpecVersion.SPEC_2026 }
+                                SegmentedDropdownItem(
+                                    icon = Icons.Rounded.DesignServices,
+                                    title = stringResource(R.string.settings_color_spec),
+                                    items = specs.map { it.name },
+                                    selectedIndex = specs.indexOf(colorSpec).coerceAtLeast(0),
+                                    enabled = !isCmf,
+                                    onItemSelected = { index ->
+                                        actions.onSetColorSpec(specs[index].name)
+                                    }
+                                )
+                            }
+                        )
                     )
-                )
-            }
+                }
 
-            if (section == AppearanceSection.Navigation) item {
-                SegmentedColumn(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    content = listOf(
-                        {
-                            SegmentedSwitchItem(
-                                icon = Icons.Rounded.Pin,
-                                title = appearanceLabel(R.string.settings_navigation_badge),
-                                summary = stringResource(id = R.string.settings_navigation_badge_summary),
-                                checked = uiState.enableNavigationBadge,
-                                onCheckedChange = actions.onSetEnableNavigationBadge
-                            )
-                        }
-                    )
-                )
-            }
-
-            if (section == AppearanceSection.Navigation && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                item {
+                if (section == AppearanceSection.Navigation) item {
                     SegmentedColumn(
                         modifier = Modifier.padding(horizontal = 16.dp),
                         content = listOf(
                             {
                                 SegmentedSwitchItem(
-                                    icon = Icons.AutoMirrored.Rounded.MenuOpen,
-                                    title = appearanceLabel(R.string.settings_enable_predictive_back),
-                                    summary = stringResource(id = R.string.settings_enable_predictive_back_summary),
-                                    checked = uiState.enablePredictiveBack,
-                                    onCheckedChange = actions.onSetEnablePredictiveBack
+                                    icon = Icons.Rounded.Pin,
+                                    title = appearanceLabel(R.string.settings_navigation_badge),
+                                    summary = stringResource(id = R.string.settings_navigation_badge_summary),
+                                    checked = uiState.enableNavigationBadge,
+                                    onCheckedChange = actions.onSetEnableNavigationBadge
                                 )
                             }
                         )
                     )
                 }
-            }
 
-            if (section == AppearanceSection.Navigation) item {
-                SegmentedColumn(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    content = listOf(
-                        {
-                            SegmentedSwitchItem(
-                                icon = Icons.Rounded.Swipe,
-                                title = appearanceLabel(R.string.settings_enable_swipe_dismiss),
-                                summary = stringResource(id = R.string.settings_enable_swipe_dismiss_summary),
-                                checked = uiState.enableSwipeDismiss,
-                                onCheckedChange = actions.onSetEnableSwipeDismiss,
+                if (section == AppearanceSection.Navigation && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    item {
+                        SegmentedColumn(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            content = listOf(
+                                {
+                                    SegmentedSwitchItem(
+                                        icon = Icons.AutoMirrored.Rounded.MenuOpen,
+                                        title = appearanceLabel(R.string.settings_enable_predictive_back),
+                                        summary = stringResource(id = R.string.settings_enable_predictive_back_summary),
+                                        checked = uiState.enablePredictiveBack,
+                                        onCheckedChange = actions.onSetEnablePredictiveBack
+                                    )
+                                }
                             )
-                        },
-                        {
-                            SegmentedDropdownItem(
-                                icon = Icons.Rounded.ViewCarousel,
-                                title = stringResource(id = R.string.settings_pager_gesture_mode),
-                                items = listOf(
-                                    stringResource(id = R.string.settings_pager_gesture_native),
-                                    stringResource(id = R.string.settings_pager_gesture_cross_axis),
-                                ),
-                                selectedIndex = uiState.pagerInterceptionMode,
-                                onItemSelected = actions.onSetPagerInterceptionMode,
-                            )
-                        },
-                    ),
-                )
-            }
-
-            if (section == AppearanceSection.Interface) item(key = "startup") {
-                AppearancePanel(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    StartupAnimationSetting()
-                }
-            }
-            if (section == AppearanceSection.Interface) item {
-                TonalCard(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    val sliderState = rememberSliderState(
-                        value = uiState.pageScale,
-                        trackRange = 0.8f..1.1f
-                    )
-
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Rounded.AspectRatio,
-                                contentDescription = appearanceLabel(R.string.settings_page_scale),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = appearanceLabel(R.string.settings_page_scale),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = stringResource(id = R.string.settings_page_scale_summary),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Text(
-                                text = "${(sliderState.value * 100).toInt()}%",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Slider(
-                            state = sliderState,
-                            onValueChange = { sliderState.value = it },
-                            onValueChangeFinished = { actions.onSetPageScale(sliderState.value) },
-                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
-            }
 
-            if (section == AppearanceSection.Details) item {
-                TonalCard(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    val sliderState = rememberSliderState(
-                        value = uiState.moduleDescriptionMaxLines.toFloat(),
-                        steps = 3,
-                        trackRange = 1f..5f
-                    )
-
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Rounded.Description,
-                                contentDescription = stringResource(id = R.string.settings_module_description_max_lines),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.settings_module_description_max_lines),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                if (section == AppearanceSection.Navigation) item {
+                    SegmentedColumn(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        content = listOf(
+                            {
+                                SegmentedSwitchItem(
+                                    icon = Icons.Rounded.Swipe,
+                                    title = appearanceLabel(R.string.settings_enable_swipe_dismiss),
+                                    summary = stringResource(id = R.string.settings_enable_swipe_dismiss_summary),
+                                    checked = uiState.enableSwipeDismiss,
+                                    onCheckedChange = actions.onSetEnableSwipeDismiss,
                                 )
-                                Text(
-                                    text = stringResource(id = R.string.settings_module_description_max_lines_summary),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Text(
-                                text = "${sliderState.value.roundToInt()} " + stringResource(R.string.unit_lines),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Slider(
-                            state = sliderState,
-                            onValueChange = { sliderState.value = it },
-                            onValueChangeFinished = {
-                                actions.onSetModuleDescriptionMaxLines(sliderState.value.roundToInt())
                             },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                            {
+                                SegmentedDropdownItem(
+                                    icon = Icons.Rounded.ViewCarousel,
+                                    title = stringResource(id = R.string.settings_pager_gesture_mode),
+                                    items = listOf(
+                                        stringResource(id = R.string.settings_pager_gesture_native),
+                                        stringResource(id = R.string.settings_pager_gesture_cross_axis),
+                                    ),
+                                    selectedIndex = uiState.pagerInterceptionMode,
+                                    onItemSelected = actions.onSetPagerInterceptionMode,
+                                )
+                            },
+                        ),
+                    )
+                }
+
+                if (section == AppearanceSection.Interface) item(key = "startup") {
+                    AppearancePanel(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        StartupAnimationSetting()
                     }
                 }
-            }
+                if (section == AppearanceSection.Interface) item {
+                    TonalCard(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        val sliderState = rememberSliderState(
+                            value = uiState.pageScale,
+                            trackRange = 0.8f..1.1f
+                        )
 
-            item {
-                Spacer(modifier = Modifier.height(16.dp + navBars.calculateBottomPadding() + captionBar.calculateBottomPadding()))
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Rounded.AspectRatio,
+                                    contentDescription = appearanceLabel(R.string.settings_page_scale),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = appearanceLabel(R.string.settings_page_scale),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = stringResource(id = R.string.settings_page_scale_summary),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = "${(sliderState.value * 100).toInt()}%",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Slider(
+                                state = sliderState,
+                                onValueChange = { sliderState.value = it },
+                                onValueChangeFinished = { actions.onSetPageScale(sliderState.value) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+
+                if (section == AppearanceSection.Details) item {
+                    TonalCard(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        val sliderState = rememberSliderState(
+                            value = uiState.moduleDescriptionMaxLines.toFloat(),
+                            steps = 3,
+                            trackRange = 1f..5f
+                        )
+
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Description,
+                                    contentDescription = stringResource(id = R.string.settings_module_description_max_lines),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_module_description_max_lines),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = stringResource(id = R.string.settings_module_description_max_lines_summary),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = "${sliderState.value.roundToInt()} " + stringResource(R.string.unit_lines),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Slider(
+                                state = sliderState,
+                                onValueChange = { sliderState.value = it },
+                                onValueChangeFinished = {
+                                    actions.onSetModuleDescriptionMaxLines(sliderState.value.roundToInt())
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Spacer(modifier = Modifier.height(16.dp + navBars.calculateBottomPadding() + captionBar.calculateBottomPadding()))
+                }
             }
         }
     }

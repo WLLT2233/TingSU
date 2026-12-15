@@ -376,4 +376,21 @@
     <string name="script_param_below_min">不能小于 %d</string>
     <string name="script_param_above_max">不能大于 %d</string>
     <string name="script_param_invalid">无效的值</string>
+    <string name="theme_library">主题库</string>
+    <string name="theme_library_summary">保存多套主题、实时预览，并分享可导入的主题包。</string>
+    <string name="theme_save">保存当前主题</string>
+    <string name="theme_import">导入主题</string>
+    <string name="theme_export">导出</string>
+    <string name="theme_share">分享</string>
+    <string name="theme_apply">应用</string>
+    <string name="theme_remove">删除</string>
+    <string name="theme_preview">正在预览</string>
+    <string name="theme_empty">还没有主题。可以保存当前外观，或导入主题包。</string>
+    <string name="theme_apply_confirm">应用「%1$s」并替换当前外观？</string>
+    <string name="theme_remove_confirm">从主题库删除「%1$s」？当前外观不会改变。</string>
+    <string name="theme_applied">主题已应用。</string>
+    <string name="theme_saved">已保存到主题库。</string>
+    <string name="theme_exported">主题已导出。</string>
+    <string name="theme_name_invalid">请输入 1–64 个字符的名称。</string>
+    <string name="theme_operation_failed">操作失败，请检查主题包格式、文件大小和可用空间。</string>
 </resources>

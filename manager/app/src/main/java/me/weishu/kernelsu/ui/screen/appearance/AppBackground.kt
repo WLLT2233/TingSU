@@ -40,13 +40,15 @@ import kotlin.math.roundToInt
 internal val LocalHasWallpaper = staticCompositionLocalOf { false }
 internal val LocalWallpaperBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 internal val LocalCouiWallpaperBackdrop = staticCompositionLocalOf<CouiLayerBackdrop?> { null }
+internal val LocalWallpaperOrientation = staticCompositionLocalOf<WallpaperOrientation?> { null }
 
 @Composable
 internal fun hasAppWallpaper(): Boolean = LocalHasWallpaper.current
 
 @Composable
 internal fun currentWallpaperOrientation(): WallpaperOrientation =
-    if (isLandscapeWindow()) WallpaperOrientation.Landscape else WallpaperOrientation.Portrait
+    LocalWallpaperOrientation.current ?:
+        if (isLandscapeWindow()) WallpaperOrientation.Landscape else WallpaperOrientation.Portrait
 
 @Composable
 internal fun appPageColor(default: Color = appBackgroundColor()): Color =
@@ -55,7 +57,7 @@ internal fun appPageColor(default: Color = appBackgroundColor()): Color =
 @Composable
 internal fun wallpaperBarColor(default: Color, bottom: Boolean = false): Color {
     if (!LocalHasWallpaper.current) return default
-    val prefs = AppearancePreferences.get(LocalContext.current)
+    val prefs = currentAppearance()
     return default.copy(alpha = if (bottom) prefs.wallpaperBottomTint else prefs.wallpaperTopTint)
 }
 
@@ -106,7 +108,7 @@ internal fun appBackgroundColor(): Color = when (LocalUiStyle.current) {
 
 @Composable
 internal fun AppBackground(contentModifier: Modifier = Modifier, content: @Composable (hasWallpaper: Boolean) -> Unit) {
-    val prefs = AppearancePreferences.get(LocalContext.current)
+    val prefs = currentAppearance()
     val orientation = currentWallpaperOrientation()
     val wallpaper = prefs.activeWallpaper(orientation)
     val bitmap = rememberAppearanceBitmap(wallpaper.filename)
@@ -117,7 +119,6 @@ internal fun AppBackground(contentModifier: Modifier = Modifier, content: @Compo
         rememberLayerBackdrop()
     } else null
     val couiWallpaperBackdrop = if (bitmap != null && style == UiStyle.Coui &&
-        orientation == WallpaperOrientation.Portrait &&
         LocalEnableFloatingBottomBar.current && LocalEnableBlur.current && isCouiShaderSupported()
     ) {
         rememberCouiLayerBackdrop()

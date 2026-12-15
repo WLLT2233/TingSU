@@ -4,6 +4,8 @@ import android.os.Build
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +17,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
@@ -57,6 +61,7 @@ import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
 import me.weishu.kernelsu.ui.screen.home.HomeUiState
 import me.weishu.kernelsu.ui.util.LocalPageBackdrop
+import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
@@ -73,6 +78,11 @@ internal enum class AppearanceSection(@param:StringRes val label: Int) {
 @Composable
 internal fun AppearanceTabs(selected: AppearanceSection, onSelect: (AppearanceSection) -> Unit) {
     val style = LocalUiStyle.current
+    val navigator = LocalNavigator.current
+    AppearancePanel(Modifier.fillMaxWidth()) {
+        AppearanceChoice(stringResource(R.string.theme_library), stringResource(R.string.theme_library_summary),
+            onClick = { navigator.push(Route.ThemeLibrary) })
+    }
     if (style == UiStyle.Coui) {
         AppearancePanel(Modifier.fillMaxWidth()) {
             CouiChoicePreference(stringResource(R.string.appearance_section), summary = null,
@@ -272,6 +282,7 @@ internal fun AppearancePage(
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     overlay: @Composable () -> Unit = {},
     onBack: (() -> Unit)? = null,
+    widePreview: (@Composable () -> Unit)? = null,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
     val navigator = LocalNavigator.current
@@ -281,12 +292,16 @@ internal fun AppearancePage(
         }
     }
     val page = @Composable { padding: androidx.compose.foundation.layout.PaddingValues ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content,
-        )
+        AppearanceAdaptiveLayout(Modifier.fillMaxSize().padding(padding), widePreview) { inline ->
+            LazyColumn(
+                Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (inline && widePreview != null) item("inline-preview") { widePreview() }
+                content()
+            }
+        }
     }
     when (LocalUiStyle.current) {
         UiStyle.Coui -> CouiScaffold(
@@ -311,6 +326,27 @@ internal fun AppearancePage(
         )
     }
     overlay()
+}
+
+@Composable
+internal fun AppearanceAdaptiveLayout(
+    modifier: Modifier,
+    preview: (@Composable () -> Unit)?,
+    content: @Composable (inlinePreview: Boolean) -> Unit,
+) {
+    val landscape = isLandscapeWindow()
+    BoxWithConstraints(modifier) {
+        val split = preview != null && maxHeight >= 200.dp && maxWidth >= (if (landscape) 620.dp else 780.dp)
+        if (split) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(0.55f).fillMaxSize()) { content(false) }
+                Column(Modifier.weight(0.45f).fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(start = 4.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) { preview() }
+            }
+        } else {
+            content(true)
+        }
+    }
 }
 
 @Composable

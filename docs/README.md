@@ -9,8 +9,10 @@ TingSu is an Android root manager based on [KernelSU](https://github.com/tiann/K
 ## Manager
 
 - Manage superuser access, app profiles, modules, and metamodules.
-- Choose Miuix, COUI, or Material. Miuix is the default. In landscape, move navigation between the side and top.
+- Choose Miuix, COUI, or Material. Miuix is the default. In landscape, move navigation between the side, top, and bottom. Wider windows show appearance controls alongside the live preview and modules in two columns.
 - Set separate portrait and landscape wallpapers with crop, blur, brightness, contrast, and saturation. Customize the home layout, cards, stickers, title image, labels, and app font.
+- Open Settings → Theme → Theme library to save, preview, and switch between themes, or import, export, and share `.tingsutheme` packs. Packs contain supported appearance options and artwork, not root grants, modules, or font files.
+- Module authors can set a local card background in `module.prop`, for example `banner=assets/cover.webp`. PNG, JPEG, and WebP images must be inside the module; missing or invalid images fall back to the plain card.
 
 ## Downloads and compatibility
 

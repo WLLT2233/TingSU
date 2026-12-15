@@ -5,11 +5,16 @@ import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 
 internal fun isLandscapeWindow(width: Int, height: Int): Boolean = height > 0 && width > height
 
@@ -18,6 +23,9 @@ internal fun isLandscapeWindow(): Boolean {
     val size = LocalWindowInfo.current.containerSize
     return isLandscapeWindow(size.width, size.height)
 }
+
+internal fun Modifier.readableListWidth(): Modifier =
+    fillMaxWidth().wrapContentWidth().widthIn(max = 760.dp).fillMaxWidth()
 
 @Composable
 fun shouldShowSplitPane(): Boolean {

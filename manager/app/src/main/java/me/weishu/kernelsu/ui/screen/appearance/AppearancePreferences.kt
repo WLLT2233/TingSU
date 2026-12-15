@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import org.json.JSONArray
@@ -26,71 +27,74 @@ internal data class StatusSticker(
     val cornerPercent: Int = 22,
 )
 
-internal class AppearancePreferences private constructor(context: Context) {
-    private val prefs = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
+internal class AppearancePreferences private constructor(
+    context: Context,
+    private val prefs: android.content.SharedPreferences = context.getSharedPreferences("appearance", Context.MODE_PRIVATE),
+    private val initial: ThemeValues = ThemeValues(prefs.all),
+) {
     val font by lazy { AppearanceFont(context) }
     private val labels = mutableStateMapOf<String, String>().apply {
-        prefs.all.forEach { (key, value) -> if (key.startsWith("label_") && value is String) put(key, value) }
+        initial.all.forEach { (key, value) -> if (key.startsWith("label_") && value is String) put(key, value) }
     }
     var homeDisplay by mutableStateOf(readHomeDisplay(
-        prefs.getStringSet("home_display_items", null),
-        prefs.getBoolean("complete_status", true),
+        initial.getStringSet("home_display_items", null),
+        initial.getBoolean("complete_status", true),
     ))
         private set
     private var portraitWallpaper by mutableStateOf(readWallpaper(WallpaperOrientation.Portrait))
     private var landscapeWallpaper by mutableStateOf(readWallpaper(WallpaperOrientation.Landscape))
-    var homeBackgroundStrength by mutableStateOf(prefs.getInt("home_background_strength", 60).coerceIn(10, 100) / 100f)
+    var homeBackgroundStrength by mutableStateOf(initial.getInt("home_background_strength", 60).coerceIn(10, 100) / 100f)
         private set
-    var wallpaperBlur by mutableStateOf(prefs.getInt("wallpaper_blur", 0).coerceIn(0, 40).toFloat())
+    var wallpaperBlur by mutableStateOf(initial.getInt("wallpaper_blur", 0).coerceIn(0, 40).toFloat())
         private set
     var wallpaperColors by mutableStateOf(WallpaperColorAdjustments(
-        brightness = prefs.getInt("wallpaper_brightness", 0).coerceIn(-50, 50),
-        contrast = prefs.getInt("wallpaper_contrast", 100).coerceIn(50, 150),
-        saturation = prefs.getInt("wallpaper_saturation", 100).coerceIn(0, 200),
+        brightness = initial.getInt("wallpaper_brightness", 0).coerceIn(-50, 50),
+        contrast = initial.getInt("wallpaper_contrast", 100).coerceIn(50, 150),
+        saturation = initial.getInt("wallpaper_saturation", 100).coerceIn(0, 200),
     ))
         private set
-    var wallpaperTopTint by mutableStateOf(prefs.getInt("wallpaper_top_tint", 35).coerceIn(0, 100) / 100f)
+    var wallpaperTopTint by mutableStateOf(initial.getInt("wallpaper_top_tint", 35).coerceIn(0, 100) / 100f)
         private set
-    var wallpaperBottomTint by mutableStateOf(prefs.getInt("wallpaper_bottom_tint", 45).coerceIn(0, 100) / 100f)
+    var wallpaperBottomTint by mutableStateOf(initial.getInt("wallpaper_bottom_tint", 45).coerceIn(0, 100) / 100f)
         private set
-    var compactHome by mutableStateOf(prefs.getBoolean("home_compact", false))
+    var compactHome by mutableStateOf(initial.getBoolean("home_compact", false))
         private set
-    var homeLayout by mutableStateOf(HomeLayout.fromToken(prefs.getString("home_layout_style", null)))
+    var homeLayout by mutableStateOf(HomeLayout.fromToken(initial.getString("home_layout_style", null)))
         private set
-    var customHomeCards by mutableStateOf(CustomHomeCard.restore(prefs.getString("home_custom_order", null)))
+    var customHomeCards by mutableStateOf(CustomHomeCard.restore(initial.getString("home_custom_order", null)))
         private set
-    var customHomeColumns by mutableStateOf(prefs.getBoolean("home_custom_two_columns", true))
+    var customHomeColumns by mutableStateOf(initial.getBoolean("home_custom_two_columns", true))
         private set
-    var statusBackground by mutableStateOf(prefs.getString("home_status_background", null)?.takeIf(::isAppearanceImageName))
+    var statusBackground by mutableStateOf(initial.getString("home_status_background", null)?.takeIf(::isAppearanceImageName))
         private set
-    var statusBackgroundDim by mutableStateOf(prefs.getFloat("home_status_background_dim", 0.45f).finiteIn(0.25f, 0.85f, 0.45f))
+    var statusBackgroundDim by mutableStateOf(initial.getFloat("home_status_background_dim", 0.45f).finiteIn(0.25f, 0.85f, 0.45f))
         private set
     var homeTitleImage by mutableStateOf(HomeTitleImage(
-        filename = prefs.getString("home_title_image", null)?.takeIf(::isAppearanceImageName),
-        enabled = prefs.getBoolean("home_title_image_enabled", false),
-        dayOpacity = prefs.getFloat("home_title_day_alpha", 1f).finiteIn(0f, 1f, 1f),
-        nightOpacity = prefs.getFloat("home_title_night_alpha", 1f).finiteIn(0f, 1f, 1f),
-        dim = prefs.getFloat("home_title_dim", 0f).finiteIn(0f, 1f, 0f),
-        offset = prefs.getFloat("home_title_offset", 0f).finiteIn(-200f, 200f, 0f),
+        filename = initial.getString("home_title_image", null)?.takeIf(::isAppearanceImageName),
+        enabled = initial.getBoolean("home_title_image_enabled", false),
+        dayOpacity = initial.getFloat("home_title_day_alpha", 1f).finiteIn(0f, 1f, 1f),
+        nightOpacity = initial.getFloat("home_title_night_alpha", 1f).finiteIn(0f, 1f, 1f),
+        dim = initial.getFloat("home_title_dim", 0f).finiteIn(0f, 1f, 0f),
+        offset = initial.getFloat("home_title_offset", 0f).finiteIn(-200f, 200f, 0f),
     ))
         private set
-    var hideNotices by mutableStateOf(prefs.getBoolean("hide_notices", false))
+    var hideNotices by mutableStateOf(initial.getBoolean("hide_notices", false))
         private set
     var stickers by mutableStateOf(readStickers())
         private set
-    var launcherIcon by mutableStateOf(prefs.getInt("launcher_icon", 0))
+    var launcherIcon by mutableStateOf(initial.getInt("launcher_icon", 0))
         private set
-    var startupAnimation by mutableStateOf(prefs.getBoolean("startup_animation", true))
+    var startupAnimation by mutableStateOf(initial.getBoolean("startup_animation", true))
         private set
-    var interfaceAnimation by mutableStateOf(prefs.getBoolean("interface_animation", true))
+    var interfaceAnimation by mutableStateOf(initial.getBoolean("interface_animation", true))
         private set
     internal var landscapeNavPosition by mutableStateOf(LandscapeNavPosition.restore(
-        prefs.getString("landscape_nav_position", null), prefs.getBoolean("landscape_top_navigation", false),
+        initial.getString("landscape_nav_position", null), initial.getBoolean("landscape_top_navigation", false),
     ))
         private set
-    var themedIcon by mutableStateOf(prefs.getBoolean("themed_icon", true))
+    var themedIcon by mutableStateOf(initial.getBoolean("themed_icon", true))
         private set
-    var customIcons by mutableStateOf(prefs.getStringSet("custom_icons", emptySet()).orEmpty().sorted())
+    var customIcons by mutableStateOf(initial.getStringSet("custom_icons", emptySet()).orEmpty().sorted())
         private set
 
     fun getLabel(key: String) = labels["label_$key"]
@@ -144,15 +148,15 @@ internal class AppearancePreferences private constructor(context: Context) {
     private fun readWallpaper(orientation: WallpaperOrientation): WallpaperOptions {
         val suffix = orientation.keySuffix
         return WallpaperOptions(
-            filename = prefs.getString("home_background$suffix", null)?.takeIf(::isAppearanceImageName),
-            fit = prefs.getBoolean("home_background_fit$suffix", false),
+            filename = initial.getString("home_background$suffix", null)?.takeIf(::isAppearanceImageName),
+            fit = initial.getBoolean("home_background_fit$suffix", false),
             framing = WallpaperFraming(
-                prefs.getFloat("wallpaper_zoom$suffix", 1f).coerceIn(1f, 4f),
-                prefs.getFloat("wallpaper_x$suffix", 0f).coerceIn(-1f, 1f),
-                prefs.getFloat("wallpaper_y$suffix", 0f).coerceIn(-1f, 1f),
+                initial.getFloat("wallpaper_zoom$suffix", 1f).coerceIn(1f, 4f),
+                initial.getFloat("wallpaper_x$suffix", 0f).coerceIn(-1f, 1f),
+                initial.getFloat("wallpaper_y$suffix", 0f).coerceIn(-1f, 1f),
                 WallpaperRatio.create(
-                    prefs.getInt("wallpaper_crop_width$suffix", 0),
-                    prefs.getInt("wallpaper_crop_height$suffix", 0),
+                    initial.getInt("wallpaper_crop_width$suffix", 0),
+                    initial.getInt("wallpaper_crop_height$suffix", 0),
                 ),
             ),
         )
@@ -286,15 +290,15 @@ internal class AppearancePreferences private constructor(context: Context) {
     }
 
     private fun readStickers(): List<StatusSticker> = runCatching {
-        val array = JSONArray(prefs.getString("stickers", "[]") ?: "[]")
+        val array = JSONArray(initial.getString("stickers", "[]") ?: "[]")
         (0 until minOf(array.length(), MAX_STICKERS)).mapNotNull { index ->
             val item = array.getJSONObject(index)
             val filename = item.getString("file").takeIf(::isAppearanceImageName) ?: return@mapNotNull null
             StatusSticker(filename,
-                item.getDouble("x").toFloat().coerceIn(0f, 1f),
-                item.getDouble("y").toFloat().coerceIn(0f, 1f),
-                item.getDouble("scale").toFloat().coerceIn(0.4f, 2.5f),
-                item.getDouble("angle").toFloat(),
+                item.getDouble("x").toFloat().finiteIn(0f, 1f, 0.65f),
+                item.getDouble("y").toFloat().finiteIn(0f, 1f, 0.48f),
+                item.getDouble("scale").toFloat().finiteIn(0.4f, 2.5f, 1f),
+                item.getDouble("angle").toFloat().finiteIn(-360f, 360f, 0f),
                 item.optInt("corner", 22).coerceIn(0, 50))
         }
     }.getOrDefault(emptyList())
@@ -304,9 +308,22 @@ internal class AppearancePreferences private constructor(context: Context) {
         const val MAX_CUSTOM_ICONS = 12
 
         @Volatile private var instance: AppearancePreferences? = null
+        private var revision by mutableStateOf(0)
 
-        fun get(context: Context): AppearancePreferences = instance ?: synchronized(this) {
-            instance ?: AppearancePreferences(context.applicationContext).also { instance = it }
+        // Applying a theme replaces the in-memory view of appearance settings for active screens.
+        fun reload(context: Context) = synchronized(this) {
+            instance = AppearancePreferences(context.applicationContext)
+            revision++
+        }
+
+        fun preview(context: Context, values: Map<String, Any>): AppearancePreferences =
+            AppearancePreferences(context.applicationContext, initial = ThemeValues(values))
+
+        fun get(context: Context): AppearancePreferences {
+            @Suppress("UNUSED_VARIABLE") val observeRevision = revision
+            return instance ?: synchronized(this) {
+                instance ?: AppearancePreferences(context.applicationContext).also { instance = it }
+            }
         }
     }
 }
@@ -314,10 +331,16 @@ internal class AppearancePreferences private constructor(context: Context) {
 private fun Float.finiteIn(min: Float, max: Float, fallback: Float): Float =
     if (isFinite()) coerceIn(min, max) else fallback
 
+internal val LocalThemeAppearance = staticCompositionLocalOf<AppearancePreferences?> { null }
+
+@Composable
+internal fun currentAppearance(): AppearancePreferences =
+    LocalThemeAppearance.current ?: AppearancePreferences.get(LocalContext.current)
+
 @Composable
 internal fun appearanceLabel(@StringRes id: Int): String {
     val context = LocalContext.current
     val default = stringResource(id)
     val key = context.resources.getResourceEntryName(id)
-    return AppearancePreferences.get(context).getLabel(key) ?: default
+    return currentAppearance().getLabel(key) ?: default
 }
