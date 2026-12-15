@@ -74,6 +74,12 @@
     <string name="wallpaper_top_tint">顶栏底色不透明度：%d%%</string>
     <string name="wallpaper_bottom_tint">导航栏底色不透明度：%d%%</string>
     <string name="wallpaper_portrait">竖屏壁纸</string>
+    <string name="wallpaper_online">在线壁纸</string>
+    <string name="wallpaper_online_preview">壁纸预览</string>
+    <string name="wallpaper_online_loading">正在从 LoliAPI 加载…</string>
+    <string name="wallpaper_online_failed">无法从 LoliAPI 加载壁纸。</string>
+    <string name="wallpaper_online_next">换一张</string>
+    <string name="wallpaper_online_apply">使用壁纸</string>
     <string name="wallpaper_landscape">横屏壁纸</string>
     <string name="wallpaper_landscape_fallback">未设置横屏壁纸时，沿用竖屏壁纸。</string>
     <string name="wallpaper_shared_effects">横竖屏共用效果</string>

@@ -75,7 +75,16 @@ internal fun importSticker(context: Context, uri: Uri): String? =
 internal fun importHomeBackground(context: Context, uri: Uri): String? {
     val bytes = context.contentResolver.openInputStream(uri)?.use { it.boundedBytes(MAX_ARCHIVE_BYTES) }
         ?: return null
-    val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
+    val bitmap = decodeHomeBackground(bytes)
+    try {
+        return saveHomeBackground(context, bitmap)
+    } finally {
+        bitmap.recycle()
+    }
+}
+
+internal fun decodeHomeBackground(bytes: ByteArray): Bitmap =
+    ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
         require(info.mimeType in setOf("image/png", "image/jpeg", "image/webp") && !info.isAnimated)
         val longestSide = maxOf(info.size.width, info.size.height)
         require(longestSide in 1..12000 && minOf(info.size.width, info.size.height) > 0)
@@ -86,6 +95,8 @@ internal fun importHomeBackground(context: Context, uri: Uri): String? {
         )
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
     }
+
+internal fun saveHomeBackground(context: Context, bitmap: Bitmap): String {
     val name = "${UUID.randomUUID()}.png"
     val output = appearanceImage(context, name)
     try {
@@ -95,8 +106,6 @@ internal fun importHomeBackground(context: Context, uri: Uri): String? {
     } catch (error: Exception) {
         output.delete()
         throw error
-    } finally {
-        bitmap.recycle()
     }
 }
 

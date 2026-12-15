@@ -74,6 +74,12 @@
     <string name="wallpaper_top_tint">Top bar overlay: %d%%</string>
     <string name="wallpaper_bottom_tint">Navigation bar overlay: %d%%</string>
     <string name="wallpaper_portrait">Portrait wallpaper</string>
+    <string name="wallpaper_online">Online wallpapers</string>
+    <string name="wallpaper_online_preview">Wallpaper preview</string>
+    <string name="wallpaper_online_loading">Loading from LoliAPI…</string>
+    <string name="wallpaper_online_failed">Couldn’t load a wallpaper from LoliAPI.</string>
+    <string name="wallpaper_online_next">Next image</string>
+    <string name="wallpaper_online_apply">Use wallpaper</string>
     <string name="wallpaper_landscape">Landscape wallpaper</string>
     <string name="wallpaper_landscape_fallback">Uses the portrait wallpaper until you choose a landscape image.</string>
     <string name="wallpaper_shared_effects">Shared wallpaper effects</string>

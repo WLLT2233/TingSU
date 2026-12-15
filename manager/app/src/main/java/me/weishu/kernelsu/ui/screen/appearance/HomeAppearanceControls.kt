@@ -145,19 +145,20 @@ private fun WallpaperSlotControls(prefs: AppearancePreferences, orientation: Wal
     val scope = rememberCoroutineScope()
     var importing by remember { mutableStateOf(false) }
     var cropping by rememberSaveable { mutableStateOf(false) }
+    var selectingOnline by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(
         if (orientation == WallpaperOrientation.Landscape) R.string.wallpaper_landscape else R.string.wallpaper_portrait,
     )
     val wallpaper = prefs.wallpaper(orientation)
-    val pickImage = rememberFloatingSingleFilePicker(R.string.appearance_choose_background, ImportFileType.Wallpaper) { uri ->
-        if (importing) return@rememberFloatingSingleFilePicker
+    fun startImport(loadImage: () -> String?) {
+        if (importing) return
+        importing = true
         scope.launch {
-            importing = true
             var imported: String? = null
             var committed = false
             try {
                 withContext(Dispatchers.IO) {
-                    imported = runCatching { importHomeBackground(context, uri) }.getOrNull()
+                    imported = runCatching(loadImage).getOrNull()
                 }
                 val filename = imported
                 if (filename != null) {
@@ -178,6 +179,9 @@ private fun WallpaperSlotControls(prefs: AppearancePreferences, orientation: Wal
             }
         }
     }
+    val pickImage = rememberFloatingSingleFilePicker(R.string.appearance_choose_background, ImportFileType.Wallpaper) { uri ->
+        startImport { importHomeBackground(context, uri) }
+    }
     Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         AppearanceCopy(title, title = true)
         if (orientation == WallpaperOrientation.Landscape && wallpaper.filename == null) {
@@ -190,6 +194,7 @@ private fun WallpaperSlotControls(prefs: AppearancePreferences, orientation: Wal
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AppearanceAction(stringResource(R.string.appearance_choose_background), pickImage, enabled = !importing)
+            AppearanceAction(stringResource(R.string.wallpaper_online), { selectingOnline = true }, enabled = !importing)
             if (wallpaper.filename != null) {
                 AppearanceAction(stringResource(R.string.wallpaper_crop), { cropping = true }, enabled = !importing)
                 AppearanceAction(
@@ -205,6 +210,12 @@ private fun WallpaperSlotControls(prefs: AppearancePreferences, orientation: Wal
                     },
                 )
             }
+        }
+    }
+    if (selectingOnline) {
+        OnlineWallpaperDialog(orientation, onDismiss = { selectingOnline = false }) { bitmap ->
+            selectingOnline = false
+            startImport { saveHomeBackground(context, bitmap) }
         }
     }
     if (cropping && wallpaper.filename != null) {

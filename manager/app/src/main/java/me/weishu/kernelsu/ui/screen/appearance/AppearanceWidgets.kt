@@ -147,6 +147,7 @@ internal fun AppearanceDialog(
     confirmLabel: String,
     onConfirm: () -> Unit,
     cancelLabel: String? = null,
+    confirmEnabled: Boolean = true,
     content: (@Composable () -> Unit)? = null,
 ) {
     val body: @Composable () -> Unit = {
@@ -154,7 +155,7 @@ internal fun AppearanceDialog(
                 content?.invoke()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End)) {
                     if (cancelLabel != null) AppearanceAction(cancelLabel, onDismiss)
-                    AppearanceAction(confirmLabel, onConfirm)
+                    AppearanceAction(confirmLabel, onConfirm, enabled = confirmEnabled)
                 }
             }
     }
@@ -162,7 +163,7 @@ internal fun AppearanceDialog(
         UiStyle.Coui -> CouiDialog(show = true, title = title, onDismissRequest = onDismiss) { body() }
         UiStyle.Miuix -> WindowDialog(show = true, title = title, onDismissRequest = onDismiss) { body() }
         UiStyle.Material -> AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = content,
-            confirmButton = { AppearanceAction(confirmLabel, onConfirm) },
+            confirmButton = { AppearanceAction(confirmLabel, onConfirm, enabled = confirmEnabled) },
             dismissButton = cancelLabel?.let { { AppearanceAction(it, onDismiss) } },
         )
     }
