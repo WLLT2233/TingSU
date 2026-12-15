@@ -6,8 +6,12 @@ import android.net.Uri
 import android.util.LruCache
 import android.widget.Toast
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -25,6 +29,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CancellationException
@@ -58,6 +63,7 @@ import me.weishu.kernelsu.ui.viewmodel.ModuleRepoDetailViewModel
 import me.weishu.kernelsu.ui.viewmodel.ModuleRepoViewModel
 import me.weishu.kernelsu.ui.viewmodel.ModuleViewModel
 import okhttp3.Request
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -237,6 +243,26 @@ fun formatFileSize(size: Long): String = when {
     size >= 1024L * 1024L -> String.format(Locale.ROOT, "%.1f MB", size / (1024f * 1024f))
     size >= 1024L -> String.format(Locale.ROOT, "%.0f KB", size / 1024f)
     else -> "$size B"
+}
+
+@Composable
+internal fun ReleaseSizeLabel(size: Long, modifier: Modifier = Modifier) {
+    val (background, foreground, textStyle) = when (LocalUiMode.current) {
+        UiMode.Material -> {
+            val colors = MaterialTheme.colorScheme
+            Triple(colors.primary, colors.onPrimary, MaterialTheme.typography.labelSmall)
+        }
+        UiMode.Miuix -> {
+            val colors = MiuixTheme.colorScheme
+            Triple(colors.primary, colors.onPrimary, MiuixTheme.textStyles.body2)
+        }
+    }
+    BasicText(
+        text = formatFileSize(size),
+        modifier = modifier.background(background, RoundedCornerShape(4.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        style = textStyle.copy(color = foreground, fontSize = 11.sp),
+    )
 }
 
 /** "abcdef12…34567890" for compact display; the full hash is still selectable in the info text. */

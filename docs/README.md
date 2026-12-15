@@ -13,6 +13,7 @@ TingSu is an Android root manager based on [KernelSU](https://github.com/tiann/K
 - Set separate portrait and landscape wallpapers with crop, blur, brightness, contrast, and saturation. Customize the home layout, cards, stickers, title image, labels, and app font.
 - Open Settings → Theme → Theme library to save, preview, and switch between themes, or import, export, and share `.tingsutheme` packs. Packs contain supported appearance options and artwork, not root grants, modules, or font files.
 - Module authors can set a local card background in `module.prop`, for example `banner=assets/cover.webp`. PNG, JPEG, and WebP images must be inside the module; missing or invalid images fall back to the plain card.
+- Portrait and landscape wallpaper settings each have an online gallery. Preview a random image, load another, or apply it to the selected orientation.
 - Switch to TingBridge from the home screen to start the service with granted Root, wireless debugging, or USB ADB from a computer. Give apps one-time or persistent access. Root and ADB keep separate grants, and the service continues running when you switch back to SU.
 - Third-party apps receive the service through the Shizuku Provider. Clients that only call `Sui.init()` or rely on the official Shizuku package name still require the corresponding official service.
 
@@ -69,6 +70,8 @@ Update the [upstream version record](../kernel/KERNELSU_BASE_VERSION) after merg
 - [Shizuku](https://github.com/RikkaApps/Shizuku) and [Shizuku-API](https://github.com/RikkaApps/Shizuku-API) provide the TingBridge server and client protocol. [Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next) provides wireless ADB pairing and transport code. Derived server and ADB code uses the [Apache 2.0 license](../manager/app/src/main/assets/licenses/shizuku.txt).
 - [Sui](https://github.com/RikkaApps/Sui) and [XiaoTong Sui](https://github.com/XiaoTong6666/Sui) provide references for the Shizuku ecosystem and KernelSU integration.
 - [SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova) informs wallpaper cropping, theme transitions, and image color adjustment.
+- [LoliAPI](https://www.loliapi.com/docs/acg/) supplies the online wallpaper gallery.
+- [MMRL](https://github.com/MMRLApp/MMRL) informs the accent color of the module download-size label. Its [repository format](https://github.com/MMRLApp/MMRL/blob/master/docs/REPO-JSON.md) is a module ecosystem reference. TingSu currently uses the KernelSU Registry API for its online module catalog.
 - [7kimisu](https://github.com/hartgerinktarcila-design/7kimisu) provides a reference for multi-KMI builds and packaging.
 - [COUI](https://github.com/suqi8/coui) and [Miuix](https://github.com/miuix-kotlin-multiplatform/miuix) provide Compose components.
 - [Kernel-Assisted Superuser](https://git.zx2c4.com/kernel-assisted-superuser/about/) inspired KernelSU.

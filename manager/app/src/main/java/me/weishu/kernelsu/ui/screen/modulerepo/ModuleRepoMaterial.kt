@@ -810,7 +810,7 @@ private fun ReleaseZipSegmentedItem(
         headlineContent = { Text(text = release.zipName) },
         supportingContent = {
             Column {
-                Text(text = formatFileSize(release.zipSize))
+                ReleaseSizeLabel(release.zipSize, Modifier.padding(vertical = 2.dp))
                 Text(
                     text = "SHA-256: ${shortHash(release.sha256)}",
                     fontFamily = FontFamily.Monospace,

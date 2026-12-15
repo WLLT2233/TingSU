@@ -847,12 +847,7 @@ private fun ReleaseZipRowMiuix(
                 .weight(1f)
         ) {
             Text(text = release.zipName, fontSize = 14.sp, color = colorScheme.onSurface)
-            Text(
-                text = formatFileSize(release.zipSize),
-                fontSize = 12.sp,
-                color = colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(top = 2.dp)
-            )
+            ReleaseSizeLabel(release.zipSize, Modifier.padding(vertical = 2.dp))
             Text(
                 text = "SHA-256: ${shortHash(release.sha256)}",
                 fontSize = 12.sp,

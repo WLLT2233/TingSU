@@ -13,6 +13,7 @@ TingSu 是基于 [KernelSU](https://github.com/tiann/KernelSU) 的 Android Root 
 - 支持横竖屏壁纸、裁切、模糊、亮度、对比度和饱和度。主页布局、信息卡、贴纸、标题图片、文字和应用字体可在外观设置中自定义。
 - 「设置 → 主题 → 主题库」可保存多套外观、实时预览、切换，以及导入、导出和分享 `.tingsutheme` 主题包。主题包只包含支持的外观设置和图片，不包含 Root 授权、模块或字体文件。
 - 模块作者可在 `module.prop` 中声明本地卡片背景，例如 `banner=assets/cover.webp`。支持同一模块目录下的 PNG、JPEG 和 WebP；缺失或无效时回退为普通卡片。
+- 外观设置的横屏和竖屏壁纸各有在线入口，可以预览随机图片、换一张或应用到指定方向。
 - 在主页切换到 TingBridge，可通过已授权的 Root、无线调试或电脑 USB ADB 启动服务。应用可以单次授权或持续授权，Root 和 ADB 分开记录。切回 SU 页面时服务继续运行。
 - 第三方应用通过 Shizuku Provider 接收服务。仅调用 `Sui.init()` 或依赖官方 Shizuku 包名的客户端仍需要对应的官方服务。
 
@@ -69,6 +70,8 @@ git merge upstream/main
 - [Shizuku](https://github.com/RikkaApps/Shizuku) 和 [Shizuku-API](https://github.com/RikkaApps/Shizuku-API) 提供 TingBridge 的服务端和客户端协议。[Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next) 提供无线 ADB 配对和传输代码。服务端和 ADB 衍生代码遵循 [Apache 2.0](manager/app/src/main/assets/licenses/shizuku.txt)。
 - [Sui](https://github.com/RikkaApps/Sui) 和 [XiaoTong Sui](https://github.com/XiaoTong6666/Sui) 是 Shizuku 生态及 KernelSU 集成的参考。
 - [SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova) 提供背景裁切、换肤过渡、壁纸调色和模块 Banner 参考。
+- [LoliAPI](https://www.loliapi.com/docs/acg/) 提供在线壁纸图片。
+- [MMRL](https://github.com/MMRLApp/MMRL) 的标签组件是模块下载体积标签的强调色参考，[仓库格式](https://github.com/MMRLApp/MMRL/blob/master/docs/REPO-JSON.md)也是模块生态的参考。TingSu 的在线模块仓库目前使用 KernelSU 的 Registry API。
 - [7kimisu](https://github.com/hartgerinktarcila-design/7kimisu) 提供多 KMI 构建和打包参考。
 - [COUI](https://github.com/suqi8/coui) 和 [Miuix](https://github.com/miuix-kotlin-multiplatform/miuix) 提供 Compose 组件。
 - [Kernel-Assisted Superuser](https://git.zx2c4.com/kernel-assisted-superuser/about/) 是 KernelSU 的灵感来源。
