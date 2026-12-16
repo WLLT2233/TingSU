@@ -55,7 +55,9 @@ def git(directory, *args, input=None, env=None):
 
 
 def fetch(directory, url, revision, env):
-    git(directory, "fetch", "--quiet", "--depth=1", "--no-tags", url, revision, env=env)
+    directory.mkdir()
+    git(directory, "init", "--quiet")
+    git(directory, "fetch", "--quiet", "--no-auto-maintenance", "--depth=1", "--no-tags", url, revision, env=env)
     return git(directory, "rev-parse", "FETCH_HEAD^{commit}", env=env).decode("ascii").strip()
 
 
@@ -130,12 +132,13 @@ def sync(root, sources):
     for number, source in enumerate(sources):
         upstream = f"https://github.com/{source.repo}.git"
         with TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            git(directory, "init", "--quiet")
+            directory = Path(temporary) / "upstream"
             ref = "refs/heads/main" if number == 0 else links[source.path.removeprefix(f"{project.path}/")]
             revision = fetch(directory, upstream, ref, env)
             if revision != source.base:
-                fetch(directory, upstream, source.base, env)
+                # Fetch the base in a separate repo. Git diff uses the shared
+                # objects, while each fetch writes its own shallow boundaries.
+                fetch(Path(temporary) / "base", upstream, source.base, env)
             print(f"{source.repo} {source.base} -> {revision}", flush=True)
             new_links = apply_update(root, directory, source, revision, child_paths if number == 0 else None, env)
             if number == 0:
