@@ -4,27 +4,19 @@
 
 [English](docs/README.md) · [下载正式版](https://github.com/WLLT2233/TingSU/releases/latest) · [所有发行](https://github.com/WLLT2233/TingSU/releases)
 
-TingSu 是基于 [KernelSU](https://github.com/tiann/KernelSU) 的 Android Root 管理器，应用包名为 `ft.ting`。管理器主页同时显示 TingSu 和对应的上游 KernelSU 版本。
+TingSu 是基于 [KernelSU](https://github.com/tiann/KernelSU) 的 Android Root 方案，包含内核组件、用户空间工具和可自定义的管理器。管理器包名为 `ft.ting`，主页同时显示 TingSu 版本和 KernelSU 基线。
 
-## 管理器
+## 下载与安装
 
-- 管理超级用户、应用配置、模块和元模块。
-- 支持 Miuix、COUI、Material 三套界面，默认使用 Miuix。横屏时可在侧边、顶部和底部间切换导航；宽屏外观设置并排显示实时预览，模块列表可显示两列。
-- 支持横竖屏壁纸、裁切、模糊、亮度、对比度和饱和度。主页布局、信息卡、贴纸、标题图片、文字和应用字体可在外观设置中自定义。
-- 「设置 → 主题 → 主题库」可保存多套外观、实时预览、切换，以及导入、导出和分享 `.tingsutheme` 主题包。主题包只包含支持的外观设置和图片，不包含 Root 授权、模块或字体文件。
-- 模块作者可在 `module.prop` 中声明本地卡片背景，例如 `banner=assets/cover.webp`。支持同一模块目录下的 PNG、JPEG 和 WebP；缺失或无效时回退为普通卡片。
-- 外观设置的横屏和竖屏壁纸各有在线入口，可以预览随机图片、换一张或应用到指定方向。
-- 在主页切换到 TingBridge，可通过已授权的 Root、无线调试或电脑 USB ADB 启动服务。应用可以单次授权或持续授权，Root 和 ADB 分开记录。切回 SU 页面时服务继续运行。
-- 在主页切换到「内置扩展」，可启用内置 NyaZygisk 和内置 Sui。NyaZygisk 内置 Zygote 注入，无需另装 Zygisk 模块；Sui 在 Zygisk 可用后提供兼容 `Sui.init()` 的 Shizuku API 后端。两者默认关闭，启用 Sui 后需重启生效。
-- 第三方应用可通过 TingBridge 的 Shizuku Provider 连接；只调用 `Sui.init()` 的应用可使用内置 Sui 后端。依赖官方 Shizuku 包名的客户端仍需对应的官方服务。
+1. 从[正式发布页](https://github.com/WLLT2233/TingSU/releases/latest)下载签名的 `TingSu_…-release.apk`。同包名且签名一致时可以覆盖升级。发布附件中的 `SHA256SUMS` 可用于校验下载文件。
+2. 打开管理器，查看设备的安装状态和内核信息。首次安装 Root 请按设备选择相应的内核安装方式。使用 LKM 时，以设备内核的 KMI 和 CPU 架构为准。参见 [KernelSU 安装指南](https://kernelsu.org/zh_CN/guide/installation.html)。
+3. 安装完成并重启后，在管理器主页确认运行状态，再按需启用内置扩展。
 
-## 下载与兼容性
+### 兼容性和发行附件
 
-在 [正式版](https://github.com/WLLT2233/TingSU/releases/latest) 下载签名的 TingSu APK。覆盖升级使用同为 `ft.ting` 且签名一致的安装包。安装方式参考 [KernelSU 安装指南](https://kernelsu.org/zh_CN/guide/installation.html)。
+正式 APK 内嵌 ARM64 和 x86_64 的 18 个 LKM，覆盖以下 9 组 KMI。发布页也提供对应的独立 LKM。
 
-正式 APK 内嵌 ARM64 和 x86_64 的 18 个 LKM，覆盖下表的 9 组 KMI。选择模块时以设备实际内核的 KMI 为准。
-
-| Android 内核分支 | LKM |
+| Android 内核分支 | KMI |
 | --- | --- |
 | Android 12 | `android12-5.10` |
 | Android 13 | `android13-5.10`、`android13-5.15` |
@@ -33,7 +25,29 @@ TingSu 是基于 [KernelSU](https://github.com/tiann/KernelSU) 的 Android Root 
 | Android 16 | `android16-6.12` |
 | Android 17 | `android17-6.18-kg5`、`android17-6.18-kg6` |
 
-发布页也提供独立 LKM、8 个平台的 `ksud`、ARM64 / x86_64 / RISC-V 的 `ksuinit`、R8 映射和 `SHA256SUMS`。RISC-V 在此矩阵中提供用户空间组件。内嵌的 `ksud` 携带 ARM64、x86_64 与 RISC-V 的内置 NyaZygisk 载荷，以及 ARM64 与 x86_64 的内置 Sui 载荷；Sui 暂不提供 RISC-V 载荷。
+| Android 产物 | ARM64 | x86_64 | RISC-V |
+| --- | --- | --- | --- |
+| 内嵌和独立 LKM | ✓ | ✓ | — |
+| `ksud`、`ksuinit` | ✓ | ✓ | ✓ |
+| 内置 NyaZygisk | ✓ | ✓ | ✓ |
+| 内置 Sui | ✓ | ✓ | — |
+
+独立 `ksud` 还提供 Linux musl 和 macOS 的 ARM64 / x86_64 版本，以及 Windows x86_64 版本。发布页附有 R8 映射和 SHA-256 校验清单。
+
+## 管理器功能
+
+- 管理超级用户、应用配置、模块和元模块。
+- 支持 Miuix、COUI、Material 三套界面，默认使用 Miuix。横屏时可在侧边、顶部和底部间切换导航；宽屏外观设置并排显示实时预览，模块列表可显示两列。
+- 自定义主页布局、卡片、贴纸、标题图片、文字和应用字体。横屏和竖屏可分别选择本地壁纸或预览在线壁纸，并调整裁切、模糊、亮度、对比度和饱和度。
+- 「设置 → 主题 → 主题库」可保存、预览和切换外观，并导入、导出或分享 `.tingsutheme` 主题包。主题包包含支持的外观设置和图片。Root 授权、模块和字体文件独立管理。
+- 模块作者可在 `module.prop` 中声明本地卡片背景，例如 `banner=assets/cover.webp`。支持同一模块目录下的 PNG、JPEG 和 WebP；缺失或无效时回退为普通卡片。
+- 文件工作台可浏览和管理已授权的目录。分享或打开模块 ZIP 后，先在队列核对文件，再单个或批量安装。
+
+### TingBridge、NyaZygisk 和 Sui
+
+- **TingBridge** 可由设备主用户通过已授权的 Root、无线调试或电脑 USB ADB 启动。兼容的应用可通过 Shizuku Provider 连接，支持单次或持续授权。Root 与 ADB 分开记录授权，切回 SU 页面时服务继续运行。
+- **内置 NyaZygisk** 默认关闭。在主页切到「内置扩展」启用，重启后查看注入状态。已有独立 Zygisk 提供者时，管理器会显示其状态。
+- **内置 Sui** 默认关闭，需要可用的 Zygisk 提供者。启用并重启后，调用 `Sui.init()` 的应用可使用内置 Shizuku API 后端。依赖官方 Shizuku 包名的客户端仍需对应的官方服务。
 
 ## 本地构建
 
@@ -43,9 +57,13 @@ Windows 本地 ARM64 预览使用完整 Git 克隆、PowerShell 7、Python 3、J
 pwsh -NoProfile -File scripts/build-preview.ps1 -Test
 ```
 
-脚本编译并嵌入 ARM64 `ksud`，将调试 APK 和校验文件写入 `dist/`。需要内嵌 LKM 的本地调试包时，使用同一调试签名证书在 Linux Docker 环境运行 [LKM 构建脚本](scripts/build-lkm.sh)，然后用 `-LkmArtifacts <产物目录>` 重新运行预览脚本。这一步还需要 NDK `29.0.14206865` 构建 `ksuinit`。内置 NyaZygisk 与 Sui 载荷分别来自 `external/NyaZygisk` 和 `userspace/sui`，在运行预览脚本前用各自的 `zipRelease` 产物通过 `scripts/package_nyazygisk.py` 或 `userspace/sui/package.py` 放入 `userspace/ksud/bin/<arch>/`；Android 工作流会自动完成这一步。
+脚本编译并嵌入 ARM64 `ksud`，将调试 APK 和校验文件写入 `dist/`。需要内嵌 LKM 时，用同一调试签名证书在 Linux Docker 环境运行 [LKM 构建脚本](scripts/build-lkm.sh)，然后用 `-LkmArtifacts <产物目录>` 重跑预览脚本。构建 `ksuinit` 还需要 NDK `29.0.14206865`。
+
+如需测试内置扩展，先在 [NyaZygisk](external/NyaZygisk/UPSTREAM.md) 和 [Sui](userspace/sui/UPSTREAM.md) 子项目中构建 `zipRelease`，再用 [NyaZygisk 打包脚本](scripts/package_nyazygisk.py) 和 [Sui 打包脚本](userspace/sui/package.py) 将载荷放到 `userspace/ksud/bin/<arch>/`。正式 Android 构建由 GitHub Actions 自动准备载荷。
 
 ## 上游与发布
+
+GitHub Actions 每次构建都会获取 Sui 和 NyaZygisk 各自的上游 `main`，并按该提交记录的版本同步子模块。构建通过三方合并保留 TingSU 改动。发生冲突时，该组件自动使用仓库内版本继续构建。Actions 摘要和发布说明会记录回退组件、提交和冲突路径。发行附件 `*-source-update.zip` 记录实际使用的源码提交，以及可应用到本次 TingSU 提交的 `vendor.patch`。使用仓库内版本时补丁为空。
 
 开发和正式发布使用 `main`。首次同步时添加 `upstream`，然后检查合入内容。
 
@@ -61,7 +79,7 @@ git merge upstream/main
 
 - 版本格式为 `v0.0.3-016-<12 位 Git 提交号>`，起点为 `v0.0.1-001`。正式版递增前三段，按十进制进位，例如 `v0.0.9 → v0.1.0` 与 `v0.9.9 → v1.0.0`。测试版和正式版共用递增的发行序号。
 - 测试版先拉取标签，再用 `python scripts/tingsu_version.py --test-tag` 生成标签并推送。下载对应 Actions 运行中的 `manager` 产物。
-- 正式版先拉取标签，用 `python scripts/tingsu_version.py` 得到新标签并推送，也可以在 `main` 手动运行 **Publish TingSu** 并选择 `stable`。每次公开发布前，在 `docs/releases/` 提交以版本和流水号命名的中英双语说明，例如 `v0.0.3-016.md`。
+- 正式版先拉取标签，用 `python scripts/tingsu_version.py` 得到新标签并推送，也可以在 `main` 手动运行 **Publish TingSu** 并选择 `stable`。发布前在 [docs/releases](docs/releases) 提交以版本和流水号命名的中英双语说明，例如 `v0.0.4-018.md`。以上一个公开正式版为基线，按功能、修复、兼容性和构建变化逐项记录本次累计变更。
 - Actions 使用 `KEYSTORE`、`KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD` 签名，完成内嵌产物与上传文件的校验后才公开 Release。
 
 ## 鸣谢与许可
