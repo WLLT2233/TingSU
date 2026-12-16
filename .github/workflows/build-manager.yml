@@ -18,6 +18,7 @@ on:
       - '.github/riscv64-cargo.toml'
       - 'repack_apk.py'
       - 'scripts/prepare_ksud_assets.py'
+      - 'scripts/sync_builtin_sources.py'
       - 'manager/**'
       - 'kernel/**'
       - 'userspace/**'
@@ -154,9 +155,9 @@ jobs:
           - target: x86_64-pc-windows-gnu # windows pc
             os: ubuntu-latest
           - target: x86_64-apple-darwin # Intel mac
-            os: macos-latest
+            os: macos-15-intel
           - target: aarch64-apple-darwin # M chip mac
-            os: macos-latest
+            os: macos-15
           - target: aarch64-unknown-linux-musl # arm64 Linux
             os: ubuntu-latest
           - target: x86_64-unknown-linux-musl # x86 Linux

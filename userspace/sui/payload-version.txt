@@ -1,4 +1,4 @@
-# Payload identity, independent of the FinaSU revision that builds it.
+# Version of the Sui source embedded by TingSU.
 version=13.5.4.3
 version_code=130504
-upstream_commit=e9674238a0dcfe13d9ea231cbdf866144e660db8
+upstream_commit=d550a7b7e0e3fc72cd7e53652112c8cfeeb399f3

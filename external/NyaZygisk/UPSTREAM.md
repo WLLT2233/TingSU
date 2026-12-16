@@ -6,7 +6,8 @@ copyright headers and license texts are retained.
 
 ## Pinned sources
 
-- NyaZygisk: https://github.com/HSSkyBoy/NyaZygisk (v2.7, work directory
+- NyaZygisk: https://github.com/HSSkyBoy/NyaZygisk commit
+  `d09fb454adcfc6edec5925269862c54b3d15da22` (v2.7, work directory
   `/data/system_de/nyazygisk`).
 - LSPlt: https://github.com/JingMatrix/LSPlt commit
   `a89012ef2d1dbc62b6fc205cb941f00a9c9a3d18`.

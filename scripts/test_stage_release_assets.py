@@ -1,10 +1,11 @@
 import hashlib
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from stage_release_assets import KSUINIT_ARCHES, KSUD_TARGETS, KMIS, stage
+from stage_release_assets import KSUINIT_ARCHES, KSUD_TARGETS, KMIS, release_body, stage
 
 
 class ReleaseAssetsTest(unittest.TestCase):
@@ -28,6 +29,23 @@ class ReleaseAssetsTest(unittest.TestCase):
         put(f'manager/{self.apk}.sha256', f'{digest}  {self.apk}\n'.encode('ascii'))
         put('intermediate-manager-not-for-install/intermediate.apk')
         put('mappings/mapping.txt')
+        for payload in ('sui', 'nyazygisk'):
+            source_zip = self.inputs / f'{payload}-source-update' / f'{payload}-source-update.zip'
+            source_zip.parent.mkdir()
+            manifest = {
+                'tingsu': '0123456789ab' + '0' * 28,
+                'mode': 'vendored' if payload == 'sui' else 'latest',
+                'sources': [{'revision': '1' * 40}],
+            }
+            if payload == 'sui':
+                manifest['conflict'] = {
+                    'repo': 'XiaoTong6666/Sui',
+                    'revision': '2' * 40,
+                    'paths': ['userspace/sui/example.txt'],
+                }
+            with ZipFile(source_zip, 'w') as archive:
+                archive.writestr('revisions.json', json.dumps(manifest))
+                archive.writestr('vendor.patch', b'')
         for arch in ('aarch64', 'x86_64'):
             for kmi in KMIS:
                 put(f'{arch}-{kmi}-lkm/{kmi}_kernelsu.ko')
@@ -39,7 +57,7 @@ class ReleaseAssetsTest(unittest.TestCase):
 
     def test_releases_only_complete_verified_assets(self):
         stage(self.inputs, self.output, self.version)
-        self.assertEqual(len(list(self.output.iterdir())), 33)
+        self.assertEqual(len(list(self.output.iterdir())), 35)
         self.assertEqual(len(list(self.output.glob('*.ko'))), 18)
         for generation in ('kg5', 'kg6'):
             self.assertEqual(len(list(self.output.glob(f'*-android17-6.18-{generation}_kernelsu.ko'))), 2)
@@ -47,7 +65,7 @@ class ReleaseAssetsTest(unittest.TestCase):
         self.assertFalse((self.output / 'intermediate.apk').exists())
         with ZipFile(self.output / 'manager-r8-mappings.zip') as mappings:
             self.assertEqual(mappings.read('mapping.txt'), b'fixture')
-        self.assertEqual(len((self.output / 'SHA256SUMS').read_text().splitlines()), 32)
+        self.assertEqual(len((self.output / 'SHA256SUMS').read_text().splitlines()), 34)
 
     def test_rejects_a_partial_lkm_matrix(self):
         (self.inputs / 'x86_64-android15-6.6-lkm/android15-6.6_kernelsu.ko').unlink()
@@ -60,6 +78,22 @@ class ReleaseAssetsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'APK does not match'):
             stage(self.inputs, self.output, self.version)
         self.assertFalse(self.output.exists())
+
+    def test_release_body_identifies_fallback_and_synced_components(self):
+        notes = self.root / 'notes.md'
+        text = '## 中文\n\n新功能\n\n## English\n\nNew features\n'
+        notes.write_text(text, encoding='utf-8')
+        stage(self.inputs, self.output, self.version)
+
+        body = release_body(notes, self.output, self.version)
+
+        self.assertTrue(body.startswith(text))
+        self.assertIn('**Sui** 合并冲突', body)
+        self.assertIn('userspace/sui/example.txt', body)
+        self.assertIn('XiaoTong6666/Sui@' + '2' * 40, body)
+        self.assertIn('**NyaZygisk** 同步上游', body)
+        with self.assertRaisesRegex(ValueError, 'does not match'):
+            release_body(notes, self.output, 'v0.0.1-013-000000000000')
 
 
 if __name__ == '__main__':

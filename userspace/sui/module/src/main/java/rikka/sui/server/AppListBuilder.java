@@ -21,18 +21,22 @@ package rikka.sui.server;
 
 import static rikka.sui.server.ServerConstants.LOGGER;
 
-import android.annotation.SuppressLint;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.IPackageManager;
+import android.content.pm.IPackageManagerV37;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInfoHidden;
 import android.content.pm.PackageManager;
+import android.content.pm.ParceledListSlice;
 import android.os.Build;
+import android.os.DeadObjectException;
+import android.os.IBinder;
+import android.os.RemoteException;
+import android.os.ServiceManager;
 import android.util.ArrayMap;
 import dev.rikka.tools.refine.Refine;
 import java.io.File;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import rikka.hidden.compat.PackageManagerApis;
@@ -44,53 +48,46 @@ import rikka.sui.util.UserHandleCompat;
 
 public class AppListBuilder {
 
-    @SuppressLint({"DiscouragedPrivateApi", "PrivateApi"})
-    @SuppressWarnings("unchecked")
-    private static List<PackageInfo> getInstalledPackagesFallback(long flags, int user) {
-        try {
-            Class<?> appGlobalsClass = Class.forName("android.app.AppGlobals");
-            Method getPackageManager = appGlobalsClass.getDeclaredMethod("getPackageManager");
-            Object packageManager = getPackageManager.invoke(null);
-            if (packageManager == null) {
-                LOGGER.w("AppListBuilder: AppGlobals.getPackageManager() returned null for user %d", user);
-                return Collections.emptyList();
-            }
-
-            String[] candidates = {"getInstalledPackagesAsUser", "getInstalledPackages"};
-
-            for (String name : candidates) {
-                try {
-                    Method method = packageManager.getClass().getMethod(name, long.class, int.class);
-                    Object result = method.invoke(packageManager, flags, user);
-                    if (result instanceof android.content.pm.ParceledListSlice) {
-                        List<PackageInfo> list = ((android.content.pm.ParceledListSlice<PackageInfo>) result).getList();
-                        if (list != null) {
-                            LOGGER.i("AppListBuilder: using AppGlobals.%s(long,int) fallback for user %d", name, user);
-                            return list;
-                        }
-                    }
-                } catch (NoSuchMethodException ignored) {
-                }
-
-                try {
-                    Method method = packageManager.getClass().getMethod(name, int.class, int.class);
-                    Object result = method.invoke(packageManager, (int) flags, user);
-                    if (result instanceof android.content.pm.ParceledListSlice) {
-                        List<PackageInfo> list = ((android.content.pm.ParceledListSlice<PackageInfo>) result).getList();
-                        if (list != null) {
-                            LOGGER.i("AppListBuilder: using AppGlobals.%s(int,int) fallback for user %d", name, user);
-                            return list;
-                        }
-                    }
-                } catch (NoSuchMethodException ignored) {
-                }
-            }
-
-            LOGGER.w("AppListBuilder: no compatible AppGlobals package query method found for user %d", user);
-        } catch (Throwable e) {
-            LOGGER.w(e, "AppListBuilder: AppGlobals package query fallback failed for user %d", user);
+    private static List<PackageInfo> getInstalledPackagesFromServiceManager(long flags, int user)
+            throws RemoteException {
+        IBinder binder = ServiceManager.getService("package");
+        if (binder == null || !binder.isBinderAlive()) {
+            throw new DeadObjectException();
         }
-        return Collections.emptyList();
+
+        IPackageManager pm = IPackageManager.Stub.asInterface(binder);
+        ParceledListSlice<PackageInfo> result;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+            result = Refine.<IPackageManagerV37>unsafeCast(pm).getInstalledPackages(flags, user);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            result = pm.getInstalledPackages(flags, user);
+        } else {
+            result = pm.getInstalledPackages((int) flags, user);
+        }
+        if (result == null || result.getList() == null) {
+            throw new IllegalStateException("PackageManager returned a null package list for user " + user);
+        }
+        return result.getList();
+    }
+
+    private static List<PackageInfo> getInstalledPackages(long flags, int user) {
+        try {
+            ParceledListSlice<PackageInfo> result = PackageManagerApis.getInstalledPackages(flags, user);
+            if (result != null && result.getList() != null) {
+                return result.getList();
+            }
+            LOGGER.w("AppListBuilder: package query returned null for user %d; refreshing binder", user);
+        } catch (DeadObjectException e) {
+            LOGGER.w(e, "AppListBuilder: package service died while querying user %d", user);
+        } catch (RemoteException e) {
+            throw new IllegalStateException("PackageManager query failed for user " + user, e);
+        }
+
+        try {
+            return getInstalledPackagesFromServiceManager(flags, user);
+        } catch (RemoteException e) {
+            throw new IllegalStateException("PackageManager refresh failed for user " + user, e);
+        }
     }
 
     private static int getFlagsForUidInternal(SuiConfigManager configManager, int uid, int mask) {
@@ -117,13 +114,7 @@ public class AppListBuilder {
         int installedBaseFlags = 0x00002000 /*MATCH_UNINSTALLED_PACKAGES*/ | PackageManager.GET_PERMISSIONS;
 
         for (int user : users) {
-            List<PackageInfo> packages = PackageManagerApis.getInstalledPackagesNoThrow(installedBaseFlags, user);
-            if (packages.isEmpty()) {
-                LOGGER.w(
-                        "AppListBuilder: PackageManagerApis.getInstalledPackagesNoThrow returned 0 packages for user %d",
-                        user);
-                packages = getInstalledPackagesFallback(installedBaseFlags, user);
-            }
+            List<PackageInfo> packages = getInstalledPackages(installedBaseFlags, user);
 
             for (PackageInfo pi : packages) {
                 try {

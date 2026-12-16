@@ -28,6 +28,7 @@ include_directories("util/include")
 add_library(util STATIC
         util/misc.cpp
         util/dex_file.cpp
+        util/legacy_dex_runtime.cpp
         util/android.cpp
         util/ksu.cpp
         util/plt.c
@@ -39,6 +40,7 @@ target_link_libraries(util cxx::cxx log nativehelper::nativehelper_header_only)
 target_compile_definitions(util PUBLIC ZYGISK_MODULE_ID=\"${ZYGISK_MODULE_ID}\")
 
 add_library(sui SHARED
+        core/local_atexit.cpp
         core/main_zygisk.cpp
         core/main.cpp
         core/system_server.cpp
@@ -47,10 +49,17 @@ add_library(sui SHARED
         core/manager_process.cpp
         core/settings_process.cpp)
 target_link_libraries(sui util cxx::cxx log nativehelper::nativehelper_header_only)
+set_source_files_properties(core/local_atexit.cpp PROPERTIES COMPILE_OPTIONS "-fvisibility=hidden")
 set_target_properties(sui PROPERTIES LINK_FLAGS_RELEASE -s)
 
-add_executable(libmain.so main/main.cpp)
-target_link_libraries(libmain.so util cxx::cxx log nativehelper::nativehelper_header_only)
+add_executable(libmain.so
+        main/main.cpp
+        main/daemon_main.cpp
+        main/supervisor_main.cpp
+        main/adb_root_main.cpp
+        main/uninstaller_main.cpp
+        main/logcat_main.cpp)
+target_link_libraries(libmain.so util cxx::cxx log dl nativehelper::nativehelper_header_only)
 set_target_properties(libmain.so PROPERTIES LINK_FLAGS_RELEASE -s)
 
 add_executable(libadbd_wrapper.so
@@ -62,6 +71,11 @@ add_library(adbd_preload SHARED
         adbd/adbd_preload.cpp)
 target_link_libraries(adbd_preload cxx::cxx log)
 set_target_properties(adbd_preload PROPERTIES LINK_FLAGS_RELEASE -s)
+
+add_library(adbd_inject SHARED
+        adbd/adbd_inject.cpp)
+target_link_libraries(adbd_inject cxx::cxx log)
+set_target_properties(adbd_inject PROPERTIES LINK_FLAGS_RELEASE -s)
 
 add_executable(libsepolicy_checker.so checker/checker_main.cpp)
 target_link_libraries(libsepolicy_checker.so util cxx::cxx log nativehelper::nativehelper_header_only)
@@ -79,6 +93,9 @@ if (NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
 
     add_custom_command(TARGET adbd_preload POST_BUILD
             COMMAND ${CMAKE_STRIP} --strip-all --remove-section=.comment "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libadbd_preload.so")
+
+    add_custom_command(TARGET adbd_inject POST_BUILD
+            COMMAND ${CMAKE_STRIP} --strip-all --remove-section=.comment "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libadbd_inject.so")
 
     add_custom_command(TARGET libsepolicy_checker.so POST_BUILD
             COMMAND ${CMAKE_STRIP} --strip-all --remove-section=.comment "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libsepolicy_checker.so")

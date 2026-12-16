@@ -83,6 +83,7 @@ public class SuiService extends Service<SuiUserServiceManager, SuiClientManager,
     private static boolean shellMode = false;
     private final Object uidSyncLock = new Object();
     private final Runnable retryUidSync = () -> syncUidsToSystemServer();
+    private volatile boolean bridgeRegistered;
     private String[] managerIdentity = new String[] {"", "-1", ""};
     private final Runnable refreshManager = new Runnable() {
         @Override
@@ -783,6 +784,12 @@ public class SuiService extends Service<SuiUserServiceManager, SuiClientManager,
     private boolean syncUidsToSystemServer() {
         if (shellMode) return false;
         synchronized (uidSyncLock) {
+            // Registration publishes the current snapshot on success. Do not keep
+            // polling an absent bridge independently of the registration retry.
+            if (!bridgeRegistered) {
+                mainHandler.removeCallbacks(retryUidSync);
+                return false;
+            }
             String[] identity = FinasuManagerGate.snapshot();
             int oldUid = Integer.parseInt(managerIdentity[1]);
             if (oldUid < 0) oldUid = FinasuManagerGate.previousUid();
@@ -802,7 +809,7 @@ public class SuiService extends Service<SuiUserServiceManager, SuiClientManager,
                     (configManager.getGlobalSettings() & SuiConfigManager.FLAG_LEGACY_SHIZUKU_BINDER_COMPAT) != 0,
                     identity);
             mainHandler.removeCallbacks(retryUidSync);
-            if (!applied) {
+            if (!applied && bridgeRegistered) {
                 LOGGER.w("permission snapshot sync failed, retrying");
                 mainHandler.postDelayed(retryUidSync, 1000);
             }
@@ -978,10 +985,6 @@ public class SuiService extends Service<SuiUserServiceManager, SuiClientManager,
         mainHandler.postDelayed(callback, DELEGATED_PERMISSION_CALLBACK_TIMEOUT_MS);
     }
 
-    private int waitForPackage(String packageName, boolean forever) {
-        return waitForPackage(new String[] {packageName}, forever);
-    }
-
     private SystemPackage waitForPackageMetadata(String name, String fileName) {
         for (int attempt = 0; attempt < 5; ++attempt) {
             SystemPackage systemPackage = SystemPackages.readPackageMetadata(filesPath, fileName);
@@ -1004,28 +1007,6 @@ public class SuiService extends Service<SuiUserServiceManager, SuiClientManager,
         return SystemPackages.empty();
     }
 
-    private int waitForPackage(String[] packageNames, boolean forever) {
-        while (true) {
-            for (String packageName : packageNames) {
-                ApplicationInfo ai = PackageManagerApis.getApplicationInfoNoThrow(packageName, 0, 0);
-                if (ai != null) {
-                    LOGGER.i("uid for %s is %d", packageName, ai.uid);
-                    return ai.uid;
-                }
-            }
-
-            LOGGER.w("can't find %s, wait 1s", java.util.Arrays.toString(packageNames));
-
-            if (!forever) return -1;
-
-            try {
-                //noinspection BusyWait
-                Thread.sleep(1000);
-            } catch (InterruptedException ignored) {
-            }
-        }
-    }
-
     private int[] getRootUidsWithSystem() {
         int[] rootUids = configManager.getRootUids();
         int[] result = new int[rootUids.length + 3];
@@ -1036,35 +1017,35 @@ public class SuiService extends Service<SuiUserServiceManager, SuiClientManager,
         return result;
     }
 
+    private static final long MAX_BRIDGE_RETRY_MS = 60_000;
+    private long bridgeRetryMs = 1000;
+
     private final Runnable registerTask = new Runnable() {
         @Override
         public void run() {
-            BridgeServiceClient.send(new BridgeServiceClient.Listener() {
-                @Override
-                public void onSystemServerRestarted() {
-                    LOGGER.w("system restarted, re-registering...");
-                    mainHandler.post(registerTask);
-                }
-
-                @Override
-                public void onResponseFromBridgeService(boolean response) {
-                    if (response) {
-                        LOGGER.i("SUCCESS: Service binder sent to bridge.");
-                        // Only the root server manages UID lists.
-                        // The shell server must NOT call syncUids, or it would overwrite
-                        // the root server's rootUids/shellUids with its empty config.
-                        if (!shellMode) {
-                            syncUidsToSystemServer();
-                        }
-                    } else {
-                        LOGGER.w("FAILURE: No response from bridge. Retrying in 1s...");
-                        // dumpSuiProcess();
-                        mainHandler.postDelayed(registerTask, 1000);
-                    }
-                }
-            });
+            if (BridgeServiceClient.send(mainHandler, SuiService.this::onBridgeDied)) {
+                bridgeRegistered = true;
+                bridgeRetryMs = 1000;
+                LOGGER.i("SUCCESS: Service binder sent to bridge.");
+                // Only the root server publishes the UID snapshot.
+                if (!shellMode) syncUidsToSystemServer();
+                return;
+            }
+            bridgeRegistered = false;
+            LOGGER.w("Service binder not ready, retrying in %d ms", bridgeRetryMs);
+            mainHandler.postDelayed(this, bridgeRetryMs);
+            bridgeRetryMs = Math.min(bridgeRetryMs * 2, MAX_BRIDGE_RETRY_MS);
         }
     };
+
+    private void onBridgeDied() {
+        bridgeRegistered = false;
+        bridgeRetryMs = 1000;
+        mainHandler.removeCallbacks(retryUidSync);
+        mainHandler.removeCallbacks(registerTask);
+        LOGGER.w("system restarted, re-registering...");
+        mainHandler.post(registerTask);
+    }
 
     public SuiService() {
         super();
@@ -1086,9 +1067,12 @@ public class SuiService extends Service<SuiUserServiceManager, SuiClientManager,
 
         // Skip root-only setup when running as shell server
         if (!shellMode) {
-            int gmsUid = waitForPackage("com.google.android.gms", false);
-            if (gmsUid > 0) {
-                configManager.update(gmsUid, SuiConfig.MASK_PERMISSION, SuiConfig.FLAG_HIDDEN);
+            for (String packageName :
+                    new String[] {"com.google.android.gms", "com.eltavine.duckdetector", "icu.nullptr.nativetest"}) {
+                ApplicationInfo applicationInfo = PackageManagerApis.getApplicationInfoNoThrow(packageName, 0, 0);
+                if (applicationInfo != null) {
+                    configManager.update(applicationInfo.uid, SuiConfig.MASK_PERMISSION, SuiConfig.FLAG_HIDDEN);
+                }
             }
         }
 
@@ -1452,6 +1436,7 @@ public class SuiService extends Service<SuiUserServiceManager, SuiClientManager,
     }
 
     private ParcelFileDescriptor openApk() {
+        // Only injected UI callers may receive the APK FD.
         if (!checkCallerManagerPermission("openApk", Binder.getCallingUid(), Binder.getCallingPid())) {
             LOGGER.w("openApk is allowed to be called only from settings and system ui");
             return null;
@@ -1465,6 +1450,7 @@ public class SuiService extends Service<SuiUserServiceManager, SuiClientManager,
         }
 
         try {
+            // Binder transfers the FD, not the module path.
             return ParcelFileDescriptor.open(new File(pathname), ParcelFileDescriptor.MODE_READ_ONLY);
         } catch (FileNotFoundException e) {
             throw new IllegalStateException(e);
@@ -1639,6 +1625,7 @@ public class SuiService extends Service<SuiUserServiceManager, SuiClientManager,
         if (code == ServerConstants.BINDER_TRANSACTION_getGlobalSettings) {
             data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
             try {
+                enforceManagerPermission("getGlobalSettings");
                 int settingFlags = configManager.getGlobalSettings();
                 reply.writeNoException();
                 reply.writeInt(settingFlags);
@@ -1663,6 +1650,26 @@ public class SuiService extends Service<SuiUserServiceManager, SuiClientManager,
             } catch (Throwable e) {
                 LOGGER.w(e, "setGlobalSettings");
                 reply.writeException(new RuntimeException("Failed to set global settings", e));
+            }
+            return true;
+        }
+        if (code == ServerConstants.BINDER_TRANSACTION_updateGlobalSettings) {
+            data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
+            int mask = data.readInt();
+            int value = data.readInt();
+            try {
+                enforceManagerPermission("updateGlobalSettings");
+                boolean changed = configManager.updateGlobalSettings(mask, value);
+                if (changed
+                        && (mask & ~SuiConfigManager.MASK_UI_APPEARANCE) != 0
+                        && !shellMode
+                        && !syncUidsToSystemServer()) {
+                    throw new IllegalStateException("global settings saved but system_server sync pending");
+                }
+                reply.writeNoException();
+            } catch (Throwable e) {
+                LOGGER.w(e, "updateGlobalSettings");
+                reply.writeException(new RuntimeException("Failed to update global settings", e));
             }
             return true;
         }

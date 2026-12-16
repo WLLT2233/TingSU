@@ -94,12 +94,15 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           path: artifacts
-          pattern: "{manager,mappings,*-android*-lkm,ksud-*,ksuinit-*}"
+          pattern: "{manager,mappings,*-android*-lkm,ksud-*,ksuinit-*,*-source-update}"
 
       - name: Stage the complete release matrix and checksums
         env:
           TINGSU_VERSION: ${{ needs.version.outputs.tag }}
-        run: python3 scripts/stage_release_assets.py artifacts release-assets "${TINGSU_VERSION#test/}"
+          RELEASE_BASE: ${{ needs.version.outputs.base }}
+        run: |
+          python3 scripts/stage_release_assets.py artifacts release-assets "${TINGSU_VERSION#test/}" \
+            --notes "docs/releases/$RELEASE_BASE.md"
 
       - name: Upload to a draft release
         id: draft
@@ -111,7 +114,7 @@ jobs:
           draft: true
           fail_on_unmatched_files: true
           files: release-assets/*
-          body_path: docs/releases/${{ needs.version.outputs.base }}.md
+          body_path: release-body.md
 
       - name: Publish only after every asset has uploaded
         env:

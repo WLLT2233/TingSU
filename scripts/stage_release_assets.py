@@ -2,9 +2,10 @@
 
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import shutil
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 from prepare_ksud_assets import KMIS
 
@@ -14,6 +15,7 @@ KSUD_TARGETS = (
     'aarch64-unknown-linux-musl', 'x86_64-unknown-linux-musl',
 )
 KSUINIT_ARCHES = ('aarch64', 'x86_64', 'riscv64')
+SOURCE_PAYLOADS = {'sui': 'Sui', 'nyazygisk': 'NyaZygisk'}
 
 
 def sha256(path):
@@ -30,6 +32,10 @@ def stage(artifacts, output, version):
     if checksum.read_text(encoding='ascii').strip() != f'{sha256(apk)}  {apk.name}':
         raise ValueError(f'APK does not match the verified checksum: {apk.name}')
     files = {apk.name: apk, checksum.name: checksum}
+    for payload in SOURCE_PAYLOADS:
+        artifact = f"{payload}-source-update"
+        archive = f"{artifact}.zip"
+        files[archive] = artifacts / artifact / archive
     for kmi in KMIS:
         for arch in ('aarch64', 'x86_64'):
             name = f'{kmi}_kernelsu.ko'
@@ -57,15 +63,47 @@ def stage(artifacts, output, version):
     (output / 'SHA256SUMS').write_text(sums, encoding='ascii', newline='\n')
 
 
+def release_body(notes, assets, version):
+    lines = [notes.read_text(encoding='utf-8').rstrip(), '', '## 内置组件源码 / Built-in component sources', '']
+    release_sha = version.rsplit('-', 1)[-1]
+    for payload, name in SOURCE_PAYLOADS.items():
+        filename = f'{payload}-source-update.zip'
+        with ZipFile(assets / filename) as archive:
+            try:
+                manifest = json.loads(archive.read('revisions.json'))
+                archive.getinfo('vendor.patch')
+            except KeyError as error:
+                raise ValueError(f'Missing source metadata in {filename}') from error
+        if not manifest.get('tingsu', '').startswith(release_sha):
+            raise ValueError(f'{filename} does not match the TingSU release commit')
+        revision = manifest['sources'][0]['revision']
+        if manifest['mode'] == 'latest':
+            lines.append(f'- **{name}** 同步上游 / Synced upstream `{revision}`。')
+        elif manifest['mode'] == 'vendored':
+            conflict = manifest['conflict']
+            lines.append(f'- **{name}** 合并冲突，使用仓库内版本 / Merge conflict, built vendored revision `{revision}`。')
+            lines.append(f'  - 尝试同步 / Attempted `{conflict["repo"]}@{conflict["revision"]}`。')
+            files = ', '.join(f'`{path}`' for path in conflict['paths'])
+            lines.append(f'  - 冲突路径 / Conflicting paths {files}')
+        else:
+            raise ValueError(f'Unknown source mode in {filename}')
+    lines.extend(['', '完整提交清单和补丁见 `*-source-update.zip`。 See `*-source-update.zip` for revisions and patches.'])
+    return '\n'.join(lines) + '\n'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('artifacts', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('version')
+    parser.add_argument('--notes', type=Path)
     args = parser.parse_args()
     try:
         stage(args.artifacts, args.output, args.version)
-    except (OSError, ValueError) as error:
+        if args.notes:
+            body = release_body(args.notes, args.output, args.version)
+            (args.output.parent / 'release-body.md').write_text(body, encoding='utf-8', newline='\n')
+    except (OSError, ValueError, BadZipFile) as error:
         parser.error(str(error))
 
 
