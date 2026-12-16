@@ -124,6 +124,12 @@ pub fn on_post_fs_data() -> Result<()> {
         warn!("init features failed: {e}");
     }
 
+    // Built-in extensions own their boot stages instead of living in /data/adb/modules.
+    crate::builtin_zygisk::on_post_fs_data();
+    if let Err(e) = crate::sui::post_fs_data(safe_mode) {
+        warn!("Sui post-fs-data failed: {e:#}");
+    }
+
     // execute metamodule post-fs-data script first (priority)
     if let Err(e) = metamodule::exec_stage_script("post-fs-data", wait) {
         warn!("exec metamodule post-fs-data script failed: {e}");
@@ -162,6 +168,16 @@ pub fn run_stage(stage: &str, wait: ScriptWait) {
     if crate::utils::is_safe_mode() {
         warn!("safe mode, skip {stage} scripts");
         return;
+    }
+
+    if stage == "post-mount" {
+        crate::builtin_zygisk::on_post_mount();
+    }
+    if stage == "service" {
+        crate::builtin_zygisk::on_services();
+        if let Err(e) = crate::sui::services() {
+            warn!("Sui services failed: {e:#}");
+        }
     }
 
     if let Err(e) = crate::module::exec_common_scripts(&format!("{stage}.d"), wait) {
@@ -211,6 +227,10 @@ pub fn on_boot_completed() {
     info!("on_boot_completed triggered!");
 
     crate::preinit::on_boot_completed();
+
+    if let Err(e) = crate::builtin_zygisk::cleanup_disabled() {
+        warn!("Built-in Zygisk cleanup failed: {e:#}");
+    }
 
     run_stage("boot-completed", ScriptWait::NoWait);
 }

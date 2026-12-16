@@ -15,7 +15,8 @@ TingSu is an Android root manager based on [KernelSU](https://github.com/tiann/K
 - Module authors can set a local card background in `module.prop`, for example `banner=assets/cover.webp`. PNG, JPEG, and WebP images must be inside the module; missing or invalid images fall back to the plain card.
 - Portrait and landscape wallpaper settings each have an online gallery. Preview a random image, load another, or apply it to the selected orientation.
 - Switch to TingBridge from the home screen to start the service with granted Root, wireless debugging, or USB ADB from a computer. Give apps one-time or persistent access. Root and ADB keep separate grants, and the service continues running when you switch back to SU.
-- Third-party apps receive the service through the Shizuku Provider. Clients that only call `Sui.init()` or rely on the official Shizuku package name still require the corresponding official service.
+- Switch to Built-in from the home screen to enable the built-in NyaZygisk engine and the built-in Sui extension. NyaZygisk injects Zygote without a separate Zygisk module; Sui provides a Shizuku API backend compatible with `Sui.init()` once Zygisk is available. Both are off by default, and enabling Sui takes effect after a reboot.
+- Third-party apps can connect through TingBridge's Shizuku Provider, while clients that only call `Sui.init()` can use the built-in Sui backend. Clients that rely on the official Shizuku package name still require the corresponding official service.
 
 ## Downloads and compatibility
 
@@ -32,7 +33,7 @@ The stable APK embeds 18 LKMs for ARM64 and x86_64 across nine KMIs. Match the K
 | Android 16 | `android16-6.12` |
 | Android 17 | `android17-6.18-kg5`, `android17-6.18-kg6` |
 
-Releases also include standalone LKMs, `ksud` for eight targets, `ksuinit` for ARM64, x86_64, and RISC-V, R8 mappings, and `SHA256SUMS`. RISC-V has userspace components in this matrix.
+Releases also include standalone LKMs, `ksud` for eight targets, `ksuinit` for ARM64, x86_64, and RISC-V, R8 mappings, and `SHA256SUMS`. RISC-V has userspace components in this matrix. The embedded `ksud` payloads include built-in NyaZygisk for ARM64, x86_64, and RISC-V, and built-in Sui for ARM64 and x86_64; Sui has no RISC-V payload.
 
 ## Local builds
 
@@ -42,7 +43,7 @@ For a Windows ARM64 preview, use a full Git clone, PowerShell 7, Python 3, JDK 2
 pwsh -NoProfile -File scripts/build-preview.ps1 -Test
 ```
 
-The script compiles and embeds ARM64 `ksud` and writes the debug APK and checksum to `dist/`. To include LKMs in a local debug build, run the [LKM build script](../scripts/build-lkm.sh) in Linux Docker with the same debug signing certificate, then rerun the preview script with `-LkmArtifacts <artifact directory>`. This also requires NDK `29.0.14206865` to build `ksuinit`.
+The script compiles and embeds ARM64 `ksud` and writes the debug APK and checksum to `dist/`. To include LKMs in a local debug build, run the [LKM build script](../scripts/build-lkm.sh) in Linux Docker with the same debug signing certificate, then rerun the preview script with `-LkmArtifacts <artifact directory>`. This also requires NDK `29.0.14206865` to build `ksuinit`. The built-in NyaZygisk and Sui payloads come from `external/NyaZygisk` and `userspace/sui`; stage each project's `zipRelease` output with `scripts/package_nyazygisk.py` or `userspace/sui/package.py` under `userspace/ksud/bin/<arch>/` before running the preview script. The Android workflows do this automatically.
 
 ## Upstream and releases
 
@@ -68,7 +69,8 @@ Update the [upstream version record](../kernel/KERNELSU_BASE_VERSION) after merg
 - [KernelSU](https://github.com/tiann/KernelSU) provides the upstream kernel, userspace, and Manager.
 - [FinaSU](https://github.com/LyraVoid/FinaSU) informs the home layouts, title image, custom font, and local build flow.
 - [Shizuku](https://github.com/RikkaApps/Shizuku) and [Shizuku-API](https://github.com/RikkaApps/Shizuku-API) provide the TingBridge server and client protocol. [Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next) provides wireless ADB pairing and transport code. Derived server and ADB code uses the [Apache 2.0 license](../manager/app/src/main/assets/licenses/shizuku.txt).
-- [Sui](https://github.com/RikkaApps/Sui) and [XiaoTong Sui](https://github.com/XiaoTong6666/Sui) provide references for the Shizuku ecosystem and KernelSU integration.
+- [Sui](https://github.com/XiaoTong6666/Sui) and [Shizuku-API](https://github.com/RikkaApps/Shizuku-API) provide the built-in Sui Shizuku API backend (GPL-3.0 and MIT respectively; see [sui.txt](../manager/app/src/main/assets/licenses/sui.txt) and [shizuku-api.txt](../manager/app/src/main/assets/licenses/shizuku-api.txt)). [RikkaApps/Sui](https://github.com/RikkaApps/Sui) is a Shizuku ecosystem reference.
+- [NyaZygisk](https://github.com/HSSkyBoy/NyaZygisk) provides the built-in Zygisk engine under GPL-3.0; see [nyazygisk.txt](../manager/app/src/main/assets/licenses/nyazygisk.txt). Its bundled LSPlt, Dobby, riscv64-inline-hook, bhook, and YukiPLT dependencies retain their own licenses.
 - [SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova) informs wallpaper cropping, theme transitions, and image color adjustment.
 - [LoliAPI](https://www.loliapi.com/docs/acg/) supplies the online wallpaper gallery.
 - [MMRL](https://github.com/MMRLApp/MMRL) informs the accent color of the module download-size label. Its [repository format](https://github.com/MMRLApp/MMRL/blob/master/docs/REPO-JSON.md) is a module ecosystem reference. TingSu currently uses the KernelSU Registry API for its online module catalog.

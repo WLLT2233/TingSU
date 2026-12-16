@@ -3,6 +3,9 @@ members = [
     "userspace/ksud",
     "userspace/ksuinit",
 ]
+exclude = [
+    "external/NyaZygisk",
+]
 default-members = [
     "userspace/ksud",
     "userspace/ksuinit",

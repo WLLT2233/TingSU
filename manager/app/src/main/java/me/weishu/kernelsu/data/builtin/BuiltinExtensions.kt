@@ -1,0 +1,98 @@
+package me.weishu.kernelsu.data.builtin
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import me.weishu.kernelsu.ui.util.execKsudOutput
+import org.json.JSONObject
+
+data class ZygiskStatus(
+    val enabled: Boolean,
+    val active: Boolean,
+    val monitorRunning: Boolean,
+    val version: String,
+    val zygotes: Map<String, String>,
+    val standaloneProvider: String?,
+    val externalProviders: List<String>,
+)
+
+data class SuiStatus(
+    val enabled: Boolean,
+    val state: String,
+    val reason: String,
+    val installed: Boolean,
+    val payloadVersion: String,
+    val daemonHealthy: Boolean,
+    val zygiskEnabled: Boolean,
+    val rebootRequired: Boolean,
+    val externalProviders: List<String>,
+)
+
+object BuiltinExtensions {
+    private fun run(args: String): String {
+        val result = execKsudOutput(args)
+        if (!result.isSuccess) {
+            val error = result.err.joinToString("\n").trim()
+            throw IllegalStateException(error.ifEmpty { "ksud $args failed" })
+        }
+        return result.out.joinToString("\n").trim()
+    }
+
+    private fun stringArray(obj: JSONObject, key: String): List<String> {
+        val array = obj.optJSONArray(key) ?: return emptyList()
+        return buildList {
+            for (index in 0 until array.length()) {
+                array.optString(index).takeIf { it.isNotEmpty() }?.let(::add)
+            }
+        }
+    }
+
+    suspend fun zygiskStatus(): ZygiskStatus = withContext(Dispatchers.IO) {
+        val json = JSONObject(run("zygisk status --json"))
+        val zygotes = mutableMapOf<String, String>()
+        json.optJSONArray("zygotes")?.let { array ->
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                zygotes[item.optString("key")] = item.optString("state")
+            }
+        }
+        ZygiskStatus(
+            enabled = json.optBoolean("enabled"),
+            active = json.optBoolean("active"),
+            monitorRunning = json.optBoolean("monitor_running"),
+            version = json.optString("version"),
+            zygotes = zygotes,
+            standaloneProvider = json.optString("standalone_provider").takeIf { it.isNotEmpty() },
+            externalProviders = stringArray(json, "external_providers"),
+        )
+    }
+
+    suspend fun setZygisk(enabled: Boolean) = withContext(Dispatchers.IO) {
+        run(if (enabled) "zygisk on" else "zygisk off")
+        Unit
+    }
+
+    suspend fun suiStatus(): SuiStatus = withContext(Dispatchers.IO) {
+        val json = JSONObject(run("sui status --json"))
+        SuiStatus(
+            enabled = json.optBoolean("expectation"),
+            state = json.optString("state"),
+            reason = json.optString("reason"),
+            installed = json.optBoolean("installed"),
+            payloadVersion = json.optString("payload_version"),
+            daemonHealthy = json.optBoolean("daemon_healthy"),
+            zygiskEnabled = json.optBoolean("zygisk_enabled"),
+            rebootRequired = json.optBoolean("reboot_required"),
+            externalProviders = stringArray(json, "external_providers"),
+        )
+    }
+
+    suspend fun setSui(enabled: Boolean) = withContext(Dispatchers.IO) {
+        run(if (enabled) "sui enable" else "sui disable")
+        Unit
+    }
+
+    suspend fun repairSui() = withContext(Dispatchers.IO) {
+        run("sui repair")
+        Unit
+    }
+}

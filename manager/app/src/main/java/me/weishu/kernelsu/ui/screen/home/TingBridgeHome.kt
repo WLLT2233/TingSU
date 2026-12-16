@@ -6,7 +6,6 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -45,17 +44,6 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceDialog
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePanel
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceToggle
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
-
-@Composable
-internal fun HomeServiceSwitch(bridge: Boolean, onChange: (Boolean) -> Unit) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        AppearanceAction(stringResource(R.string.tingbridge_su), { onChange(false) }, enabled = bridge)
-        AppearanceAction(stringResource(R.string.tingbridge_name), { onChange(true) }, enabled = !bridge)
-    }
-}
 
 private enum class BridgeDialog { Start, Wireless, Usb }
 

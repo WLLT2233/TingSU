@@ -20,6 +20,14 @@ on:
         required: false
         type: boolean
         default: false
+      pack_builtin_zygisk:
+        required: false
+        type: boolean
+        default: false
+      pack_sui:
+        required: false
+        type: boolean
+        default: false
       package_name:
         type: string
         default: 'ft.ting'
@@ -38,17 +46,21 @@ jobs:
       uses: actions/download-artifact@v8
     
     - name: Verify and stage ksud assets
-      if: inputs.pack_lkm || inputs.pack_ksuinit
+      if: inputs.pack_lkm || inputs.pack_ksuinit || inputs.pack_builtin_zygisk || inputs.pack_sui
       shell: bash
       env:
         PACK_LKM: ${{ inputs.pack_lkm }}
         PACK_KSUINIT: ${{ inputs.pack_ksuinit }}
+        PACK_BUILTIN_ZYGISK: ${{ inputs.pack_builtin_zygisk }}
+        PACK_SUI: ${{ inputs.pack_sui }}
         KSU_PACKAGE_NAME: ${{ inputs.package_name }}
         CERT_HASH: ${{ inputs.cert_hash }}
       run: |
         args=(--package-name "$KSU_PACKAGE_NAME" --cert-hash "$CERT_HASH")
         if [ "$PACK_LKM" = true ]; then args+=(--lkm-artifacts .); fi
         if [ "$PACK_KSUINIT" = true ]; then args+=(--ksuinit-artifacts .); fi
+        if [ "$PACK_BUILTIN_ZYGISK" = true ]; then args+=(--builtin-zygisk-artifacts ./builtin-zygisk-payloads); fi
+        if [ "$PACK_SUI" = true ]; then args+=(--sui-artifacts ./sui-payloads); fi
         python3 scripts/prepare_ksud_assets.py stage "${args[@]}"
         
     - name: Setup rustup

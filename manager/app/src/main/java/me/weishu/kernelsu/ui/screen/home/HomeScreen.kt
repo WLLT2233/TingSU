@@ -45,7 +45,7 @@ fun HomePager(
     val context = LocalContext.current
     val loadingDialog = rememberLoadingDialog()
     val scope = rememberCoroutineScope()
-    var bridge by rememberSaveable { mutableStateOf(false) }
+    var serviceMode by rememberSaveable { mutableStateOf(HomeServiceMode.Su) }
     if (isCurrentPage) {
         LifecycleResumeEffect(viewModel) {
             viewModel.refresh()
@@ -75,11 +75,11 @@ fun HomePager(
 
     CompositionLocalProvider(LocalHomePageActive provides isCurrentPage) {
         val dashboard: @Composable () -> Unit = {
-            HomeServiceSwitch(bridge) { bridge = it }
-            if (bridge) {
-                TingBridgeHome(rootAvailable = uiState.isRootAvailable)
-            } else {
-                HomeDashboard(uiState, actions, Modifier.padding(top = 8.dp))
+            HomeServiceSwitch(serviceMode) { serviceMode = it }
+            when (serviceMode) {
+                HomeServiceMode.Bridge -> TingBridgeHome(rootAvailable = uiState.isRootAvailable)
+                HomeServiceMode.Builtin -> BuiltinHome()
+                HomeServiceMode.Su -> HomeDashboard(uiState, actions, Modifier.padding(top = 8.dp))
             }
         }
         when (LocalUiStyle.current) {

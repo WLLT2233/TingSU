@@ -1,0 +1,63 @@
+name: Build Built-in Sui
+
+# Builds the Sui Shizuku API payload that ksud embeds as its built-in extension.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_NDK_VERSION: 30.0.16248370
+      ANDROID_CMAKE_VERSION: 4.1.2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: >-
+            platforms;android-37
+            build-tools;37.0.0
+            cmake;4.1.2
+            ndk;30.0.16248370
+          cmdline-tools-version: 11076708
+
+      - name: Export Android NDK home
+        run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Build Sui
+        working-directory: userspace/sui
+        run: |
+          set -eux
+          bash ./gradlew --no-daemon zipRelease
+
+      - name: Package the embedded payloads
+        run: |
+          set -eux
+          zip="$(find userspace/sui/out -maxdepth 1 -type f -name 'Sui-*-release.zip' | sort | tail -n 1)"
+          test -n "$zip"
+          version="$(sed -n 's/^version=//p' userspace/sui/payload-version.txt)"
+          version_code="$(sed -n 's/^version_code=//p' userspace/sui/payload-version.txt)"
+          test -n "$version"
+          test -n "$version_code"
+          for target in aarch64 x86_64; do
+            python3 userspace/sui/package.py --zip "$zip" --target "$target" \
+              --assets "build/sui/$target" --version "$version" --version-code "$version_code" --force
+          done
+
+      - name: Upload the payloads
+        uses: actions/upload-artifact@v7
+        with:
+          name: sui-payloads
+          path: build/sui

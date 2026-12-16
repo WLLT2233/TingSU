@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Rouyashiki <https://rouyashiki.org>
+
+{
+  global:
+    /* Exact optional name. The singleton glob also links non-CFI builds with
+     * --no-undefined-version; it cannot match an extra suffix or prefix. */
+    __cfi_chec[k];
+    yukiplt_c_*;
+    extern "C++" {
+      "yukiplt::load_original(void* const*)";
+      "yukiplt::image_from_soname(char const*)";
+      yukiplt::v2::inspect_imports*;
+      yukiplt::v2::inspect_versioned_imports*;
+      yukiplt::v2::inspect_function_imports*;
+      yukiplt::v2::find_import*;
+      yukiplt::v2::find_function_import*;
+      yukiplt::v2::find_images*;
+      yukiplt::v2::find_image_containing*;
+      yukiplt::v2::MapsCache::*;
+      yukiplt::enable_atfork*;
+      yukiplt::disable_atfork*;
+      yukiplt::fork_status*;
+      yukiplt::prepare_fork*;
+      yukiplt::after_fork*;
+      yukiplt::hook*;
+      yukiplt::unhook*;
+      yukiplt::abandon*;
+      yukiplt::query*;
+      yukiplt::forget_image*;
+      yukiplt::exact_function_selector*;
+      yukiplt::v2::build_hook_plan*;
+      yukiplt::v2::build_function_hook_plan*;
+      yukiplt::v2::prepare_session*;
+      yukiplt::v2::prepare_function_session*;
+      yukiplt::v2::expand_function_candidates*;
+      "yukiplt::HookHandle::~HookHandle()";
+      "yukiplt::HookHandle::operator=(yukiplt::HookHandle&&)";
+      yukiplt::v2::HookSession::install*;
+      yukiplt::v2::HookSession::unhook*;
+      yukiplt::v2::HookSession::abandon*;
+      yukiplt::v2::FunctionHookSession::install*;
+      yukiplt::v2::FunctionHookSession::unhook*;
+      yukiplt::v2::FunctionHookSession::abandon*;
+      yukiplt::v2::RuleSet::?RuleSet*;
+      yukiplt::v2::RuleSet::add_rule*;
+      yukiplt::v2::RuleSet::refresh*;
+      yukiplt::v2::RuleSet::release_image*;
+      yukiplt::v2::RuleSet::notify_loaded*;
+      yukiplt::v2::RuleSet::notify_unloading*;
+      yukiplt::v2::RuleSet::remove_rule*;
+      yukiplt::v2::RuleSet::unhook*;
+      yukiplt::v2::RuleSet::abandon*;
+      yukiplt::v2::RuleSet::statistics*;
+      yukiplt::v2::RuleSet::prune_history*;
+    };
+  local:
+    *;
+};

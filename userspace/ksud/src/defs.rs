@@ -64,6 +64,12 @@ mod android {
     pub const PERSIST_CONFIG_NAME: &str = "persist.config";
     pub const TEMP_CONFIG_NAME: &str = "tmp.config";
 
+    // Built-in extensions (NyaZygisk and Sui)
+    pub const BUILTIN_ZYGISK_FLAG: &str = concatcp!(WORKING_DIR, ".builtin_zygisk");
+    pub const BUILTIN_ZYGISK_DIR: &str = concatcp!(WORKING_DIR, "zygisk/");
+    // Must match `workDirectory` in NyaZygisk's build.gradle.kts.
+    pub const BUILTIN_ZYGISK_WORK_DIR: &str = "/data/system_de/nyazygisk";
+
     // Metamodule support
     pub const METAMODULE_MOUNT_SCRIPT: &str = "metamount.sh";
     pub const METAMODULE_METAINSTALL_SCRIPT: &str = "metainstall.sh";

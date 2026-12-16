@@ -11,6 +11,9 @@ on:
       - '.github/workflows/ksud.yml'
       - '.github/workflows/ksud-extra.yml'
       - '.github/workflows/ksuinit.yml'
+      - '.github/workflows/builtin-zygisk.yml'
+      - '.github/workflows/sui.yml'
+      - 'external/**'
       - '.github/scripts/setup-rust-build.sh'
       - '.github/riscv64-cargo.toml'
       - 'repack_apk.py'
@@ -117,8 +120,14 @@ jobs:
   build-ksuinit:
     uses: ./.github/workflows/ksuinit.yml
 
+  build-builtin-zygisk:
+    uses: ./.github/workflows/builtin-zygisk.yml
+
+  build-sui:
+    uses: ./.github/workflows/sui.yml
+
   build-ksud:
-    needs: [build-lkm, build-ksuinit, generate-key]
+    needs: [build-lkm, build-ksuinit, build-builtin-zygisk, build-sui, generate-key]
     strategy:
       matrix:
         include:
@@ -131,12 +140,14 @@ jobs:
       target: ${{ matrix.target }}
       pack_lkm: true
       pack_ksuinit: true
+      pack_builtin_zygisk: true
+      pack_sui: true
       package_name: ${{ needs.generate-key.outputs.package_name }}
       cert_hash: ${{ needs.generate-key.outputs.expected_hash }}
   
   build-ksud-extra:
     if: ${{ !inputs.artifact_only }}
-    needs: [build-lkm, build-ksuinit, generate-key]
+    needs: [build-lkm, build-ksuinit, build-builtin-zygisk, build-sui, generate-key]
     strategy:
       matrix:
         include:
@@ -157,6 +168,8 @@ jobs:
       os: ${{ matrix.os }}
       pack_lkm: true
       pack_ksuinit: true
+      pack_builtin_zygisk: true
+      pack_sui: true
       package_name: ${{ needs.generate-key.outputs.package_name }}
       cert_hash: ${{ needs.generate-key.outputs.expected_hash }}
 

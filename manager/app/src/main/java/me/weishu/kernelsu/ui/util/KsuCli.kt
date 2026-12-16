@@ -118,6 +118,13 @@ fun execKsud(args: String, newShell: Boolean = false, globalMnt: Boolean = false
     }
 }
 
+fun execKsudOutput(args: String): Shell.Result {
+    return getRootShell().newJob()
+        .add("${getKsuDaemonPath().shellQuote()} $args")
+        .to(ArrayList<String>(), null)
+        .exec()
+}
+
 suspend fun getFeatureStatus(feature: String): String = withContext(Dispatchers.IO) {
     val shell = getRootShell()
     val out = shell.newJob()

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="builtin_title">内置扩展</string>
+    <string name="builtin_zygisk">内置 Zygisk</string>
+    <string name="builtin_sui">内置 Sui</string>
+    <string name="builtin_working">处理中…</string>
+    <string name="builtin_loading">正在读取状态…</string>
+    <string name="builtin_error">操作失败：%1$s</string>
+    <string name="builtin_on">已开启</string>
+    <string name="builtin_off">未开启</string>
+    <string name="builtin_refresh">刷新</string>
+    <string name="builtin_zygisk_standalone">已安装独立的 Zygisk 提供者：%1$s</string>
+    <string name="builtin_zygisk_off">未启用。开启后重启，向 Zygote 注入。</string>
+    <string name="builtin_zygisk_running">NyaZygisk %1$s 正在运行</string>
+    <string name="builtin_zygisk_pending">NyaZygisk %1$s 已启用，重启后完成注入</string>
+    <string name="builtin_sui_off">未安装。请先开启 Zygisk 再启用 Sui。</string>
+    <string name="builtin_sui_disabled">未启用</string>
+    <string name="builtin_sui_running">Sui %1$s 正在运行</string>
+    <string name="builtin_sui_pending">已启用，重启后将 Sui 加载到系统进程</string>
+    <string name="builtin_sui_unavailable">不可用：%1$s</string>
+    <string name="builtin_sui_repair">修复载荷</string>
+    <string name="builtin_sui_zygisk">Zygisk：%1$s · Sui 守护进程：%2$s</string>
+</resources>

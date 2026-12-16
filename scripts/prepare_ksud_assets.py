@@ -78,6 +78,33 @@ def validate_elf(
         raise ValueError(f"{path}: ksuinit must be statically linked")
 
 
+def stage_payloads(source: Path, payload: str, arch: str) -> None:
+    source_dir = source / arch / payload
+    target_dir = BIN_DIR / arch / payload
+    if target_dir.exists():
+        shutil.rmtree(target_dir)
+    target_dir.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source_dir, target_dir)
+
+
+def validate_payload(source: Path, payload: str, arch: str, problems: list[str]) -> bool:
+    source_dir = source / arch / payload
+    if not source_dir.is_dir():
+        return False
+    if payload == "nyazygisk":
+        required = ("module.prop", "sepolicy.rule")
+        if not (source_dir / "bin" / "zygiskd64").is_file() and not (
+            source_dir / "bin" / "zygiskd32"
+        ).is_file():
+            problems.append(f"{source_dir}: missing staged NyaZygisk binaries")
+        if not all((source_dir / name).is_file() for name in required):
+            problems.append(f"{source_dir}: missing NyaZygisk metadata")
+        return True
+    if not (source_dir / "payload.json").is_file():
+        problems.append(f"{source_dir}: missing Sui payload manifest")
+    return True
+
+
 def stage(args: argparse.Namespace) -> int:
     files = []
     problems = []
@@ -100,6 +127,20 @@ def stage(args: argparse.Namespace) -> int:
             validate_elf(path, arch, kmi, args.cert_hash, args.package_name)
         except (OSError, ValueError) as error:
             problems.append(str(error))
+    payload_archs = []
+    if args.builtin_zygisk_artifacts is not None:
+        for arch in ("aarch64", "x86_64", "riscv64"):
+            if validate_payload(args.builtin_zygisk_artifacts, "nyazygisk", arch, problems):
+                payload_archs.append((args.builtin_zygisk_artifacts, "nyazygisk", arch))
+            else:
+                problems.append(f"{args.builtin_zygisk_artifacts / arch / 'nyazygisk'}: missing payload")
+    if args.sui_artifacts is not None:
+        for arch in ("aarch64", "x86_64"):
+            if validate_payload(args.sui_artifacts, "sui", arch, problems):
+                payload_archs.append((args.sui_artifacts, "sui", arch))
+            else:
+                problems.append(f"{args.sui_artifacts / arch / 'sui'}: missing payload")
+
     if problems:
         print("Cannot prepare ksud assets:\n" + "\n".join(problems), file=sys.stderr)
         return 1
@@ -109,7 +150,9 @@ def stage(args: argparse.Namespace) -> int:
             destination = BIN_DIR / arch / path.name
             if not destination.exists() or destination.read_bytes() != path.read_bytes():
                 shutil.copyfile(path, destination)
-    print(f"Verified {len(files)} ksud assets.")
+        for source, payload, arch in payload_archs:
+            stage_payloads(source, payload, arch)
+    print(f"Verified {len(files)} ksud assets and {len(payload_archs)} embedded payloads.")
     return 0
 
 
@@ -121,6 +164,8 @@ def main() -> int:
     prepare = commands.add_parser("stage", help="validate and stage build artifacts")
     prepare.add_argument("--lkm-artifacts", type=Path)
     prepare.add_argument("--ksuinit-artifacts", type=Path)
+    prepare.add_argument("--builtin-zygisk-artifacts", type=Path)
+    prepare.add_argument("--sui-artifacts", type=Path)
     prepare.add_argument("--arch", choices=MACHINES, action="append")
     prepare.add_argument("--package-name", default="ft.ting")
     prepare.add_argument("--cert-hash", default="")
@@ -131,8 +176,16 @@ def main() -> int:
     elif args.command == "kmis":
         print("\n".join(KMIS))
     else:
-        if args.lkm_artifacts is None and args.ksuinit_artifacts is None:
-            parser.error("specify --lkm-artifacts or --ksuinit-artifacts")
+        if (
+            args.lkm_artifacts is None
+            and args.ksuinit_artifacts is None
+            and args.builtin_zygisk_artifacts is None
+            and args.sui_artifacts is None
+        ):
+            parser.error(
+                "specify at least one of --lkm-artifacts, --ksuinit-artifacts, "
+                "--builtin-zygisk-artifacts or --sui-artifacts"
+            )
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+", args.package_name):
             parser.error("--package-name must be a valid Android application ID")
         if args.cert_hash and not re.fullmatch("[0-9a-f]{64}", args.cert_hash):

@@ -1,2 +1,5 @@
 **/*.ko
 **/ksuinit
+
+**/nyazygisk/
+**/sui/

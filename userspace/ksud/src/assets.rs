@@ -15,8 +15,13 @@ mod android {
 
     pub fn ensure_binaries(ignore_if_exist: bool) -> anyhow::Result<()> {
         for file in Asset::iter() {
-            if file == "ksuinit" || file == "waitsys" || file.ends_with(".ko") {
-                // don't extract internal executables and kernel modules
+            if file == "ksuinit"
+                || file == "waitsys"
+                || file.ends_with(".ko")
+                || file.starts_with("sui/")
+                || file.starts_with("nyazygisk/")
+            {
+                // don't extract internal executables, kernel modules or embedded extensions
                 continue;
             }
             let path = format!("{BINARY_DIR}{file}");
@@ -73,6 +78,38 @@ pub fn get_asset_data(name: &str) -> Result<std::borrow::Cow<'static, [u8]>> {
 pub fn get_asset(name: &str) -> Result<Box<dyn AsRef<[u8]>>> {
     let asset = Asset::get(name).ok_or_else(|| anyhow::anyhow!("asset not found: {name}"))?;
     Ok(Box::new(asset.data))
+}
+
+/// Every embedded file below `prefix`, with the prefix stripped.
+pub fn list_assets_with_prefix(prefix: &str) -> Vec<(String, Vec<u8>)> {
+    let mut files = Vec::new();
+    for name in Asset::iter() {
+        let Some(relative) = name.strip_prefix(prefix) else {
+            continue;
+        };
+        if let Some(asset) = Asset::get(&name) {
+            files.push((relative.to_owned(), asset.data.into_owned()));
+        }
+    }
+    files
+}
+
+/// The embedded Sui payload for the running architecture.
+pub fn sui_payload() -> Result<Vec<(String, Vec<u8>)>> {
+    let files = list_assets_with_prefix("sui/");
+    if files.is_empty() {
+        anyhow::bail!("no embedded Sui payload for this architecture");
+    }
+    Ok(files)
+}
+
+/// The embedded NyaZygisk payload for the running architecture.
+pub fn nyazygisk_payload() -> Result<Vec<(String, Vec<u8>)>> {
+    let files = list_assets_with_prefix("nyazygisk/");
+    if files.is_empty() {
+        anyhow::bail!("no embedded NyaZygisk payload for this architecture");
+    }
+    Ok(files)
 }
 
 pub fn list_supported_kmi() -> std::vec::Vec<std::string::String> {

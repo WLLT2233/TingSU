@@ -153,6 +153,35 @@ enum Commands {
         #[command(subcommand)]
         command: Initrc,
     },
+
+    /// Manage the built-in NyaZygisk engine
+    Zygisk {
+        #[command(subcommand)]
+        command: ZygiskCommand,
+    },
+
+    /// Manage the built-in Sui Shizuku API extension
+    Sui {
+        #[command(subcommand)]
+        command: crate::sui::Command,
+    },
+}
+
+#[derive(clap::Subcommand, Debug)]
+enum ZygiskCommand {
+    /// Enable the built-in NyaZygisk engine
+    On,
+    /// Disable the built-in NyaZygisk engine (takes effect at the next reboot)
+    Off,
+    /// Show the built-in NyaZygisk status
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Restage the embedded NyaZygisk files
+    Repair,
+    /// Attach the built-in engine to the running system
+    Rearm,
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -535,6 +564,28 @@ pub fn run() -> Result<()> {
         }
 
         Commands::SoftReboot => crate::soft_reboot::soft_reboot(),
+
+        Commands::Zygisk { command } => match command {
+            ZygiskCommand::On => crate::builtin_zygisk::enable(),
+            ZygiskCommand::Off => crate::builtin_zygisk::disable(),
+            ZygiskCommand::Status { json } => {
+                let status = crate::builtin_zygisk::status_json();
+                if json {
+                    println!("{}", serde_json::to_string(&status)?);
+                } else {
+                    println!("{}", serde_json::to_string_pretty(&status)?);
+                }
+                Ok(())
+            }
+            ZygiskCommand::Repair => {
+                crate::builtin_zygisk::stage()?;
+                crate::builtin_zygisk::apply_sepolicy();
+                Ok(())
+            }
+            ZygiskCommand::Rearm => crate::builtin_zygisk::rearm(),
+        },
+
+        Commands::Sui { command } => crate::sui::run(&command),
 
         Commands::Insmod { module, params } => debug::insmod(&module, &params),
 

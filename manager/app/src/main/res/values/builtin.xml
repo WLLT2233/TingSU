@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="builtin_title">Built-in</string>
+    <string name="builtin_zygisk">Built-in Zygisk</string>
+    <string name="builtin_sui">Built-in Sui</string>
+    <string name="builtin_working">Working…</string>
+    <string name="builtin_loading">Reading status…</string>
+    <string name="builtin_error">Operation failed: %1$s</string>
+    <string name="builtin_on">On</string>
+    <string name="builtin_off">Off</string>
+    <string name="builtin_refresh">Refresh</string>
+    <string name="builtin_zygisk_standalone">A standalone Zygisk provider is installed: %1$s</string>
+    <string name="builtin_zygisk_off">Disabled. Enable it and reboot to inject Zygote.</string>
+    <string name="builtin_zygisk_running">NyaZygisk %1$s is running</string>
+    <string name="builtin_zygisk_pending">NyaZygisk %1$s is enabled; reboot to finish injection</string>
+    <string name="builtin_sui_off">Not installed. Enable it after Zygisk is active.</string>
+    <string name="builtin_sui_disabled">Disabled</string>
+    <string name="builtin_sui_running">Sui %1$s is running</string>
+    <string name="builtin_sui_pending">Enabled; reboot to load Sui into the system process</string>
+    <string name="builtin_sui_unavailable">Unavailable: %1$s</string>
+    <string name="builtin_sui_repair">Repair payload</string>
+    <string name="builtin_sui_zygisk">Zygisk: %1$s · Sui daemons: %2$s</string>
+</resources>

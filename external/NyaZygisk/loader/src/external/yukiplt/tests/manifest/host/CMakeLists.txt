@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Rouyashiki <https://rouyashiki.org>
+
+set(host "${CMAKE_CURRENT_LIST_DIR}/../../small_vec.cpp")
+set(implementation "${YUKIPLT_SOURCES}")
+list(APPEND YUKIPLT_SOURCES "${host}")
+yukiplt_configure_parsers()
+yukiplt_configure_elf_parser()
+
+add_library(manifest_sdk STATIC EXCLUDE_FROM_ALL ${YUKIPLT_SOURCES})
+yukiplt_configure_target(manifest_sdk)
+get_target_property(public_defines manifest_sdk INTERFACE_COMPILE_DEFINITIONS)
+get_target_property(public_options manifest_sdk INTERFACE_COMPILE_OPTIONS)
+if(public_options)
+    message(FATAL_ERROR "Compiler options leaked to the consumer: ${public_options}")
+endif()
+if(YUKIPLT_EMBEDDED AND NOT "YUKIPLT_EMBEDDED=1" IN_LIST public_defines)
+    message(FATAL_ERROR "Consumer missing the embedded definition")
+endif()
+
+get_source_file_property(flags "${host}" COMPILE_OPTIONS)
+get_source_file_property(defines "${host}" COMPILE_DEFINITIONS)
+if(flags OR defines)
+    message(FATAL_ERROR "The host inherited library source properties")
+endif()
+foreach(unit IN LISTS implementation)
+    get_source_file_property(flags "${unit}" COMPILE_OPTIONS)
+    if(NOT flags STREQUAL "-fno-exceptions")
+        message(FATAL_ERROR "Source missing its exception flag: ${unit}")
+    endif()
+endforeach()
