@@ -74,7 +74,7 @@ android {
         versionName = moduleVersion.substring(1)
         externalNativeBuild {
             cmake {
-                arguments += listOf("-DZYGISK_MODULE_ID:STRING=\"$moduleId\"", "-DANDROID_STL=none")
+                arguments += listOf("-DZYGISK_MODULE_ID:STRING=$moduleId", "-DANDROID_STL=none")
             }
         }
     }

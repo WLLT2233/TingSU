@@ -15,7 +15,7 @@ from pathlib import Path
 # bindir -> (primary ABI, secondary ABI or None)
 TARGETS = {
     "aarch64": ("arm64-v8a", "armeabi-v7a"),
-    "x86_64": ("x86_64", "x86"),
+    "x86_64": ("x86_64", None),
     "riscv64": ("riscv64", None),
 }
 
@@ -24,7 +24,6 @@ ABI_ELF = {
     "arm64-v8a": (2, 183),
     "armeabi-v7a": (1, 40),
     "x86_64": (2, 62),
-    "x86": (1, 3),
     "riscv64": (2, 243),
 }
 
