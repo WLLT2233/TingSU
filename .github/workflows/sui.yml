@@ -11,36 +11,28 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      ANDROID_NDK_VERSION: 30.0.16248370
-      ANDROID_CMAKE_VERSION: 4.1.2
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: >-
-            platforms;android-37
-            build-tools;37.0.0
-            cmake;4.1.2
-            ndk;30.0.16248370
-          cmdline-tools-version: 11076708
+      - name: Install the Android SDK and pinned NDK
+        run: |
+          ndk=$(sed -n 's/^android\.ndkVersion=//p' userspace/sui/gradle.properties)
+          test -n "$ndk"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            'platforms;android-37.0' 'build-tools;37.0.0' 'cmake;4.1.2' "ndk;$ndk"
 
-      - name: Export Android NDK home
-        run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Build Sui
         working-directory: userspace/sui
-        run: |
-          set -eux
-          bash ./gradlew --no-daemon zipRelease
+        run: bash ./gradlew --no-daemon zipRelease --console=plain
 
       - name: Package the embedded payloads
         run: |
@@ -61,3 +53,4 @@ jobs:
         with:
           name: sui-payloads
           path: build/sui
+          if-no-files-found: error
