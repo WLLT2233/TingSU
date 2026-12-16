@@ -41,6 +41,7 @@ jobs:
     - uses: actions/checkout@v7
       with:
         fetch-depth: 0
+        persist-credentials: false
 
     - name: Download artifacts
       uses: actions/download-artifact@v8
@@ -64,18 +65,17 @@ jobs:
         python3 scripts/prepare_ksud_assets.py stage "${args[@]}"
         
     - name: Setup rustup
-      run: |
-        rustup update stable
-        if [[ ${{ inputs.target }} == *"-apple-darwin" ]]; then
-          rustup target add ${{ inputs.target }}
-        fi
+      if: ${{ !endsWith(inputs.target, '-apple-darwin') }}
+      run: rustup update stable
     - uses: Swatinem/rust-cache@v2
+      if: ${{ !endsWith(inputs.target, '-apple-darwin') }}
       with:
         workspaces: userspace/ksud
         cache-targets: false
         cache-bin: false
 
     - name: Install cross
+      if: ${{ !endsWith(inputs.target, '-apple-darwin') }}
       run: |
         RUSTFLAGS="" cargo install cross --git https://github.com/cross-rs/cross --rev 66845c1
 
@@ -93,7 +93,28 @@ jobs:
       run: printf '%s\n' "$TINGSU_VERSION_BASE" > kernel/TINGSU_VERSION
 
     - name: Build ksud
+      if: ${{ !endsWith(inputs.target, '-apple-darwin') }}
       run: CROSS_NO_WARNINGS=0 cross build --target ${{ inputs.target }} --release --manifest-path ./userspace/ksud/Cargo.toml
+
+    - name: Cross-compile macOS ksud with Zig
+      if: endsWith(inputs.target, '-apple-darwin')
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        docker run --rm --volume "$GITHUB_WORKSPACE:/io" --workdir /io \
+          ghcr.io/rust-cross/cargo-zigbuild@sha256:52e1870b18b68899f7e333d56785f404569c6b22356aa1c48a87c629bd31a7c1 \
+          bash -euc '
+            git config --global --add safe.directory /io
+            rustup update stable --no-self-update
+            rustup target add "$1" --toolchain stable
+            export "$(rustc +stable --print deployment-target --target "$1")"
+            cargo +stable zigbuild --locked --release --target "$1" --manifest-path userspace/ksud/Cargo.toml
+          ' build "$TARGET"
+        arch="${TARGET%%-*}"
+        if [ "$arch" = aarch64 ]; then arch=arm64; fi
+        binary="target/$TARGET/release/ksud"
+        file -b "$binary" | grep -F "Mach-O 64-bit $arch"
+        grep -aFq "$(git rev-parse --short=12 HEAD)" "$binary"
 
     - name: Upload ksud artifact
       uses: actions/upload-artifact@v7
