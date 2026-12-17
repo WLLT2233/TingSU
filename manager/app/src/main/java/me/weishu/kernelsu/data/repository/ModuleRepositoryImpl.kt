@@ -1,5 +1,6 @@
 package me.weishu.kernelsu.data.repository
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.data.model.Module
@@ -7,16 +8,15 @@ import me.weishu.kernelsu.data.model.ModuleUpdateInfo
 import me.weishu.kernelsu.ksuApp
 import me.weishu.kernelsu.ui.util.listModules
 import me.weishu.kernelsu.ui.util.module.sanitizeVersionString
-import me.weishu.kernelsu.ui.util.readJson
+import me.weishu.kernelsu.ui.util.readResponse
 import okhttp3.CacheControl
+import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
 
 class ModuleRepositoryImpl : ModuleRepository {
-
-    companion object {
-        private const val TAG = "ModuleRepository"
-    }
 
     override suspend fun getModules(): Result<List<Module>> = withContext(Dispatchers.IO) {
         runCatching {
@@ -50,24 +50,33 @@ class ModuleRepositoryImpl : ModuleRepository {
     }
 
     override suspend fun checkUpdate(module: Module): Result<ModuleUpdateInfo> = runCatching {
-        if (module.updateJson.isEmpty() || module.remove || module.update || !module.enabled) {
+        if (module.updateJson.isBlank() || module.remove || module.update) {
             return@runCatching ModuleUpdateInfo.Empty
         }
 
-        val request = Request.Builder().url(module.updateJson)
+        val request = Request.Builder().url(module.updateJson.trim())
             .cacheControl(CacheControl.Builder().noCache().build())
             .build()
-        val updateJson = ksuApp.updateHttpClient.newCall(request).readJson(timeoutMillis = 5_000)
-        var version = updateJson.optString("version", "")
-        version = sanitizeVersionString(version)
-        val versionCode = updateJson.optInt("versionCode", 0)
-        val zipUrl = updateJson.optString("zipUrl", "")
-        val changelog = updateJson.optString("changelog", "")
-
-        if (versionCode <= module.versionCode || zipUrl.isEmpty()) {
-            ModuleUpdateInfo.Empty
-        } else {
-            ModuleUpdateInfo(zipUrl, version, changelog, versionCode)
+        ksuApp.updateHttpClient.newCall(request).readResponse(timeoutMillis = 15_000) {
+            parseModuleUpdate(JSONObject(it.body.string()), it.request.url, module.versionCode)
         }
+    }.onFailure { if (it is CancellationException) throw it }
+}
+
+internal fun parseModuleUpdate(json: JSONObject, manifestUrl: HttpUrl, installedCode: Int): ModuleUpdateInfo {
+    val versionCode = json.optString("versionCode").trim().toIntOrNull()
+        ?: throw IOException("Missing or invalid module versionCode")
+    if (versionCode <= installedCode) return ModuleUpdateInfo.Empty
+
+    val zipUrl = json.optString("zipUrl").trim()
+        .takeUnless { it.isBlank() || json.isNull("zipUrl") }
+        ?.let { manifestUrl.resolve(it) }
+        ?: throw IOException("Missing or invalid module ZIP URL")
+    val version = sanitizeVersionString(json.optString("version").trim())
+    val rawChangelog = if (json.isNull("changelog")) "" else json.optString("changelog").trim()
+    val changelog = when {
+        rawChangelog.isEmpty() || rawChangelog.startsWith("#") && '@' in rawChangelog -> rawChangelog
+        else -> manifestUrl.resolve(rawChangelog)?.toString().orEmpty()
     }
+    return ModuleUpdateInfo(zipUrl.toString(), version, changelog, versionCode)
 }

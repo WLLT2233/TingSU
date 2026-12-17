@@ -309,6 +309,7 @@ class ModuleRestorationTest {
                 // Fill the host's five concurrent slots with stalled response bodies.
                 repeat(5) {
                     val socket = server.acceptUpdateRequest().also(stalled::add)
+                    socket.soTimeout = 17_000
                     socket.sendUpdateResponse(body = "", contentLength = 128)
                 }
                 stalled.forEach { assertEquals(-1, it.getInputStream().read()) }
@@ -414,8 +415,9 @@ class ModuleRestorationTest {
             compose.waitUntil(5_000) { !model.uiState.value.isRefreshing }
             assertEquals(ModuleUpdateInfo.Empty, model.uiState.value.updateInfo[module.id])
 
+            compose.runOnIdle { now += 60 * 60 * 1_000L }
             repo.replyWith(refreshed)
-            compose.runOnIdle { model.fetchModuleList(updateCheck = ModuleViewModel.UpdateCheck.Force) }
+            compose.runOnIdle { model.fetchModuleList(updateCheck = ModuleViewModel.UpdateCheck.Await) }
             compose.waitUntil(5_000) { !model.uiState.value.isRefreshing }
             assertEquals(currentUpdate, model.uiState.value.updateInfo[module.id])
             compose.runOnIdle { oldResult.complete(staleUpdate) }

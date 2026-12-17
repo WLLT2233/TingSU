@@ -66,6 +66,7 @@ class ModuleViewModel(
 
     companion object {
         private const val TAG = "ModuleViewModel"
+        private const val UPDATE_CHECK_INTERVAL_MILLIS = 60 * 60 * 1_000L
         private const val UPDATE_RETRY_INTERVAL_MILLIS = 60_000L
     }
 
@@ -81,7 +82,7 @@ class ModuleViewModel(
 
     private data class ModuleUpdateCheckResult(
         val signature: ModuleUpdateSignature,
-        val retryAt: Long?,
+        val nextCheckAt: Long,
     )
 
     private class ModuleUpdateRequest(
@@ -138,6 +139,10 @@ class ModuleViewModel(
 
     fun initializePreferences() {
         viewModelScope.launch { publishModuleList() }
+    }
+
+    internal fun checkModuleUpdatesOnAccess() {
+        if (settingsRepo.checkModuleUpdate) viewModelScope.launch { syncModuleUpdateInfo() }
     }
 
     fun toggleSortActionFirst() {
@@ -348,13 +353,17 @@ class ModuleViewModel(
                 if (!loadModuleList(resort)) return@launch
                 loadedRefreshVersion = requestedRefreshVersion
 
-                if (_uiState.value.checkModuleUpdate) {
-                    when (updateCheck) {
-                        UpdateCheck.Skip -> Unit
-                        UpdateCheck.Background -> viewModelScope.launch { syncModuleUpdateInfo() }
-                        UpdateCheck.Await -> syncModuleUpdateInfo()
-                        UpdateCheck.Force -> syncModuleUpdateInfo(force = true)
+                if (updateCheck == UpdateCheck.Force) {
+                    val failures = syncModuleUpdateInfo(force = true)
+                    if (failures > 0) {
+                        val resources = ksuApp.resources
+                        emitEffect(ModuleEffect.Toast(resources.getQuantityString(
+                            R.plurals.module_update_check_failed, failures, failures,
+                        )))
                     }
+                } else if (_uiState.value.checkModuleUpdate) {
+                    if (updateCheck == UpdateCheck.Background) viewModelScope.launch { syncModuleUpdateInfo() }
+                    if (updateCheck == UpdateCheck.Await) syncModuleUpdateInfo()
                 }
 
                 Log.i(TAG, "load cost: ${SystemClock.elapsedRealtime() - start}, modules: ${_uiState.value.modules}")
@@ -391,18 +400,19 @@ class ModuleViewModel(
         return if (removed) updateInfo.filterKeys { it in updateChecks } else updateInfo
     }
 
-    private suspend fun syncModuleUpdateInfo(force: Boolean = false) = coroutineScope {
+    private suspend fun syncModuleUpdateInfo(force: Boolean = false): Int = coroutineScope {
         val now = elapsedRealtime()
         val requests = _uiState.value.modules.mapNotNull { module ->
             val id = module.id
             val previous = updateChecks[id]
-            val canReuseCheck = previous != null && (previous.retryAt == null || now < previous.retryAt)
+            val canReuseCheck = previous != null && now < previous.nextCheckAt
             if (!force && (canReuseCheck || updateInfoInFlight[id]?.result?.isCancelled == false)) {
                 null
             } else {
                 val result = async(start = CoroutineStart.LAZY) {
                     repo.checkUpdate(module).getOrElse {
                         if (it is CancellationException) throw it
+                        Log.w(TAG, "Could not check for an update to ${module.id}", it)
                         null
                     }
                 }
@@ -411,8 +421,9 @@ class ModuleViewModel(
                 }
             }
         }
-        if (requests.isEmpty()) return@coroutineScope
+        if (requests.isEmpty()) return@coroutineScope 0
 
+        var failures = 0
         try {
             requests.forEach { it.result.start() }
             requests.forEach { it.result.join() }
@@ -421,8 +432,9 @@ class ModuleViewModel(
                 val id = request.module.id
                 if (updateInfoInFlight[id] !== request || request.result.isCancelled) return@mapNotNull null
                 val info = request.result.await()
-                val retryAt = if (info == null) elapsedRealtime() + UPDATE_RETRY_INTERVAL_MILLIS else null
-                updateChecks[id] = ModuleUpdateCheckResult(request.signature, retryAt)
+                if (info == null) failures++
+                val interval = if (info == null) UPDATE_RETRY_INTERVAL_MILLIS else UPDATE_CHECK_INTERVAL_MILLIS
+                updateChecks[id] = ModuleUpdateCheckResult(request.signature, elapsedRealtime() + interval)
                 info?.let { id to it }
             }
 
@@ -435,6 +447,7 @@ class ModuleViewModel(
                 if (updateInfoInFlight[id] === request) updateInfoInFlight.remove(id)
             }
         }
+        failures
     }
 
     suspend fun requestUpdateConfirmation(module: Module, updateInfo: ModuleUpdateInfo) = coroutineScope {

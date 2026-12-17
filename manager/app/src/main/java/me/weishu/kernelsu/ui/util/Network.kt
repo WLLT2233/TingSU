@@ -34,6 +34,11 @@ internal suspend fun Call.readJson(timeoutMillis: Long? = null): JSONObject =
 internal suspend fun <T> Call.readBody(
     timeoutMillis: Long? = null,
     consume: (ResponseBody) -> T,
+): T = readResponse(timeoutMillis) { consume(it.body) }
+
+internal suspend fun <T> Call.readResponse(
+    timeoutMillis: Long? = null,
+    consume: (Response) -> T,
 ): T = suspendCancellableCoroutine { continuation ->
     // Async calls start this timeout when OkHttp dispatches them.
     timeoutMillis?.let { timeout().timeout(it, TimeUnit.MILLISECONDS) }
@@ -47,7 +52,7 @@ internal suspend fun <T> Call.readBody(
             continuation.resumeWith(runCatching {
                 response.use {
                     if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
-                    consume(it.body)
+                    consume(it)
                 }
             })
         }

@@ -9,10 +9,9 @@ import androidx.compose.ui.res.stringResource
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.WarningLevel
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
-import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 
 internal data class HomeUpdateNotice(
-    val message: String,
+    val label: String,
     val icon: ImageVector,
     val onClick: (() -> Unit)?,
 )
@@ -26,18 +25,18 @@ internal fun homeUpdateNotices(
     if (hideNotices) return emptyList()
     val lkmUpdate = if (state.showLkmUpdate) {
         HomeUpdateNotice(
-            message = stringResource(R.string.home_lkm_update_available),
+            label = stringResource(R.string.home_lkm_update_label),
             icon = Icons.Filled.Memory,
             onClick = actions?.onInstallClick,
         )
     } else null
-    val upstreamUpdate = if (state.checkUpdateEnabled && state.hasUpdate) {
+    val managerUpdate = if (state.checkUpdateEnabled && state.hasUpdate) {
         val newVersion = state.latestVersionInfo
-        val title = stringResource(R.string.module_changelog)
-        val updateText = stringResource(R.string.view_upstream_release)
+        val title = stringResource(R.string.home_manager_update_title, newVersion.versionName)
+        val updateText = stringResource(R.string.home_view_manager_release)
         val updateDialog = rememberConfirmDialog(onConfirm = { actions?.onOpenUrl(newVersion.downloadUrl) })
         HomeUpdateNotice(
-            message = stringResource(R.string.upstream_version_available, newVersion.versionCode),
+            label = stringResource(R.string.home_manager_update_label),
             icon = Icons.Filled.SystemUpdate,
             onClick = actions?.let { homeActions ->
                 {
@@ -55,16 +54,13 @@ internal fun homeUpdateNotices(
             },
         )
     } else null
-    return listOfNotNull(lkmUpdate, upstreamUpdate)
+    return listOfNotNull(lkmUpdate, managerUpdate)
 }
 
 @Composable
-internal fun HomeWarnings(state: HomeUiState, actions: HomeActions?, updates: List<HomeUpdateNotice>) {
+internal fun HomeWarnings(state: HomeUiState, actions: HomeActions?) {
     if (state.isRootPreview) {
         DashboardNotice(stringResource(R.string.home_root_preview), level = WarningLevel.Notice)
-    }
-    updates.forEach { update ->
-        DashboardNotice(update.message, WarningLevel.Notice, update.icon, update.onClick)
     }
     if (state.showManagerPrBuildWarning) {
         DashboardNotice(stringResource(id = R.string.home_pr_build_warning), level = WarningLevel.Notice)

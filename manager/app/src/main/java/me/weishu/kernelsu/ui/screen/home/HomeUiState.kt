@@ -40,6 +40,7 @@ data class HomeUiState(
         get() = isManager &&
                 lkmMode == true &&
                 isLkmBundled &&
+                canInstallKernelUpdate &&
                 ksuVersion?.toLong() != currentManagerVersionCode &&
                 !requiresNewKernel &&
                 !requiresNewManager

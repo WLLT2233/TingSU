@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -120,14 +121,13 @@ internal fun HomeDashboard(
     val prefs = currentAppearance()
     val spacing = if (prefs.compactHome) 6.dp else 12.dp
     val updates = homeUpdateNotices(state, actions, prefs.hideNotices)
-    val working = state.ksuVersion != null
     val layout = prefs.homeLayout
     val custom = layout == HomeLayout.Custom
     val readings = if (layout.showsDeviceStats || (custom && CustomHomeCard.Readings in prefs.customHomeCards)) {
         rememberDeviceReadings(preview = actions == null)
     } else null
     val hero: @Composable (Modifier, Boolean) -> Unit = { size, narrow ->
-        HomeStatusHero(state, actions, size, if (working) updates else emptyList(), layout, narrow)
+        HomeStatusHero(state, actions, size, updates, layout, narrow)
     }
     val stats: @Composable () -> Unit = { DashboardStats(state, actions, prefs, spacing) }
     val info: @Composable () -> Unit = {
@@ -138,7 +138,7 @@ internal fun HomeDashboard(
         when (layout) {
             HomeLayout.Custom -> {
                 hero(Modifier, false)
-                HomeWarnings(state, actions, updates = if (working) emptyList() else updates)
+                HomeWarnings(state, actions)
                 val cardContent: @Composable (CustomHomeCard) -> Unit = { card ->
                     when (card) {
                         CustomHomeCard.Title -> DashboardTitle(showText = true, prefs.homeTitleImage)
@@ -204,7 +204,7 @@ internal fun HomeDashboard(
             }
         }
         if (!custom) {
-            HomeWarnings(state, actions, updates = if (working) emptyList() else updates)
+            HomeWarnings(state, actions)
             if (layout != HomeLayout.Focus) info()
         }
     }
@@ -296,6 +296,7 @@ internal fun HomeStatusHero(
         else -> stringResource(R.string.home_unsupported_reason)
     }
     val install = actions?.onInstallClick?.takeUnless { state.isLateLoadMode }
+    val showJailbreakIcon = working && state.isLateLoadMode
     val cardFill = if (notInstalled || !hasWallpaper) {
         Modifier.background(heroWash)
     } else {
@@ -320,30 +321,36 @@ internal fun HomeStatusHero(
                         Modifier.align(Alignment.BottomEnd).offset(14.dp, 15.dp)
                             .size(if (heroHeight < 150.dp) 96.dp else 126.dp),
                     )
+                    if (showJailbreakIcon) {
+                        DashboardIcon(
+                            Icons.Rounded.LockOpen,
+                            heroInk,
+                            Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 18.dp).size(18.dp),
+                            contentDescription = stringResource(R.string.jailbreak_mode),
+                        )
+                    }
                 }
                 Column(
                     Modifier.fillMaxWidth()
                         .heightIn(min = heroHeight)
                         .padding(horizontal = 18.dp, vertical = 14.dp),
                 ) {
-                    if (working) {
+                    if (working || updates.isNotEmpty()) {
                         FlowRow(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            Modifier.fillMaxWidth().padding(end = if (showJailbreakIcon) 26.dp else 0.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            FlowRow(
-                                if (narrow) Modifier.fillMaxWidth() else Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                state.lkmMode?.let { DashboardTag(if (it) "LKM" else "GKI", heroInk, hasWallpaper) }
-                                if (state.showCustomLkmBadge) DashboardTag(appearanceLabel(R.string.home_lkm_custom), heroInk, hasWallpaper)
+                            if (working) {
+                                val center = Modifier.align(Alignment.CenterVertically)
+                                state.lkmMode?.let { DashboardTag(if (it) "LKM" else "GKI", heroInk, hasWallpaper, center) }
+                                if (state.showCustomLkmBadge) DashboardTag(appearanceLabel(R.string.home_lkm_custom), heroInk, hasWallpaper, center)
                                 val warningInk = if (hasWallpaper) Color(0xFFFFC4BF) else colors.error
-                                if (state.isSafeMode) DashboardTag(appearanceLabel(R.string.safe_mode), warningInk, hasWallpaper)
-                                if (state.isLateLoadMode) DashboardTag(stringResource(R.string.jailbreak_mode), warningInk, hasWallpaper)
+                                if (state.isSafeMode) DashboardTag(appearanceLabel(R.string.safe_mode), warningInk, hasWallpaper, center)
                             }
-                            updates.forEach { update -> DashboardUpdateIcon(update, heroInk, hasWallpaper) }
+                            updates.forEach { update ->
+                                DashboardUpdateReminder(update, heroInk, hasWallpaper && !notInstalled)
+                            }
                         }
                     }
                     Spacer(Modifier.height(8.dp).weight(1f))
@@ -400,15 +407,21 @@ private fun DashboardHeroFrame(
 }
 
 @Composable
-private fun DashboardUpdateIcon(update: HomeUpdateNotice, color: Color, overImage: Boolean) {
+private fun DashboardUpdateReminder(update: HomeUpdateNotice, color: Color, overImage: Boolean) {
+    val shape = RoundedCornerShape(8.dp)
+    val background = if (overImage) Color.Black.copy(alpha = 0.48f) else color.copy(alpha = 0.08f)
     Box(
-        Modifier.size(48.dp).clip(CircleShape)
+        Modifier.heightIn(min = 48.dp).clip(shape)
             .then(if (update.onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = update.onClick)),
         contentAlignment = Alignment.Center,
     ) {
-        val badge = if (overImage) Color.Black.copy(alpha = 0.58f) else color.copy(alpha = 0.13f)
-        Box(Modifier.size(40.dp).background(badge, CircleShape), contentAlignment = Alignment.Center) {
-            DashboardIcon(update.icon, color, Modifier.size(22.dp), contentDescription = update.message)
+        Row(
+            Modifier.background(background, shape).padding(horizontal = 8.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DashboardIcon(update.icon, color, Modifier.size(16.dp))
+            DashboardText(update.label, 12, color, weight = FontWeight.Medium)
         }
     }
 }
@@ -602,10 +615,10 @@ private fun Modifier.dashboardSurface(color: Color, click: (() -> Unit)? = null)
 }
 
 @Composable
-private fun DashboardTag(label: String, color: Color, overImage: Boolean) {
+private fun DashboardTag(label: String, color: Color, overImage: Boolean, modifier: Modifier = Modifier) {
     val background = if (overImage) Color.Black.copy(alpha = 0.58f) else color.copy(alpha = 0.13f)
     DashboardText(label, 12, color,
-        Modifier.background(background, RoundedCornerShape(7.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
+        modifier.background(background, RoundedCornerShape(7.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
         weight = FontWeight.SemiBold)
 }
 

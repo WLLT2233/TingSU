@@ -91,6 +91,7 @@ fun ModulePager(
     }
 
     LaunchedEffect(isCurrentPage, uiState.canManage) {
+        if (isCurrentPage && preview && uiState.canManage) viewModel.checkModuleUpdatesOnAccess()
         if (isCurrentPage && uiState.canManage && Build.VERSION.SDK_INT >= 33 && !notificationPermissionRequested) {
             notificationPermissionRequested = true
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)

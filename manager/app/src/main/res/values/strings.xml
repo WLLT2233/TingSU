@@ -6,6 +6,10 @@
     <string name="home_working">Working</string>
     <string name="home_working_version">Version: %s</string>
     <string name="home_lkm_update_available">A newer bundled LKM is available. Tap to update.</string>
+    <string name="home_lkm_update_label">Bundled update</string>
+    <string name="home_manager_update_label">App update</string>
+    <string name="home_manager_update_title">TingSU update: %1$s</string>
+    <string name="home_view_manager_release">Open download page</string>
     <string name="home_lkm_custom">Custom</string>
     <string name="home_unsupported">Unsupported</string>
     <string name="home_unsupported_reason">KernelSU only supports GKI kernels now, but you can patch the image for GKI devices.</string>
@@ -72,6 +76,10 @@
     <string name="module_repo_attestation">Build provenance (attestation)</string>
     <string name="module_repo_release_page">Release page</string>
     <string name="module_update_unverifiable">The update of %s could not be verified against the module repository and was not downloaded</string>
+    <plurals name="module_update_check_failed">
+        <item quantity="one">Could not check for updates for %1$d module. Pull down to retry.</item>
+        <item quantity="other">Could not check for updates for %1$d modules. Pull down to retry.</item>
+    </plurals>
     <string name="confirm">Confirm</string>
     <string name="uninstall">Uninstall</string>
     <string name="module_install">Install</string>
