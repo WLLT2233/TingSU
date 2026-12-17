@@ -14,6 +14,8 @@ extra["androidSourceCompatibility"] = JavaVersion.VERSION_21
 extra["androidTargetCompatibility"] = JavaVersion.VERSION_21
 extra["managerVersionCode"] = getVersionCode()
 extra["managerVersionName"] = getVersionName()
+// Use the same default Git abbreviation as KernelSU's git describe for UI text.
+extra["managerGitAbbrevLength"] = gitOutput("rev-parse", "--short", "HEAD").length
 
 fun getGitCommitCount(): Int {
     return gitOutput("rev-list", "--count", "HEAD").toInt()

@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.WarningLevel
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
+import me.weishu.kernelsu.ui.util.toManagerDisplayVersion
 
 internal data class HomeUpdateNotice(
     val label: String,
@@ -32,7 +33,7 @@ internal fun homeUpdateNotices(
     } else null
     val managerUpdate = if (state.checkUpdateEnabled && state.hasUpdate) {
         val newVersion = state.latestVersionInfo
-        val title = stringResource(R.string.home_manager_update_title, newVersion.versionName)
+        val title = stringResource(R.string.home_manager_update_title, newVersion.versionName.toManagerDisplayVersion())
         val updateText = stringResource(R.string.home_view_manager_release)
         val updateDialog = rememberConfirmDialog(onConfirm = { actions?.onOpenUrl(newVersion.downloadUrl) })
         HomeUpdateNotice(
