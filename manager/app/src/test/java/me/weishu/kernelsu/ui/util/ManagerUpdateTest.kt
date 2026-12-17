@@ -5,11 +5,20 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ManagerUpdateTest {
-    private val tag = "v0.0.4-018-06602637832c"
+    private val tag = "v1.0.0-21-06602637"
 
     @Test
     fun readsAndroidVersionCodeFromPublishedApk() {
         assertEquals(32824, managerApkVersionCode(tag, "TingSu_${tag}_32824-release.apk"))
+    }
+
+    @Test
+    fun acceptsGitAbbreviationsOfDifferentLengthsWithoutAcceptingLegacySerialPadding() {
+        val longerTag = "v1.0.1-22-066026378"
+        assertEquals(32828, managerApkVersionCode(longerTag, "TingSu_${longerTag}_32828-release.apk"))
+        val legacyTag = "v0.0.6-020-75c1d6f1133c"
+        assertNull(managerApkVersionCode(legacyTag, "TingSu_${legacyTag}_32826-release.apk"))
+        assertNull(managerApkVersionCode(tag, "TingSu_v1.0.0-021-06602637_32827-release.apk"))
     }
 
     @Test

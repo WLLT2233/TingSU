@@ -1,20 +1,31 @@
 # TingSu
 
-<img src="../manager/app/src/main/res/drawable-nodpi/ic_launcher_foreground.jpg" width="106" alt="TingSu cat app icon">
+<img align="right" src="../manager/app/src/main/res/drawable-nodpi/ic_launcher_foreground.jpg" width="128" alt="TingSu cat app icon">
 
-[简体中文](../README.md) · [Latest stable release](https://github.com/WLLT2233/TingSU/releases/latest) · [All releases](https://github.com/WLLT2233/TingSU/releases)
+[简体中文](../README.md) · **English**
 
 TingSu is an Android root solution based on [KernelSU](https://github.com/tiann/KernelSU), with a kernel component, userspace tools, and a customizable Manager. The Manager uses package name `ft.ting` and shows both its TingSu version and its KernelSU base on the home screen.
 
-## Download and installation
+[![Latest stable release](https://img.shields.io/github/v/release/WLLT2233/TingSU?label=Release&logo=github)](https://github.com/WLLT2233/TingSU/releases/latest)
+[![Release workflow](https://github.com/WLLT2233/TingSU/actions/workflows/release.yml/badge.svg)](https://github.com/WLLT2233/TingSU/actions/workflows/release.yml)
+[![License](https://img.shields.io/badge/License-GPLv2%20%2F%20GPLv3-orange?logo=gnu)](../LICENSE)
 
-1. Download the signed `TingSu_…-release.apk` from the [stable release page](https://github.com/WLLT2233/TingSU/releases/latest). In-place upgrades require the same package name and signing certificate. Use the release's `SHA256SUMS` to verify downloads.
-2. Open the Manager to see the installation status and kernel details. For a first-time root install, choose the kernel installation method that fits your device. Match any LKM to the device's KMI and CPU architecture. See the [KernelSU installation guide](https://kernelsu.org/guide/installation.html).
-3. After installing and rebooting, confirm the status on the Manager home screen, then enable any built-in extensions you need.
+[Download Manager](https://github.com/WLLT2233/TingSU/releases/latest) · [All releases](https://github.com/WLLT2233/TingSU/releases) · [Security reporting](../SECURITY.md)
 
-### Compatibility and release assets
+> Maintenance moves to `v1.0.0` and later; `v0.x` is no longer supported. If you use an older version, download the new APK from the release page once. The same package name and official signature allow an in-place upgrade.
 
-The stable APK embeds 18 LKMs for ARM64 and x86_64 across nine KMIs. These LKMs are also available as standalone release assets.
+## Features
+
+1. **Root and module management:** Manage superuser access, app profiles, modules, and metamodules. Review module ZIPs in a queue before batch installation.
+2. **Three Manager interfaces:** Choose Miuix, COUI, or Material, with landscape navigation, a two-column module list on wide screens, and a live appearance preview.
+3. **Appearance and theme library:** Customize the home layout, wallpaper, fonts, and cards. Save, switch, and share `.tingsutheme` packs. Modules can declare a card background with `banner=assets/cover.webp` in `module.prop`.
+4. **Built-in extensions:** Enable NyaZygisk and Sui as needed, or use TingBridge to provide a Shizuku API to compatible apps.
+5. **File Workspace:** Browse and manage authorized directories and review module ZIPs opened or shared with the Manager.
+
+## Compatibility
+
+- The Manager requires Android 12 or later. Installing the Manager does not guarantee kernel support for root. LKMs must match the device's kernel KMI and CPU architecture.
+- The stable APK embeds 18 LKMs for ARM64 and x86_64 across the nine KMIs below. Standalone LKMs are also available on the release page.
 
 | Android kernel branch | KMI |
 | --- | --- |
@@ -34,20 +45,23 @@ The stable APK embeds 18 LKMs for ARM64 and x86_64 across nine KMIs. These LKMs 
 
 Standalone `ksud` builds also cover Linux musl and macOS on ARM64 and x86_64, and Windows on x86_64. The release page includes R8 mappings and the SHA-256 checksum manifest.
 
-## Manager features
+## Download, installation, and updates
 
-- Manage superuser access, app profiles, modules, and metamodules.
-- Choose Miuix, COUI, or Material. Miuix is the default. Move landscape navigation to the side, top, or bottom. Wider windows show appearance controls next to a live preview and modules in two columns.
-- Customize the home layout, cards, stickers, title image, labels, and app font. Choose local or preview online wallpapers separately for portrait and landscape, with crop, blur, brightness, contrast, and saturation controls.
-- Open Settings → Theme → Theme library to save, preview, and switch between themes, or import, export, and share `.tingsutheme` packs. Packs contain supported appearance options and images. Root grants, modules, and font files are managed separately.
-- Module authors can set `banner=assets/cover.webp` in `module.prop` for a PNG, JPEG, or WebP card background inside the module directory. The plain card appears when its image is unavailable.
-- Browse and manage authorized directories in File Workspace. Open or share module ZIPs to review them in a queue before installing one or several.
+1. Download the signed `TingSu_…-release.apk` from the [stable release page](https://github.com/WLLT2233/TingSU/releases/latest). Use `SHA256SUMS` to verify it. In-place upgrades require the same package name and signing certificate.
+2. For a first-time root install, choose the kernel installation method that fits your device. See the [KernelSU installation guide](https://kernelsu.org/guide/installation.html). After installing and rebooting, confirm the status on the Manager home screen.
+3. Tap the Manager's update notice to read the changelog, then open the release page to download the APK manually. Downloads never start automatically.
 
 ### TingBridge, NyaZygisk, and Sui
 
 - **TingBridge** can be started by the device owner using granted root access, wireless debugging, or USB ADB from a computer. Compatible apps use its Shizuku Provider with one-time or persistent grants. Root and ADB keep separate grants, and the service continues running when you switch back to SU.
 - **Built-in NyaZygisk** is off by default. Enable it on the Built-in page and reboot, then check the injection status. The Manager shows the status of a separate Zygisk provider when one is installed.
 - **Built-in Sui** is off by default and requires a working Zygisk provider. Enable it and reboot to provide a Shizuku API backend to apps that call `Sui.init()`. Apps that rely on the official Shizuku package name still require that service.
+
+## Troubleshooting
+
+- **The Manager opens but reports that root is not installed.** Check whether the matching kernel or LKM is installed and running, and verify the KMI and architecture. Installing the APK does not grant root.
+- **An in-place update fails.** Compare the package name and signing certificate of the installed app and the downloaded APK. Debug builds, other forks, or differently signed APKs cannot directly replace it.
+- **An older Manager does not offer the `v1.0.0` update.** Older builds do not recognize the new release tag. Download and install the new APK once from the [stable release page](https://github.com/WLLT2233/TingSU/releases/latest).
 
 ## Local builds
 
@@ -77,9 +91,9 @@ git merge upstream/main
 
 Update the [upstream version record](../kernel/KERNELSU_BASE_VERSION) after merging. Run `git describe --tags --always` on the integrated upstream commit to obtain the version name. The number in parentheses is 30000 plus the upstream commit count.
 
-- Versions use `v0.0.3-016-<12-character Git hash>`, starting at `v0.0.1-001`. Stable versions advance through the first three fields with decimal carry, for example `v0.0.9 → v0.1.0` and `v0.9.9 → v1.0.0`. Test and stable builds share the release serial.
+- Versions use `v1.0.0-21-<default Git abbreviation>`. The APK version name, filename, release tag, and kernel modules share that version. The serial continues from older releases without zero-padding. Test and stable builds share the serial; stable releases advance the first three fields with decimal carry.
 - For a test build, fetch tags, generate a tag with `python scripts/tingsu_version.py --test-tag`, and push it. Download the `manager` artifact from the corresponding Actions run.
-- For a stable build, fetch tags, generate and push the tag from `python scripts/tingsu_version.py`, or run **Publish TingSu** on `main` with `stable` selected. Before publishing, commit bilingual notes in [docs/releases](releases) using the version and serial as the filename, for example `v0.0.4-018.md`. Cover all cumulative changes since the previous public stable release, including features, fixes, compatibility, and build changes.
+- For a stable build, fetch tags, generate and push the tag from `python scripts/tingsu_version.py`, or run **Publish TingSu** on `main` with `stable` selected. Before publishing, commit bilingual notes in [docs/releases](releases) using the version and serial as the filename, for example `v1.0.0-21.md`. Cover all cumulative changes since the previous public stable release, including features, fixes, compatibility, and build changes.
 - Actions signs with `KEYSTORE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`. The workflow publishes after verifying the embedded and uploaded artifacts.
 
 ## Credits and licenses

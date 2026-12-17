@@ -154,7 +154,7 @@ ifneq ($(GIT_ROOT),$(KERNEL_GIT_ROOT))
 # Only set version if it's a different repo from kernel
 $(shell cd $(GIT_ROOT) && [ -f .git/shallow ] && $(GIT) fetch --unshallow 2>/dev/null || true)
 KSU_GIT_VERSION := $(shell cd $(GIT_ROOT) && $(GIT) rev-list --count HEAD 2>/dev/null)
-TINGSU_GIT_REV := $(shell cd $(GIT_ROOT) && $(GIT) rev-parse --short=12 HEAD 2>/dev/null)
+TINGSU_GIT_REV := $(shell cd $(GIT_ROOT) && $(GIT) rev-parse --short HEAD 2>/dev/null)
 KSU_GIT_VERSION_VALID := 1
 $(info -- KernelSU: Git repo detected at $(GIT_ROOT))
 endif
@@ -176,10 +176,10 @@ $(warning "KSU_GIT_VERSION not defined! It is better to make KernelSU a git repo
 ccflags-y += -DKSU_VERSION=16
 endif
 
-ifeq ($(strip $(TINGSU_VERSION_BASE)),)
+ifeq ($(strip $(TINGSU_VERSION_NAME)),)
 TINGSU_VERSION_BASE := $(shell cat "$(MDIR)TINGSU_VERSION")
-endif
 TINGSU_VERSION_NAME := $(TINGSU_VERSION_BASE)-$(or $(TINGSU_GIT_REV),nogit)
+endif
 $(info -- TingSu version name: $(TINGSU_VERSION_NAME))
 ccflags-y += -DTINGSU_VERSION_NAME=\"$(TINGSU_VERSION_NAME)\"
 

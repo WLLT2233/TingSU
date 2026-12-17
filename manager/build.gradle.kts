@@ -14,8 +14,6 @@ extra["androidSourceCompatibility"] = JavaVersion.VERSION_21
 extra["androidTargetCompatibility"] = JavaVersion.VERSION_21
 extra["managerVersionCode"] = getVersionCode()
 extra["managerVersionName"] = getVersionName()
-// Use the same default Git abbreviation as KernelSU's git describe for UI text.
-extra["managerGitAbbrevLength"] = gitOutput("rev-parse", "--short", "HEAD").length
 
 fun getGitCommitCount(): Int {
     return gitOutput("rev-list", "--count", "HEAD").toInt()
@@ -34,11 +32,12 @@ fun getVersionCode(): Int {
 }
 
 fun getVersionName(): String {
-    val version = providers.environmentVariable("TINGSU_VERSION_BASE").orNull?.takeIf { it.isNotBlank() }
+    val version = providers.environmentVariable("TINGSU_VERSION_NAME").orNull?.takeIf { it.isNotBlank() }
         ?: providers.fileContents(layout.projectDirectory.file("../kernel/TINGSU_VERSION")).asText.get().trim()
-    require(Regex("v[0-9]+\\.[0-9]+\\.[0-9]+-[0-9]{3}").matches(version)) {
-        "Invalid TingSu version: $version"
+            .let { "$it-${gitOutput("rev-parse", "--short", "HEAD")}" }
+    require(Regex("v[0-9]+\\.[0-9]+\\.[0-9]+-[1-9][0-9]*-[0-9a-f]{4,40}").matches(version) &&
+        gitOutput("rev-parse", "HEAD").startsWith(version.substringAfterLast('-'))) {
+        "Invalid TingSu version for this checkout: $version"
     }
-    val revision = gitOutput("rev-parse", "--short=12", "HEAD")
-    return "$version-$revision"
+    return version
 }

@@ -10,7 +10,6 @@ import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
-import me.weishu.kernelsu.ui.util.toManagerDisplayVersion
 
 @Composable
 fun AboutScreen() {
@@ -20,7 +19,7 @@ fun AboutScreen() {
     val state = AboutUiState(
         title = appearanceLabel(R.string.about),
         appName = stringResource(R.string.app_name),
-        versionText = "${BuildConfig.VERSION_NAME.toManagerDisplayVersion()}\n$upstreamVersion",
+        versionText = "${BuildConfig.VERSION_NAME}\n$upstreamVersion",
         links = listOf(LinkInfo(
             stringResource(R.string.about_source_code, "GitHub"),
             "https://github.com/WLLT2233/TingSU",

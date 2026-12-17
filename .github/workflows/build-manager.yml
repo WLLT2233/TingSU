@@ -233,7 +233,7 @@ jobs:
 
       - name: Build with Gradle
         env:
-          TINGSU_VERSION_BASE: ${{ inputs.tingsu_version }}
+          TINGSU_VERSION_NAME: ${{ inputs.tingsu_version }}
           ORG_GRADLE_PROJECT_KSU_PACKAGE_NAME: ${{ needs.generate-key.outputs.package_name }}
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
@@ -371,12 +371,13 @@ jobs:
         env:
           CERT_HASH: ${{ needs.generate-key.outputs.expected_hash }}
           PACKAGE_NAME: ${{ needs.generate-key.outputs.package_name }}
+          TINGSU_VERSION_NAME: ${{ inputs.tingsu_version }}
         run: |
           cargo build --locked --release --manifest-path scripts/verify-embedded/Cargo.toml
           sdk_tools=$(find "${ANDROID_HOME:?}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
           python3 scripts/verify_manager_apk.py \
             --aapt "$sdk_tools/aapt" --apksigner "$sdk_tools/apksigner" \
-            --cert-hash "$CERT_HASH" --package-name "$PACKAGE_NAME" \
+            --cert-hash "$CERT_HASH" --package-name "$PACKAGE_NAME" --version-name "$TINGSU_VERSION_NAME" \
             --artifacts artifacts --encoder scripts/verify-embedded/target/release/verify-embedded \
             dist/*.apk
 

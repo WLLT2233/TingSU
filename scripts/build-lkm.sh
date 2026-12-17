@@ -17,8 +17,8 @@ cd "$(dirname "$0")/.."
 repo=$(pwd -P)
 
 # Derive the same version and signing inputs as the Actions build.
-version=$(python3 scripts/tingsu_version.py --preview)
-export TINGSU_VERSION_BASE="${version%-*}"
+TINGSU_VERSION_NAME=$(python3 scripts/tingsu_version.py --preview)
+export TINGSU_VERSION_NAME
 size=$(wc -c < "$cert")
 export KSU_EXPECTED_SIZE
 KSU_EXPECTED_SIZE=$(printf '0x%04x' "$size")
@@ -30,7 +30,7 @@ for kmi in $kmis; do
     docker run --rm \
         --mount "type=bind,source=$repo,target=/source,readonly" \
         --mount "type=bind,source=$output,target=/out" \
-        --env TINGSU_VERSION_BASE --env KSU_EXPECTED_SIZE --env KSU_EXPECTED_HASH \
+        --env TINGSU_VERSION_NAME --env KSU_EXPECTED_SIZE --env KSU_EXPECTED_HASH \
         --entrypoint /bin/bash "ghcr.io/ylarod/ddk-min:$kmi-${DDK_RELEASE:-20261202}" \
         -euc '
             git config --global --add safe.directory /source

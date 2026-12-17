@@ -18,14 +18,17 @@ fn git_output(args: &[&str]) -> Option<String> {
 }
 
 fn ting_version() -> String {
-    println!("cargo:rerun-if-env-changed=TINGSU_VERSION_BASE");
-    let version = env::var("TINGSU_VERSION_BASE").unwrap_or_default();
-    let version = if version.is_empty() {
-        include_str!("../../kernel/TINGSU_VERSION").trim()
-    } else {
-        &version
-    };
+    println!("cargo:rerun-if-env-changed=TINGSU_VERSION_NAME");
+    let release = env::var("TINGSU_VERSION_NAME").unwrap_or_default();
+    if !release.is_empty() {
+        return release.trim_start_matches('v').to_owned();
+    }
+    let version = include_str!("../../kernel/TINGSU_VERSION").trim();
     let version = version.trim_start_matches('v');
+    // The cross container receives the selected version through the mounted checkout.
+    if version.split('-').count() == 3 {
+        return version.to_owned();
+    }
     let mut git_paths = vec!["HEAD".to_owned()];
     if let Some(branch) = git_output(&["symbolic-ref", "-q", "HEAD"]) {
         git_paths.push(branch);
@@ -37,7 +40,7 @@ fn ting_version() -> String {
             println!("cargo:rerun-if-changed={path}");
         }
     }
-    let revision = git_output(&["rev-parse", "--short=12", "HEAD"]);
+    let revision = git_output(&["rev-parse", "--short", "HEAD"]);
     format!("{version}-{}", revision.as_deref().unwrap_or("nogit"))
 }
 

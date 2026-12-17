@@ -34,7 +34,7 @@ on:
 jobs:
   build-kernelsu-ko:
     env:
-      TINGSU_VERSION_BASE: ${{ inputs.tingsu_version }}
+      TINGSU_VERSION_NAME: ${{ inputs.tingsu_version }}
     name: Build kernelsu.ko for ${{ inputs.kmi }}
     runs-on: ubuntu-latest
     container:

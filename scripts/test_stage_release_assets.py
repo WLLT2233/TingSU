@@ -9,8 +9,8 @@ from stage_release_assets import KSUINIT_ARCHES, KSUD_TARGETS, KMIS, release_bod
 
 
 class ReleaseAssetsTest(unittest.TestCase):
-    version = 'v0.0.1-013-0123456789ab'
-    apk = 'TingSu.apk'
+    version = 'v1.0.0-21-01234567'
+    apk = f'TingSu_{version}_32827-release.apk'
 
     def setUp(self):
         temporary = TemporaryDirectory()
@@ -78,6 +78,11 @@ class ReleaseAssetsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'APK does not match'):
             stage(self.inputs, self.output, self.version)
         self.assertFalse(self.output.exists())
+
+    def test_rejects_an_apk_with_a_different_version(self):
+        (self.inputs / 'manager' / self.apk).rename(self.inputs / 'manager/TingSu_v1.0.0-021-01234567_32827-release.apk')
+        with self.assertRaisesRegex(ValueError, 'filename does not match the release version'):
+            stage(self.inputs, self.output, self.version)
 
     def test_release_body_identifies_fallback_and_synced_components(self):
         notes = self.root / 'notes.md'

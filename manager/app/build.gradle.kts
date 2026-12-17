@@ -21,7 +21,6 @@ val androidSourceCompatibility = rootProject.extra["androidSourceCompatibility"]
 val androidTargetCompatibility = rootProject.extra["androidTargetCompatibility"] as JavaVersion
 val managerVersionCode = rootProject.extra["managerVersionCode"] as Int
 val managerVersionName = rootProject.extra["managerVersionName"] as String
-val managerGitAbbrevLength = rootProject.extra["managerGitAbbrevLength"] as Int
 val kernelSuBaseVersion = providers.fileContents(
     rootProject.layout.projectDirectory.file("../kernel/KERNELSU_BASE_VERSION")
 ).asText.get().trim()
@@ -165,7 +164,6 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "IS_PR_BUILD", isPrBuild.toString())
-        buildConfigField("int", "GIT_ABBREV_LENGTH", managerGitAbbrevLength.toString())
         buildConfigField("String", "KERNELSU_BASE_VERSION", "\"$kernelSuBaseVersion\"")
         resValue("string", "app_name", managerName)
 

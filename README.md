@@ -1,20 +1,31 @@
 # TingSu
 
-<img src="manager/app/src/main/res/drawable-nodpi/ic_launcher_foreground.jpg" width="106" alt="TingSu 猫咪应用图标">
+<img align="right" src="manager/app/src/main/res/drawable-nodpi/ic_launcher_foreground.jpg" width="128" alt="TingSu 猫咪应用图标">
 
-[English](docs/README.md) · [下载正式版](https://github.com/WLLT2233/TingSU/releases/latest) · [所有发行](https://github.com/WLLT2233/TingSU/releases)
+**简体中文** · [English](docs/README.md)
 
 TingSu 是基于 [KernelSU](https://github.com/tiann/KernelSU) 的 Android Root 方案，包含内核组件、用户空间工具和可自定义的管理器。管理器包名为 `ft.ting`，主页同时显示 TingSu 版本和 KernelSU 基线。
 
-## 下载与安装
+[![最新正式版](https://img.shields.io/github/v/release/WLLT2233/TingSU?label=Release&logo=github)](https://github.com/WLLT2233/TingSU/releases/latest)
+[![发行工作流](https://github.com/WLLT2233/TingSU/actions/workflows/release.yml/badge.svg)](https://github.com/WLLT2233/TingSU/actions/workflows/release.yml)
+[![开源许可](https://img.shields.io/badge/License-GPLv2%20%2F%20GPLv3-orange?logo=gnu)](LICENSE)
 
-1. 从[正式发布页](https://github.com/WLLT2233/TingSU/releases/latest)下载签名的 `TingSu_…-release.apk`。同包名且签名一致时可以覆盖升级。发布附件中的 `SHA256SUMS` 可用于校验下载文件。
-2. 打开管理器，查看设备的安装状态和内核信息。首次安装 Root 请按设备选择相应的内核安装方式。使用 LKM 时，以设备内核的 KMI 和 CPU 架构为准。参见 [KernelSU 安装指南](https://kernelsu.org/zh_CN/guide/installation.html)。
-3. 安装完成并重启后，在管理器主页确认运行状态，再按需启用内置扩展。
+[下载管理器](https://github.com/WLLT2233/TingSU/releases/latest) · [所有发行](https://github.com/WLLT2233/TingSU/releases) · [安全反馈](SECURITY.md)
 
-### 兼容性和发行附件
+> 从 `v1.0.0` 起维护新版，`v0.x` 已停止维护。旧版用户请从发布页手动下载新 APK 一次；同包名、同正式签名可以直接覆盖安装。
 
-正式 APK 内嵌 ARM64 和 x86_64 的 18 个 LKM，覆盖以下 9 组 KMI。发布页也提供对应的独立 LKM。
+## 主要功能
+
+1. **Root 与模块管理**：管理超级用户授权、应用配置、模块和元模块，支持在确认队列中核对 ZIP 后批量安装。
+2. **三套管理器界面**：Miuix、COUI 和 Material，支持横屏导航、宽屏双列模块列表和实时外观预览。
+3. **外观与主题库**：自定义主页布局、壁纸、字体和卡片，保存、切换、分享 `.tingsutheme` 主题包。模块可通过 `module.prop` 中的 `banner=assets/cover.webp` 声明卡片背景。
+4. **内置扩展**：可按需启用 NyaZygisk 和 Sui，也可通过 TingBridge 为兼容应用提供 Shizuku API。
+5. **文件工作台**：浏览和管理已授权的目录，接收分享或打开的模块 ZIP。
+
+## 兼容性
+
+- 管理器要求 Android 12 或更新版本。能安装管理器不代表设备内核支持 Root；使用 LKM 时需要匹配内核 KMI 和 CPU 架构。
+- 正式 APK 内嵌 ARM64 和 x86_64 的 18 个 LKM，覆盖下表的 9 组 KMI；发布页也提供独立 LKM。
 
 | Android 内核分支 | KMI |
 | --- | --- |
@@ -34,20 +45,23 @@ TingSu 是基于 [KernelSU](https://github.com/tiann/KernelSU) 的 Android Root 
 
 独立 `ksud` 还提供 Linux musl 和 macOS 的 ARM64 / x86_64 版本，以及 Windows x86_64 版本。发布页附有 R8 映射和 SHA-256 校验清单。
 
-## 管理器功能
+## 下载、安装与更新
 
-- 管理超级用户、应用配置、模块和元模块。
-- 支持 Miuix、COUI、Material 三套界面，默认使用 Miuix。横屏时可在侧边、顶部和底部间切换导航；宽屏外观设置并排显示实时预览，模块列表可显示两列。
-- 自定义主页布局、卡片、贴纸、标题图片、文字和应用字体。横屏和竖屏可分别选择本地壁纸或预览在线壁纸，并调整裁切、模糊、亮度、对比度和饱和度。
-- 「设置 → 主题 → 主题库」可保存、预览和切换外观，并导入、导出或分享 `.tingsutheme` 主题包。主题包包含支持的外观设置和图片。Root 授权、模块和字体文件独立管理。
-- 模块作者可在 `module.prop` 中声明本地卡片背景，例如 `banner=assets/cover.webp`。支持同一模块目录下的 PNG、JPEG 和 WebP；缺失或无效时回退为普通卡片。
-- 文件工作台可浏览和管理已授权的目录。分享或打开模块 ZIP 后，先在队列核对文件，再单个或批量安装。
+1. 从[正式发布页](https://github.com/WLLT2233/TingSU/releases/latest)下载签名的 `TingSu_…-release.apk`。可用 `SHA256SUMS` 校验文件；同包名、同签名的 APK 可以覆盖升级。
+2. 首次安装 Root 时，按设备选择内核安装方式，参见 [KernelSU 安装指南](https://kernelsu.org/zh_CN/guide/installation.html)。安装完成并重启后，在管理器首页确认运行状态。
+3. 管理器提示有新版本时，点开提醒查看更新说明，再前往发布页手动下载。不会自动下载 APK。
 
 ### TingBridge、NyaZygisk 和 Sui
 
 - **TingBridge** 可由设备主用户通过已授权的 Root、无线调试或电脑 USB ADB 启动。兼容的应用可通过 Shizuku Provider 连接，支持单次或持续授权。Root 与 ADB 分开记录授权，切回 SU 页面时服务继续运行。
 - **内置 NyaZygisk** 默认关闭。在主页切到「内置扩展」启用，重启后查看注入状态。已有独立 Zygisk 提供者时，管理器会显示其状态。
 - **内置 Sui** 默认关闭，需要可用的 Zygisk 提供者。启用并重启后，调用 `Sui.init()` 的应用可使用内置 Shizuku API 后端。依赖官方 Shizuku 包名的客户端仍需对应的官方服务。
+
+## 常见问题
+
+- **管理器能打开，但显示未安装？** 检查是否已安装并启动对应的内核或 LKM，以及 KMI 和架构是否匹配。安装 APK 不会自动获取 Root。
+- **无法覆盖安装？** 对照当前应用与下载包的包名和签名。调试包、其他分支的包或不同签名的 APK 不能直接覆盖。
+- **旧版没有提示 `v1.0.0` 更新？** 旧版管理器不识别新发行标签。请从[正式发布页](https://github.com/WLLT2233/TingSU/releases/latest)手动下载新 APK 并安装一次。
 
 ## 本地构建
 
@@ -77,9 +91,9 @@ git merge upstream/main
 
 合入后更新 [上游版本记录](kernel/KERNELSU_BASE_VERSION)。版本名使用实际合入的上游提交运行 `git describe --tags --always` 取得，括号内的数字为上游提交数加 30000。
 
-- 版本格式为 `v0.0.3-016-<12 位 Git 提交号>`，起点为 `v0.0.1-001`。正式版递增前三段，按十进制进位，例如 `v0.0.9 → v0.1.0` 与 `v0.9.9 → v1.0.0`。测试版和正式版共用递增的发行序号。
+- 版本格式为 `v1.0.0-21-<Git 默认短提交号>`。APK 版本名、文件名、发行标签和内核模块用同一版本。流水号继承旧版计数，不再在前面补零。测试版和正式版仍共用流水号；正式版的前三段按十进制进位。
 - 测试版先拉取标签，再用 `python scripts/tingsu_version.py --test-tag` 生成标签并推送。下载对应 Actions 运行中的 `manager` 产物。
-- 正式版先拉取标签，用 `python scripts/tingsu_version.py` 得到新标签并推送，也可以在 `main` 手动运行 **Publish TingSu** 并选择 `stable`。发布前在 [docs/releases](docs/releases) 提交以版本和流水号命名的中英双语说明，例如 `v0.0.4-018.md`。以上一个公开正式版为基线，按功能、修复、兼容性和构建变化逐项记录本次累计变更。
+- 正式版先拉取标签，用 `python scripts/tingsu_version.py` 得到新标签并推送，也可以在 `main` 手动运行 **Publish TingSu** 并选择 `stable`。发布前在 [docs/releases](docs/releases) 提交以版本和流水号命名的中英双语说明，例如 `v1.0.0-21.md`。以上一个公开正式版为基线，按功能、修复、兼容性和构建变化逐项记录本次累计变更。
 - Actions 使用 `KEYSTORE`、`KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD` 签名，完成内嵌产物与上传文件的校验后才公开 Release。
 
 ## 鸣谢与许可

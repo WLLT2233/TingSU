@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
@@ -28,6 +29,8 @@ def stage(artifacts, output, version):
     if len(apks) != 1:
         raise ValueError(f'Expected one verified Manager APK, found {len(apks)}')
     apk, = apks
+    if not re.fullmatch(rf'TingSu_{re.escape(version)}_[1-9][0-9]*-release\.apk', apk.name):
+        raise ValueError(f'APK filename does not match the release version: {apk.name}')
     checksum = apk.with_suffix('.apk.sha256')
     if checksum.read_text(encoding='ascii').strip() != f'{sha256(apk)}  {apk.name}':
         raise ValueError(f'APK does not match the verified checksum: {apk.name}')

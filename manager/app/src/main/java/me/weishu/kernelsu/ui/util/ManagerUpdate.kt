@@ -11,9 +11,10 @@ import java.io.IOException
 
 private const val RELEASES = "https://github.com/WLLT2233/TingSU/releases"
 private const val LATEST = "https://api.github.com/repos/WLLT2233/TingSU/releases/latest"
+private val managerTag = Regex("""v[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*-[0-9a-f]{4,40}""")
 
 internal fun managerApkVersionCode(tag: String, fileName: String): Int? {
-    if (!tingSuReleaseTag.matches(tag) || !fileName.startsWith("TingSu_${tag}_") ||
+    if (!managerTag.matches(tag) || !fileName.startsWith("TingSu_${tag}_") ||
         !fileName.endsWith("-release.apk")
     ) return null
     return fileName.removePrefix("TingSu_${tag}_").removeSuffix("-release.apk")

@@ -89,8 +89,8 @@ jobs:
     - name: Set the release version for cross
       if: inputs.tingsu_version != ''
       env:
-        TINGSU_VERSION_BASE: ${{ inputs.tingsu_version }}
-      run: printf '%s\n' "$TINGSU_VERSION_BASE" > kernel/TINGSU_VERSION
+        TINGSU_VERSION_NAME: ${{ inputs.tingsu_version }}
+      run: printf '%s\n' "$TINGSU_VERSION_NAME" > kernel/TINGSU_VERSION
 
     - name: Build ksud
       if: ${{ !endsWith(inputs.target, '-apple-darwin') }}
@@ -114,7 +114,9 @@ jobs:
         if [ "$arch" = aarch64 ]; then arch=arm64; fi
         binary="target/$TARGET/release/ksud"
         file -b "$binary" | grep -F "Mach-O 64-bit $arch"
-        grep -aFq "$(git rev-parse --short=12 HEAD)" "$binary"
+        version=$(cat kernel/TINGSU_VERSION)
+        if [[ "$version" != *-*-* ]]; then version="$version-$(git rev-parse --short HEAD)"; fi
+        grep -aFq -- "${version#v}" "$binary"
 
     - name: Upload ksud artifact
       uses: actions/upload-artifact@v7

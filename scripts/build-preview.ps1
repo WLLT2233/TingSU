@@ -137,7 +137,7 @@ try {
     }
     $versionName = & python scripts/tingsu_version.py --preview
     if ($LASTEXITCODE) { throw 'Cannot determine the TingSu preview version.' }
-    $env:TINGSU_VERSION_BASE = $versionName -replace '-[0-9a-f]{12,40}$', ''
+    $env:TINGSU_VERSION_NAME = $versionName
     & $cargo build --locked --package ksud --target aarch64-linux-android --release -j 2
     if ($LASTEXITCODE) { throw 'ARM64 ksud build failed.' }
     New-Item -Path $jniArm64 -ItemType Directory -Force | Out-Null

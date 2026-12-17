@@ -80,7 +80,7 @@ jobs:
 
     - name: Build ksud
       env:
-        TINGSU_VERSION_BASE: ${{ inputs.tingsu_version }}
+        TINGSU_VERSION_NAME: ${{ inputs.tingsu_version }}
         KSU_PACKAGE_NAME: ${{ inputs.package_name }}
         ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
       run: |

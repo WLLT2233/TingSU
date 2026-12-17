@@ -20,6 +20,8 @@ def verify(apk, args):
     badging = output(args.aapt, "dump", "badging", apk)
     if not badging.startswith(f"package: name='{args.package_name}' "):
         raise ValueError(f"{apk}: expected application ID {args.package_name}")
+    if args.version_name and f" versionName='{args.version_name}' " not in f"{badging.splitlines()[0]} ":
+        raise ValueError(f"{apk}: expected versionName {args.version_name}")
     signature = output(args.apksigner, "verify", "--print-certs", apk)
     certificates = set(re.findall(
         r"^(?:Signer #\d+|V[1-4] Signer:) certificate SHA-256 digest: ([0-9a-f]{64})\s*$",
@@ -58,6 +60,7 @@ def main():
     parser.add_argument("--apksigner", required=True)
     parser.add_argument("--cert-hash", required=True)
     parser.add_argument("--package-name", default="ft.ting")
+    parser.add_argument("--version-name", default="")
     parser.add_argument("--artifacts", required=True, type=Path)
     parser.add_argument("--encoder", required=True)
     parser.add_argument("apk", nargs="+", type=Path)
