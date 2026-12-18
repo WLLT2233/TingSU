@@ -4,6 +4,7 @@ import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import me.weishu.kernelsu.data.model.ManagerUpdateChannel
+import me.weishu.kernelsu.data.registry.ExpectedFile
 import me.weishu.kernelsu.ksuApp
 import me.weishu.kernelsu.ui.util.module.LatestVersionInfo
 import okhttp3.CacheControl
@@ -17,6 +18,18 @@ private const val RELEASES = "https://github.com/WLLT2233/TingSU/releases"
 private const val API_RELEASES = "https://api.github.com/repos/WLLT2233/TingSU/releases"
 private const val BETA_PREFIX = "test/"
 private val managerTag = Regex("""v[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*-[0-9a-f]{4,40}""")
+private val managerDigest = Regex("[0-9a-fA-F]{64}")
+
+@ConsistentCopyVisibility
+data class ManagerApk internal constructor(val url: String, val fileName: String, val expected: ExpectedFile)
+
+internal fun managerApkAsset(tag: String, name: String, url: String, size: Long, digest: String): ManagerApk? {
+    val channel = if (tag.startsWith(BETA_PREFIX)) ManagerUpdateChannel.Beta else ManagerUpdateChannel.Release
+    if (managerApkVersionCode(tag, name, channel) == null || url != "$RELEASES/download/$tag/$name") return null
+    val hash = digest.removePrefix("sha256:")
+    if (size <= 0 || !digest.startsWith("sha256:") || !managerDigest.matches(hash)) return null
+    return ManagerApk(url, name, ExpectedFile(size, hash))
+}
 
 internal fun managerApkVersionCode(
     tag: String,
@@ -46,10 +59,15 @@ internal fun parseManagerRelease(
         throw IOException("Expected a published TingSU ${channel.preferenceValue} release")
     }
     val assets = json.getJSONArray("assets")
-    val code = (0 until assets.length()).mapNotNull { index ->
+    val (code, apk) = (0 until assets.length()).mapNotNull { index ->
         val asset = assets.getJSONObject(index)
         if (asset.optString("state") != "uploaded") null
-        else managerApkVersionCode(tag, asset.optString("name"), channel)
+        else {
+            val name = asset.optString("name")
+            val versionCode = managerApkVersionCode(tag, name, channel) ?: return@mapNotNull null
+            versionCode to managerApkAsset(tag, name, asset.optString("browser_download_url"),
+                asset.optLong("size"), asset.optString("digest"))
+        }
     }.singleOrNull() ?: throw IOException("Expected one TingSU release APK for $tag")
 
     return LatestVersionInfo(
@@ -57,6 +75,7 @@ internal fun parseManagerRelease(
         versionName = tag.removePrefix(BETA_PREFIX),
         downloadUrl = "$RELEASES/tag/$tag",
         changelog = if (json.isNull("body")) "" else json.optString("body"),
+        managerApk = apk,
     )
 }
 

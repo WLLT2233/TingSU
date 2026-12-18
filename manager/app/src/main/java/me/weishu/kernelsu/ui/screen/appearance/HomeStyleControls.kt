@@ -25,15 +25,22 @@ import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.ImportFileType
 import me.weishu.kernelsu.ui.component.rememberFloatingSingleFilePicker
+import me.weishu.kernelsu.ui.screen.home.EditCustomHomeLayout
+import me.weishu.kernelsu.ui.screen.home.HomeUiState
 import kotlin.math.roundToInt
 
 @Composable
-internal fun HomeLayoutControls(prefs: AppearancePreferences) {
+internal fun HomeLayoutControls(prefs: AppearancePreferences, homeState: HomeUiState) {
     var editing by rememberSaveable { mutableStateOf(false) }
+    var editingCanvas by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(R.string.appearance_home_style)
     AppearancePanel(Modifier.fillMaxWidth()) {
         AppearanceChoice(title, summary = stringResource(prefs.homeLayout.label), onClick = { editing = true })
+        if (prefs.homeLayout == HomeLayout.Custom) {
+            AppearanceChoice(stringResource(R.string.home_custom_edit), onClick = { editingCanvas = true })
+        }
     }
+    if (editingCanvas) EditCustomHomeLayout(homeState, prefs) { editingCanvas = false }
     if (editing) AppearanceDialog(
         title = title,
         onDismiss = { editing = false },

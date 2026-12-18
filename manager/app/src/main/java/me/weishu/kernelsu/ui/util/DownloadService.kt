@@ -42,6 +42,7 @@ import java.util.concurrent.ConcurrentHashMap
 enum class DownloadCompletionAction {
     INSTALL_MODULE,
     OPEN_FILE,
+    MANAGER_UPDATE,
 }
 
 internal fun resolveDownloadMimeType(fileName: String, providedMimeType: String?): String =
@@ -173,10 +174,13 @@ class DownloadService : Service() {
         val job = serviceScope.launch(start = CoroutineStart.LAZY) {
             var pendingUri: Uri? = null
             var displayName = fileName
+            val managerUpdate = completionAction == DownloadCompletionAction.MANAGER_UPDATE
+            val verifiedRoot = if (managerUpdate) managerUpdateRoot(this@DownloadService) else registryStoreRoot()
             try {
+                if (managerUpdate && expected == null) throw IOException("Manager update requires verification")
                 val uri = if (expected != null) {
                     // Already stored under its final name: delete it if cancelled before completion.
-                    downloadVerified(id, url, fileName, expected).also { pendingUri = it }
+                    downloadVerified(id, url, fileName, expected, verifiedRoot).also { pendingUri = it }
                 } else {
                     val call = ksuApp.okhttpClient.newCall(Request.Builder().url(url).apply {
                         cookie?.takeIf { it.isNotEmpty() }?.let { addHeader("Cookie", it) }
@@ -260,7 +264,7 @@ class DownloadService : Service() {
                     buildFailureNotification(displayName, verificationFailure)
                 )
             } finally {
-                pendingUri?.let { deleteDownload(it) }
+                pendingUri?.let { deleteDownload(it, verifiedRoot) }
             }
         }
         activeJobs[id] = job
@@ -299,14 +303,13 @@ class DownloadService : Service() {
      * into app-private storage while size + SHA-256 are checked. A mismatching file is deleted
      * and never published; the flash step re-verifies the stored bytes before installing.
      */
-    private fun CoroutineScope.downloadVerified(id: Int, url: String, fileName: String, expected: ExpectedFile): Uri {
+    private fun CoroutineScope.downloadVerified(id: Int, url: String, fileName: String, expected: ExpectedFile, root: File): Uri {
         if (!RegistryUrls.isAllowedReleaseDownloadUrl(url)) {
             throw DownloadVerificationException(
                 DownloadVerificationException.Reason.URL_NOT_ALLOWED,
                 "Download URL not allowed"
             )
         }
-        val root = registryStoreRoot()
         try {
             RegistryDownloadStore.cleanup(root, REGISTRY_DOWNLOAD_MAX_AGE_MS)
         } catch (error: SecurityException) {
@@ -330,10 +333,10 @@ class DownloadService : Service() {
         return Uri.fromFile(file)
     }
 
-    private fun deleteDownload(uri: Uri) {
+    private fun deleteDownload(uri: Uri, root: File = registryStoreRoot()) {
         runCatching {
             if (uri.scheme == "file") {
-                uri.path?.let { RegistryDownloadStore.delete(registryStoreRoot(), File(it)) }
+                uri.path?.let { RegistryDownloadStore.delete(root, File(it)) }
                 return@runCatching
             }
             contentResolver.delete(uri, null, null)
@@ -389,6 +392,11 @@ class DownloadService : Service() {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 }, getString(R.string.open)), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             ).also { builder.addAction(android.R.drawable.ic_menu_view, getString(R.string.open), it) }
+            DownloadCompletionAction.MANAGER_UPDATE -> PendingIntent.getActivity(
+                this, id, Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         }
         builder.setContentIntent(primaryPendingIntent)
 

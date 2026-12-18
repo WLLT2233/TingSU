@@ -64,6 +64,8 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceAction
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 import me.weishu.kernelsu.ui.screen.appearance.HomeDisplayItem
 import me.weishu.kernelsu.ui.screen.appearance.HomeLayout
+import me.weishu.kernelsu.ui.screen.appearance.HomePanel
+import me.weishu.kernelsu.ui.screen.appearance.homePresetPlan
 import me.weishu.kernelsu.ui.screen.appearance.CustomHomeCard
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
@@ -118,15 +120,13 @@ internal fun HomeDashboard(
     actions: HomeActions?,
     modifier: Modifier = Modifier,
     showTitle: Boolean = !isLandscapeWindow(),
-    allowCardEditing: Boolean = actions != null,
-    canvasHeight: Dp = 560.dp,
 ) {
     val prefs = currentAppearance()
     val spacing = if (prefs.compactHome) 6.dp else 12.dp
     val updates = homeUpdateNotices(state, actions, prefs.hideNotices)
     val layout = prefs.homeLayout
     val custom = layout == HomeLayout.Custom
-    val readings = if (layout.showsDeviceStats || custom) {
+    val readings = if (layout.showsDeviceStats) {
         rememberDeviceReadings(preview = actions == null)
     } else null
     val hero: @Composable (Modifier, Boolean) -> Unit = { size, narrow ->
@@ -137,102 +137,75 @@ internal fun HomeDashboard(
         DashboardInformation(state.systemInfo, prefs.homeDisplay, spacing, combineGroups = combined)
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
-        if (!custom) DashboardTitle(showTitle, prefs.homeTitleImage)
-        when (layout) {
-            HomeLayout.Custom -> {
-                CustomDashboardCards(prefs, canvasHeight, allowCardEditing) { card, narrow, editing ->
-                    when (card) {
-                        CustomHomeCard.Status -> HomeStatusHero(
-                            state, actions.takeUnless { editing }, updates = updates.map { if (editing) it.copy(onClick = null) else it },
-                            layout = layout, narrow = narrow,
-                        )
-                        CustomHomeCard.Title -> DashboardTitle(showText = true, prefs.homeTitleImage)
-                        CustomHomeCard.Counts -> DashboardStats(state, actions.takeUnless { editing }, prefs, spacing)
-                        CustomHomeCard.System -> info(true)
-                        CustomHomeCard.Readings -> if (readings != null) DeviceReadingsCard(readings, showBars = true)
-                        CustomHomeCard.Files -> {
-                            if (actions != null && !editing) {
-                                val navigator = LocalNavigator.current
-                                AppearanceAction(stringResource(R.string.file_workspace_title),
-                                    { navigator.push(Route.FileWorkspace()) })
-                            } else {
-                                AppearanceAction(stringResource(R.string.file_workspace_title), {}, enabled = false)
-                            }
+        if (custom) {
+            CustomDashboardCards(state, prefs, actions, updates)
+            HomeWarnings(state, actions)
+        } else {
+            DashboardTitle(showTitle, prefs.homeTitleImage)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val plan = homePresetPlan(layout, maxWidth.value, hasDashboardCounts(state, prefs),
+                    homeInfoGroupsShown(prefs.homeDisplay).isNotEmpty())
+                val gaps = Arrangement.spacedBy(spacing)
+                val section: @Composable (HomePanel) -> Unit = { panel ->
+                    when (panel) {
+                        HomePanel.Status -> hero(Modifier, false)
+                        HomePanel.CenterStatus -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            hero(Modifier.widthIn(max = 460.dp), false)
                         }
+                        HomePanel.Warnings -> HomeWarnings(state, actions)
+                        HomePanel.Shortcuts -> stats(false)
+                        HomePanel.StackedCounts -> stats(true)
+                        HomePanel.Info -> info(false)
+                        HomePanel.CombinedInfo -> info(true)
+                        HomePanel.Readings -> if (readings != null) DeviceReadingsCard(readings, showBars = layout == HomeLayout.Stats)
                     }
                 }
-                HomeWarnings(state, actions)
-            }
-            HomeLayout.TingSu -> {
-                hero(Modifier, false)
-                HomeWarnings(state, actions)
-                stats(false)
-                info(false)
-            }
-            HomeLayout.Circle -> {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    hero(Modifier.widthIn(max = 460.dp), false)
-                }
-                stats(false)
-                HomeWarnings(state, actions)
-                info(true)
-            }
-            HomeLayout.Grid -> {
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    if (maxWidth >= 365.dp && hasDashboardCounts(state, prefs)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = Alignment.CenterVertically) {
-                            hero(Modifier.weight(1.45f), true)
-                            Column(Modifier.weight(1f)) { stats(true) }
+                Column(verticalArrangement = gaps) {
+                    if (plan.right.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = gaps) {
+                            Column(Modifier.weight(if (layout == HomeLayout.Grid) 1.45f else 1f), verticalArrangement = gaps) {
+                                plan.left.forEach { if (layout == HomeLayout.Grid && it == HomePanel.Status) hero(Modifier, true) else section(it) }
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = gaps) { plan.right.forEach { section(it) } }
                         }
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-                            hero(Modifier, false)
-                            stats(false)
-                        }
+                        plan.left.forEach { section(it) }
                     }
+                    plan.below.forEach { section(it) }
                 }
-                HomeWarnings(state, actions)
-                info(false)
-            }
-            HomeLayout.Focus -> {
-                hero(Modifier, false)
-                HomeWarnings(state, actions)
-                info(true)
-                if (readings != null) DeviceReadingsCard(readings, showBars = false)
-                stats(false)
-            }
-            HomeLayout.Dashboard -> {
-                ResponsiveHomeColumns(spacing, wide = 620.dp,
-                    primary = {
-                        hero(Modifier, false)
-                        HomeWarnings(state, actions)
-                        stats(false)
-                    }, secondary = { info(false) },
-                )
-            }
-            HomeLayout.Stats -> {
-                hero(Modifier, false)
-                HomeWarnings(state, actions)
-                ResponsiveHomeColumns(spacing, wide = 560.dp,
-                    primary = { if (readings != null) DeviceReadingsCard(readings, showBars = true) },
-                    secondary = { stats(false); info(true) },
-                )
             }
         }
     }
 }
 
 @Composable
-private fun ResponsiveHomeColumns(spacing: Dp, wide: Dp, primary: @Composable () -> Unit, secondary: @Composable () -> Unit) {
-    val gaps = Arrangement.spacedBy(spacing)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= wide) {
-            Row(horizontalArrangement = gaps) {
-                Column(Modifier.weight(1f), verticalArrangement = gaps) { primary() }
-                Column(Modifier.weight(1f), verticalArrangement = gaps) { secondary() }
+internal fun CustomHomeWidget(
+    card: CustomHomeCard,
+    narrow: Boolean,
+    state: HomeUiState,
+    prefs: AppearancePreferences,
+    actions: HomeActions?,
+    updates: List<HomeUpdateNotice>,
+    readings: HomeDeviceReadings?,
+) {
+    val spacing = if (prefs.compactHome) 6.dp else 12.dp
+    when (card) {
+        CustomHomeCard.Status -> HomeStatusHero(state, actions, updates = updates, layout = HomeLayout.Custom, narrow = narrow)
+        CustomHomeCard.Title -> DashboardTitle(true, prefs.homeTitleImage)
+        CustomHomeCard.Counts -> DashboardStats(state, actions, prefs, spacing, stacked = narrow, showUnavailable = true)
+        CustomHomeCard.System -> if (homeInfoGroupsShown(prefs.homeDisplay).isEmpty()) {
+            DashboardNotice(stringResource(R.string.home_custom_no_info), level = WarningLevel.Notice)
+        } else DashboardInformation(state.systemInfo, prefs.homeDisplay, spacing, combineGroups = true)
+        CustomHomeCard.Readings -> if (readings != null) DeviceReadingsCard(readings, showBars = true)
+        CustomHomeCard.Files -> {
+            val navigator = if (actions != null) LocalNavigator.current else null
+            val colors = dashboardColors()
+            val onClick = navigator?.let { { it.push(Route.FileWorkspace()); Unit } }
+            Row(Modifier.fillMaxWidth().dashboardSurface(colors.surface, onClick).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                DashboardText(stringResource(R.string.file_workspace_title), 14, colors.text, Modifier.weight(1f))
+                DashboardIcon(Icons.AutoMirrored.Filled.KeyboardArrowRight, colors.secondary, Modifier.size(16.dp))
             }
-        } else {
-            Column(verticalArrangement = gaps) { primary(); secondary() }
         }
     }
 }
@@ -317,9 +290,9 @@ internal fun HomeStatusHero(
     val circular = layout == HomeLayout.Circle
     val heroHeight = when {
         prefs.compactHome -> 112.dp
-        narrow -> 172.dp
         circular -> 224.dp
         layout == HomeLayout.Focus -> 124.dp
+        narrow -> 172.dp
         layout == HomeLayout.Stats -> 114.dp
         layout == HomeLayout.Dashboard -> 136.dp
         landscape -> 132.dp
@@ -380,8 +353,8 @@ internal fun HomeStatusHero(
                     if (working || updates.isNotEmpty()) {
                         FlowRow(
                             Modifier.fillMaxWidth().padding(end = if (showJailbreakIcon) 26.dp else 0.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, if (circular) Alignment.CenterHorizontally else Alignment.Start),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             val center = Modifier.align(Alignment.CenterVertically)
                             if (bridge != null) {
@@ -393,7 +366,7 @@ internal fun HomeStatusHero(
                                 if (state.isSafeMode) DashboardTag(appearanceLabel(R.string.safe_mode), warningInk, hasWallpaper, center)
                             }
                             updates.forEach { update ->
-                                DashboardUpdateReminder(update, heroInk, hasWallpaper && !notInstalled)
+                                DashboardTag(update.label, heroInk, hasWallpaper && !notInstalled, center, update.icon, update.onClick)
                             }
                         }
                     }
@@ -411,14 +384,6 @@ internal fun HomeStatusHero(
                         val textAlign = if (circular) TextAlign.Center else TextAlign.Start
                         DashboardText(title, if (narrow || heroHeight < 150.dp) 24 else 30, heroInk, weight = FontWeight.SemiBold, alignment = textAlign)
                         DashboardText(description, 14, heroInk.copy(alpha = 0.9f), alignment = textAlign)
-                        if (layout == HomeLayout.Dashboard && bridge == null) {
-                            if (HomeDisplayItem.KernelVersion in prefs.homeDisplay) {
-                                DashboardText(state.systemInfo.kernelVersion, 12, heroInk)
-                            }
-                            if (HomeDisplayItem.SELinux in prefs.homeDisplay) {
-                                DashboardText(selinuxLabel(state.systemInfo.selinuxStatus), 12, heroInk)
-                            }
-                        }
                         if (bridge == null && !working && supported && state.isSELinuxPermissive && actions != null) {
                             AppearanceAction(stringResource(R.string.home_jailbreak), actions.onJailbreakClick)
                         }
@@ -463,36 +428,17 @@ private fun DashboardHeroFrame(
 }
 
 @Composable
-private fun DashboardUpdateReminder(update: HomeUpdateNotice, color: Color, overImage: Boolean) {
-    val shape = RoundedCornerShape(8.dp)
-    val background = if (overImage) Color.Black.copy(alpha = 0.48f) else color.copy(alpha = 0.08f)
-    Box(
-        Modifier.heightIn(min = 48.dp).clip(shape)
-            .then(if (update.onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = update.onClick)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            Modifier.background(background, shape).padding(horizontal = 8.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            DashboardIcon(update.icon, color, Modifier.size(16.dp))
-            DashboardText(update.label, 12, color, weight = FontWeight.Medium)
-        }
-    }
-}
-
-@Composable
 private fun DashboardStats(
     state: HomeUiState,
     actions: HomeActions?,
     prefs: AppearancePreferences,
     spacing: Dp,
     stacked: Boolean = false,
+    showUnavailable: Boolean = false,
 ) {
-    val showUsers = state.isManager || state.isRootPreview || state.grantedAppCount != null
+    val showUsers = showUnavailable || state.isManager || state.isRootPreview || state.grantedAppCount != null
     val showModules = HomeDisplayItem.ModuleCount in prefs.homeDisplay &&
-        (state.isManager || state.isRootPreview || state.previewModuleCount != null)
+        (showUnavailable || state.isManager || state.isRootPreview || state.previewModuleCount != null)
     if (!showUsers && !showModules) return
     val items: @Composable (Modifier) -> Unit = { size ->
         if (showUsers) DashboardStat(
@@ -671,11 +617,20 @@ private fun Modifier.dashboardSurface(color: Color, click: (() -> Unit)? = null)
 }
 
 @Composable
-private fun DashboardTag(label: String, color: Color, overImage: Boolean, modifier: Modifier = Modifier) {
+private fun DashboardTag(
+    label: String, color: Color, overImage: Boolean, modifier: Modifier = Modifier,
+    icon: ImageVector? = null, onClick: (() -> Unit)? = null,
+) {
     val background = if (overImage) Color.Black.copy(alpha = 0.58f) else color.copy(alpha = 0.13f)
-    DashboardText(label, 12, color,
-        modifier.background(background, RoundedCornerShape(7.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
-        weight = FontWeight.SemiBold)
+    // Compose expands the touch target without enlarging the drawn background or ripple.
+    Row(modifier.clip(RoundedCornerShape(7.dp)).background(background)
+        .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
+        .padding(horizontal = 7.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) DashboardIcon(icon, color, Modifier.size(12.dp))
+        DashboardText(label, 12, color, weight = FontWeight.SemiBold)
+    }
 }
 
 @Composable

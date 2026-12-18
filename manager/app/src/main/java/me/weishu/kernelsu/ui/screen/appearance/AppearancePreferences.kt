@@ -212,8 +212,9 @@ internal class AppearancePreferences private constructor(
         prefs.edit().putString("home_layout_style", layout.token).apply()
     }
 
-    fun homeFrames(wide: Boolean): List<HomeWidgetFrame> =
-        (if (wide) landscapeHomeFrames else portraitHomeFrames) ?: initialHomeFrames(legacyHomeCards, wide)
+    val defaultHomeCards: List<CustomHomeCard> get() = legacyHomeCards
+
+    fun savedHomeFrames(wide: Boolean): List<HomeWidgetFrame>? = if (wide) landscapeHomeFrames else portraitHomeFrames
 
     fun updateHomeFrames(wide: Boolean, frames: List<HomeWidgetFrame>) {
         if (wide) landscapeHomeFrames = frames else portraitHomeFrames = frames

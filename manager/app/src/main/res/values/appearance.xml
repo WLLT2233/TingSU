@@ -137,7 +137,8 @@
     <string name="home_layout_custom">Custom layout</string>
     <string name="home_layout_custom_summary">Arrange and resize real home widgets on a full-screen canvas. Portrait and landscape are saved separately.</string>
     <string name="home_custom_edit">Edit layout</string>
-    <string name="home_custom_drag_hint">Drag a widget to move it. Tap it to show the resize handle.</string>
+    <string name="home_custom_drag_hint">Drag the widget to move it. Drag any corner to resize it.</string>
+    <string name="home_custom_no_info">No system information fields selected</string>
     <string name="home_custom_widgets">Widgets</string>
     <string name="home_custom_reset">Reset positions</string>
     <string name="home_custom_save">Save</string>

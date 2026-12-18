@@ -18,7 +18,7 @@ TingSu 是基于 [KernelSU](https://github.com/tiann/KernelSU) 的 Android Root 
 
 1. **Root 与模块管理**：管理超级用户授权、应用配置、模块和元模块，支持在确认队列中核对 ZIP 后批量安装。
 2. **三套管理器界面**：Miuix、COUI 和 Material，支持横屏导航、宽屏双列模块列表和实时外观预览。
-3. **外观与主题库**：提供六套主页预设和自定义画布。在主页或外观预览点「编辑布局」，直接拖动组件，点选后拖右下角把手调整大小。组件不吸附到格子；保存后不会显示编辑框，横竖屏分别记忆。支持壁纸、字体和 `.tingsutheme` 主题包。
+3. **外观与主题库**：提供六套主页预设和自定义画布。在「设置 → 外观 → 主页」选中「自定义」后点「编辑布局」，拖动组件可移动，拖任一角可调整大小。组件不吸附到格子；保存后不会显示编辑框，横竖屏分别记忆。支持壁纸、字体和 `.tingsutheme` 主题包。
 4. **内置扩展**：可按需启用 NyaZygisk 和 Sui，也可通过 TingBridge 为兼容应用提供 Shizuku API。
 5. **双栏文件管理器**：主导航常驻「文件」，无需 Root。两栏独立导航，可输入路径。默认通过「所有文件访问」浏览共享存储，可手动选用 Root 或 Shizuku。支持预览 TXT、SH 和 ZIP 条目，查看属性、修改权限，以及经确认执行脚本或打开系统 APK 安装页。
 
@@ -49,7 +49,7 @@ TingSu 是基于 [KernelSU](https://github.com/tiann/KernelSU) 的 Android Root 
 
 1. 从[正式发布页](https://github.com/WLLT2233/TingSU/releases/latest)下载签名的 `TingSu_…-release.apk`。可用 `SHA256SUMS` 校验文件；同包名、同签名的 APK 可以覆盖升级。
 2. 首次安装 Root 时，按设备选择内核安装方式，参见 [KernelSU 安装指南](https://kernelsu.org/zh_CN/guide/installation.html)。安装完成并重启后，在管理器首页确认运行状态。
-3. 管理器提示有新版本时，点开提醒查看更新说明，再前往发布页手动下载。不会自动下载 APK。
+3. 管理器提示有新版本时，点开说明并手动点「下载 APK」。应用内显示进度并校验下载结果；下载完成后点「安装更新」，在 Android 安装界面确认。也可以从 GitHub 发布页手动下载。不会自动下载或安装。
 
 ### TingBridge、NyaZygisk 和 Sui
 
@@ -95,6 +95,7 @@ git merge upstream/main
 
 - 版本格式为 `v1.0.0-21-<Git 默认短提交号>`。APK 版本名、文件名、发行标签和内核模块用同一版本。流水号继承旧版计数，不再在前面补零。测试版和正式版仍共用流水号；正式版的前三段按十进制进位。
 - Beta 测试版在 `main` 或 `dev` 手动运行 **Publish TingSu** 并选择 `test`。Beta 保留当前正式版的前三段，只递增流水号。经正式证书签名的 `TingSu_…-beta.apk` 从 GitHub 预发行页下载，不会替换「最新正式版」。推送 `test/` 标签仅构建 Actions 产物，不公开发布。
+- Beta 的中英双语说明只写相对上一个公开发行的增量；不重复前几版的条目。不公开的构建、失败的任务和仅存在的标签不作为说明基线。正式版再汇总上一公开正式版之后的全部改动。
 - 管理器默认只提示 Release 更新；在「设置 → 应用更新渠道」改为 Beta 后只提示测试版。返回主页即可重新检查，依旧需要手动下载。切换渠道不会自动降级，正式版版本号高于当前 Beta 时才会提示升级。
 - 正式版先拉取标签，用 `python scripts/tingsu_version.py` 得到新标签并推送，也可以在 `main` 手动运行 **Publish TingSu** 并选择 `stable`。发布前在 [docs/releases](docs/releases) 提交以版本和流水号命名的中英双语说明，例如 `v1.0.0-21.md`。以上一个公开正式版为基线，按功能、修复、兼容性和构建变化逐项记录本次累计变更。
 - Actions 使用 `KEYSTORE`、`KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD` 签名，完成内嵌产物与上传文件的校验后才公开 Release。

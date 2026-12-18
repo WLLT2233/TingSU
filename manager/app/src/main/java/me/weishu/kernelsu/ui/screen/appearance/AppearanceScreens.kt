@@ -130,7 +130,7 @@ internal fun AppearanceControls(section: AppearanceSection, homeState: HomeUiSta
                 AppearanceFontControls(prefs.font)
             }
             AppearanceSection.Home -> {
-                HomeLayoutControls(prefs)
+                HomeLayoutControls(prefs, homeState)
                 StatusBackgroundControls(prefs)
                 HomeTitleControls(prefs)
                 HomeBackgroundControls(prefs)

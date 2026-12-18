@@ -56,4 +56,20 @@ class ManagerUpdateTest {
         assertEquals(ManagerUpdateChannel.Release, ManagerUpdateChannel.fromPreference("unknown"))
         assertEquals(ManagerUpdateChannel.Beta, ManagerUpdateChannel.fromPreference("beta"))
     }
+
+    @Test
+    fun downloadsOnlyTheExactVerifiedAssetFromTheOfficialRelease() {
+        val betaTag = "test/v1.0.0-24-c5cc7f55"
+        val name = "TingSu_v1.0.0-24-c5cc7f55_32832-beta.apk"
+        val url = "https://github.com/WLLT2233/TingSU/releases/download/$betaTag/$name"
+        val hash = "a".repeat(64)
+        val apk = requireNotNull(managerApkAsset(betaTag, name, url, 100, "sha256:$hash"))
+        assertEquals(url, apk.url)
+        assertEquals(100L, apk.expected.size)
+        assertEquals(hash, apk.expected.sha256)
+        assertNull(managerApkAsset(betaTag, name, url.replace("WLLT2233", "someone-else"), 100, "sha256:$hash"))
+        assertNull(managerApkAsset(betaTag, name, "$url?mirror=1", 100, "sha256:$hash"))
+        assertNull(managerApkAsset(betaTag, name, url, 0, "sha256:$hash"))
+        assertNull(managerApkAsset(betaTag, name, url, 100, hash))
+    }
 }

@@ -53,37 +53,58 @@ internal data class HomeWidgetFrame(
 
     fun move(dx: Float, dy: Float) = copy(x = x + dx, y = y + dy).bounded()
 
-    fun resize(dw: Float, dh: Float) = copy(
-        width = (width + dw).coerceIn(MIN_WIDTH, (1f - x).coerceAtLeast(MIN_WIDTH)),
-        height = (height + dh).coerceIn(MIN_HEIGHT, (1f - y).coerceAtLeast(MIN_HEIGHT)),
-    ).bounded()
+    fun resize(dx: Float, dy: Float, fromLeft: Boolean = false, fromTop: Boolean = false): HomeWidgetFrame {
+        val right = (x + width).coerceAtMost(1f)
+        val bottom = (y + height).coerceAtMost(1f)
+        val left = if (fromLeft) (x + dx).coerceIn(0f, (right - MIN_WIDTH).coerceAtLeast(0f)) else x
+        val top = if (fromTop) (y + dy).coerceIn(0f, (bottom - MIN_HEIGHT).coerceAtLeast(0f)) else y
+        val newRight = if (fromLeft) right else (right + dx).coerceIn((x + MIN_WIDTH).coerceAtMost(1f), 1f)
+        val newBottom = if (fromTop) bottom else (bottom + dy).coerceIn((y + MIN_HEIGHT).coerceAtMost(1f), 1f)
+        return copy(x = left, y = top, width = newRight - left, height = newBottom - top).bounded()
+    }
 
     companion object {
         private const val MIN_WIDTH = 0.12f
-        private const val MIN_HEIGHT = 0.08f
+        internal const val MIN_HEIGHT = 0.04f
     }
 }
 
-internal fun initialHomeFrames(cards: List<CustomHomeCard>, wide: Boolean): List<HomeWidgetFrame> {
-    fun weight(card: CustomHomeCard) = when (card) {
-        CustomHomeCard.Title, CustomHomeCard.Files -> 1f
-        CustomHomeCard.Status -> 3.5f
-        CustomHomeCard.Counts -> 1.8f
-        CustomHomeCard.Readings -> 3f
-        CustomHomeCard.System -> 5f
-    }
-    val columns = if (wide && cards.size > 1) listOf(cards.take((cards.size + 1) / 2), cards.drop((cards.size + 1) / 2))
-        else listOf(cards)
-    val width = (1f - 0.02f * (columns.size + 1)) / columns.size
-    return columns.flatMapIndexed { column, items ->
-        var y = 0.02f
-        val extra = 1f - 0.02f * (items.size + 1) - 0.08f * items.size
-        val total = items.sumOf { weight(it).toDouble() }.toFloat()
+internal data class HomeCanvasDefaults(val height: Float, val frames: List<HomeWidgetFrame>)
+
+internal fun initialHomeFrames(cards: List<CustomHomeCard>, wide: Boolean): List<HomeWidgetFrame> =
+    homeCanvasDefaults(cards, wide, 560f).frames
+
+internal fun homeCanvasDefaults(
+    cards: List<CustomHomeCard>, wide: Boolean, viewportHeight: Float,
+    heightOf: (CustomHomeCard) -> Float = ::defaultWidgetHeight,
+): HomeCanvasDefaults {
+    val gap = 10f
+    val columns = if (wide && cards.size > 1) {
+        val split = if (cards == CustomHomeCard.defaults) 2 else (cards.size + 1) / 2
+        listOf(cards.take(split), cards.drop(split))
+    } else listOf(cards)
+    val naturalHeight = columns.maxOf { column -> column.fold(gap) { total, card -> total + heightOf(card) + gap } }
+    val height = maxOf(viewportHeight, naturalHeight + 24f)
+    val width = if (columns.size == 1) 1f else 0.49f
+    val frames = columns.flatMapIndexed { column, items ->
+        var top = gap / height
         items.map { card ->
-            val height = 0.08f + extra * weight(card) / total
-            HomeWidgetFrame(card, 0.02f + column * (width + 0.02f), y, width, height).also { y += height + 0.02f }
+            val itemHeight = (heightOf(card) / height).coerceAtLeast(HomeWidgetFrame.MIN_HEIGHT)
+            HomeWidgetFrame(card, column * (1f - width), top, width, itemHeight).bounded().also {
+                top += itemHeight + gap / height
+            }
         }
     }
+    return HomeCanvasDefaults(height, frames)
+}
+
+internal fun defaultWidgetHeight(card: CustomHomeCard): Float = when (card) {
+    CustomHomeCard.Title -> 46f
+    CustomHomeCard.Status -> 184f
+    CustomHomeCard.Counts -> 86f
+    CustomHomeCard.Readings -> 205f
+    CustomHomeCard.System -> 306f
+    CustomHomeCard.Files -> 46f
 }
 
 internal fun List<HomeWidgetFrame>.encodeHomeFrames(): String = joinToString(";") {

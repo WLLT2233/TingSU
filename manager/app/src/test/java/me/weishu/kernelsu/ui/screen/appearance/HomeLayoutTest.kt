@@ -67,4 +67,37 @@ class HomeLayoutTest {
             })
         }
     }
+
+    @Test fun presetsFollowTheirDescriptionsAtPhoneAndTabletWidths() {
+        fun shown(layout: HomeLayout, width: Float = 390f) = homePresetPlan(layout, width, counts = true, info = true)
+        assertEquals(listOf(HomePanel.Status, HomePanel.Warnings, HomePanel.Shortcuts, HomePanel.Info), shown(HomeLayout.TingSu).left)
+        assertEquals(listOf(HomePanel.CenterStatus, HomePanel.Shortcuts, HomePanel.CombinedInfo), shown(HomeLayout.Circle).left.take(3))
+        assertTrue(shown(HomeLayout.Grid).right.isEmpty())
+        assertEquals(listOf(HomePanel.StackedCounts), shown(HomeLayout.Grid, 450f).right)
+        assertEquals(listOf(HomePanel.Status, HomePanel.CombinedInfo, HomePanel.Readings), shown(HomeLayout.Focus).left.take(3))
+        assertEquals(listOf(HomePanel.Status, HomePanel.Shortcuts), shown(HomeLayout.Dashboard, 700f).left)
+        assertEquals(listOf(HomePanel.Info), shown(HomeLayout.Dashboard, 700f).right)
+        assertTrue(homePresetPlan(HomeLayout.Dashboard, 700f, counts = false, info = false).right.isEmpty())
+        assertEquals(listOf(HomePanel.Status, HomePanel.Readings, HomePanel.Shortcuts), shown(HomeLayout.Stats, 700f).left.take(3))
+    }
+
+    @Test fun draggingEachCornerKeepsTheOppositeCornerFixed() {
+        val original = HomeWidgetFrame(CustomHomeCard.Status, 0.2f, 0.2f, 0.4f, 0.4f)
+        for (fromLeft in listOf(false, true)) for (fromTop in listOf(false, true)) {
+            val resized = original.resize(0.1f, 0.1f, fromLeft, fromTop)
+            assertEquals(if (fromLeft) 0.6f else 0.2f, if (fromLeft) resized.x + resized.width else resized.x, 0.0001f)
+            assertEquals(if (fromTop) 0.6f else 0.2f, if (fromTop) resized.y + resized.height else resized.y, 0.0001f)
+        }
+    }
+
+    @Test fun initialCanvasUsesMeasuredContentInsteadOfStretchingEveryCard() {
+        val cards = listOf(CustomHomeCard.Title, CustomHomeCard.Status, CustomHomeCard.System)
+        val heights = mapOf(cards[0] to 40f, cards[1] to 180f, cards[2] to 275f)
+        val portrait = homeCanvasDefaults(cards, false, 300f, heights::getValue)
+        assertTrue(portrait.height > 495f)
+        portrait.frames.forEach { frame -> assertEquals(heights.getValue(frame.card), frame.height * portrait.height, 0.001f) }
+        val wider = homeCanvasDefaults(cards, true, 300f, heights::getValue)
+        assertTrue(wider.height < portrait.height)
+        assertTrue(wider.frames.last().x > wider.frames.first().x)
+    }
 }

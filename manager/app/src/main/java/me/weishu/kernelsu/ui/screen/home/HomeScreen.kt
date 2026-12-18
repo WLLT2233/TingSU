@@ -87,11 +87,10 @@ fun HomePager(
                 viewModel::switchServiceMode,
             )
         }
-        val dashboard: @Composable (Dp) -> Unit = { viewportHeight ->
+        val dashboard: @Composable (Dp) -> Unit = {
             when (serviceMode) {
                 HomeServiceMode.Bridge -> TingBridgeHome(uiState, actions)
-                HomeServiceMode.Su -> HomeDashboard(uiState, actions, Modifier.padding(top = 8.dp),
-                    canvasHeight = (viewportHeight - bottomInnerPadding - 56.dp).coerceAtLeast(120.dp))
+                HomeServiceMode.Su -> HomeDashboard(uiState, actions, Modifier.padding(top = 8.dp))
             }
         }
         modeState.SaveableStateProvider(serviceMode.name) {

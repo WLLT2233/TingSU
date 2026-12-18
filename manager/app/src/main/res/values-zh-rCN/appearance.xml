@@ -137,7 +137,8 @@
     <string name="home_layout_custom">自由布局</string>
     <string name="home_layout_custom_summary">全屏拖动和缩放真实主页组件，横屏与竖屏分别保存。</string>
     <string name="home_custom_edit">编辑布局</string>
-    <string name="home_custom_drag_hint">直接拖动组件；点一下组件，再拖右下角手柄调整大小。</string>
+    <string name="home_custom_drag_hint">拖动组件可移动，直接拖任一角可调整大小。</string>
+    <string name="home_custom_no_info">未选择要显示的系统信息</string>
     <string name="home_custom_widgets">管理组件</string>
     <string name="home_custom_reset">重置位置</string>
     <string name="home_custom_save">保存</string>

@@ -18,7 +18,7 @@ TingSu is an Android root solution based on [KernelSU](https://github.com/tiann/
 
 1. **Root and module management:** Manage superuser access, app profiles, modules, and metamodules. Review module ZIPs in a queue before batch installation.
 2. **Three Manager interfaces:** Choose Miuix, COUI, or Material, with landscape navigation, a two-column module list on wide screens, and a live appearance preview.
-3. **Appearance and theme library:** Choose from six home presets or a freeform layout. Open Edit layout from Home or its preview, drag widgets anywhere, and use the selected widget's bottom-right handle to resize it. There is no grid snapping or persistent editor frame. Portrait and landscape are saved separately. Customize wallpaper, fonts, and `.tingsutheme` packs.
+3. **Appearance and theme library:** Choose from six home presets or a freeform layout. Select Custom under Settings → Appearance → Home, then choose Edit layout. Drag the body of a widget to move it, or drag any corner to resize it. There is no grid snapping or persistent editor frame. Portrait and landscape are saved separately. Customize wallpaper, fonts, and `.tingsutheme` packs.
 4. **Built-in extensions:** Enable NyaZygisk and Sui as needed, or use TingBridge to provide a Shizuku API to compatible apps.
 5. **Dual-pane file browser:** Files is a permanent tab and does not require root. Browse two directories independently or enter a path directly. Shared storage is the default; opt into Root or Shizuku where available. Preview TXT, SH, and ZIP entries, view properties, change permissions, or explicitly confirm script execution and APK installation.
 
@@ -49,7 +49,7 @@ Standalone `ksud` builds also cover Linux musl and macOS on ARM64 and x86_64, an
 
 1. Download the signed `TingSu_…-release.apk` from the [stable release page](https://github.com/WLLT2233/TingSU/releases/latest). Use `SHA256SUMS` to verify it. In-place upgrades require the same package name and signing certificate.
 2. For a first-time root install, choose the kernel installation method that fits your device. See the [KernelSU installation guide](https://kernelsu.org/guide/installation.html). After installing and rebooting, confirm the status on the Manager home screen.
-3. Tap the Manager's update notice to read the changelog, then open the release page to download the APK manually. Downloads never start automatically.
+3. Tap the Manager's update notice to read the changelog, then choose Download APK. The app shows progress and verifies the file. When it is ready, choose Install update and confirm in the Android installer. You can still download the APK from the GitHub release page. Downloads and installs never start automatically.
 
 ### TingBridge, NyaZygisk, and Sui
 
@@ -95,6 +95,7 @@ Update the [upstream version record](../kernel/KERNELSU_BASE_VERSION) after merg
 
 - Versions use `v1.0.0-21-<default Git abbreviation>`. The APK version name, filename, release tag, and kernel modules share that version. The serial continues from older releases without zero-padding. Test and stable builds share the serial; stable releases advance the first three fields with decimal carry.
 - For a Beta, run **Publish TingSu** on `main` or `dev` and select `test`. It retains the current stable version's first three fields and increments only the serial. Download the officially signed `TingSu_…-beta.apk` from its GitHub prerelease; this does not replace the latest stable release. Pushing a `test/` tag only builds Actions artifacts.
+- Beta notes are bilingual and cover only changes since the previous public release, without repeating earlier entries. Private builds, failed runs, and tag-only builds are not changelog baselines. The next stable release consolidates all changes since the previous public stable release.
 - The Manager shows Release updates by default. Choose Beta under Settings → App update channel to show only Beta updates, then return to Home to check again. Downloads are manual and changing channels never offers an older build.
 - For a stable build, fetch tags, generate and push the tag from `python scripts/tingsu_version.py`, or run **Publish TingSu** on `main` with `stable` selected. Before publishing, commit bilingual notes in [docs/releases](releases) using the version and serial as the filename, for example `v1.0.0-21.md`. Cover all cumulative changes since the previous public stable release, including features, fixes, compatibility, and build changes.
 - Actions signs with `KEYSTORE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`. The workflow publishes after verifying the embedded and uploaded artifacts.
