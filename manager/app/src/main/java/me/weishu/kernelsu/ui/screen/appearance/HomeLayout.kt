@@ -22,16 +22,27 @@ internal enum class HomeLayout(val token: String, @param:StringRes val label: In
 }
 
 internal enum class CustomHomeCard(@param:StringRes val label: Int) {
+    Status(R.string.home_custom_status),
     Title(R.string.home_custom_title), Counts(R.string.home_custom_counts),
     Readings(R.string.home_custom_readings), System(R.string.home_custom_system),
     Files(R.string.file_workspace_title);
 
     companion object {
-        val defaults = listOf(Title, Counts, System)
-        fun restore(saved: String?): List<CustomHomeCard> = saved?.split(',')?.mapNotNull { token ->
-            entries.firstOrNull { it.name == token }
-        }?.distinct() ?: defaults
+        val defaults = listOf(Title, Status, Counts, System)
+        fun restore(saved: String?): List<CustomHomeCard> {
+            val cards = saved?.split(',')?.mapNotNull { token ->
+                entries.firstOrNull { it.name == token }
+            }?.distinct() ?: return defaults
+            return if (Status in cards) cards else listOf(Status) + cards
+        }
     }
+}
+
+internal fun List<CustomHomeCard>.moveCard(card: CustomHomeCard, target: CustomHomeCard): List<CustomHomeCard> {
+    val from = indexOf(card)
+    val to = indexOf(target)
+    if (from < 0 || to < 0 || from == to) return this
+    return toMutableList().apply { add(to, removeAt(from)) }
 }
 
 internal data class HomeTitleImage(

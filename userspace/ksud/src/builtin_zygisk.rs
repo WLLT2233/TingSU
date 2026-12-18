@@ -355,12 +355,35 @@ fn matching_processes(prefix: &str) -> Vec<(i32, String)> {
     found
 }
 
+fn is_monitor_argv(cmdline: &[u8]) -> bool {
+    let mut args = cmdline.split(|&byte| byte == 0).skip(1);
+    match args.next() {
+        Some(b"monitor") => true,
+        Some(b"--workdir") => args.nth(1) == Some(b"monitor"),
+        _ => false,
+    }
+}
+
+fn monitor_command(pid: i32) -> Option<bool> {
+    let cmdline = fs::read(format!("/proc/{pid}/cmdline")).ok()?;
+    (!cmdline.is_empty()).then(|| is_monitor_argv(&cmdline))
+}
+
 fn monitor_running() -> bool {
-    !matching_processes("zygisk-ptrace").is_empty()
+    matching_processes("zygisk").iter().any(|(pid, name)| {
+        if name.starts_with("zygiskd") {
+            monitor_command(*pid) == Some(true)
+        } else {
+            name.starts_with("zygisk-ptrace")
+        }
+    })
 }
 
 fn daemon_processes() -> Vec<(i32, String)> {
     matching_processes("zygiskd")
+        .into_iter()
+        .filter(|(pid, _)| monitor_command(*pid) == Some(false))
+        .collect()
 }
 
 fn runtime_prop() -> String {
@@ -417,9 +440,10 @@ pub fn provider_status() -> ProviderStatus {
     };
     let injection_state = if builtin {
         let states = zygote_states();
-        if states.iter().any(|(_, state)| state == "injected") {
+        let monitor = monitor_running();
+        if monitor && states.iter().any(|(_, state)| state == "injected") {
             "injected"
-        } else if monitor_running() {
+        } else if monitor {
             "starting"
         } else {
             "unverified"
@@ -434,6 +458,20 @@ pub fn provider_status() -> ProviderStatus {
         external_providers: external,
         enable_blockers: blockers,
         startup_blocked: false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_monitor_argv;
+
+    #[test]
+    fn identifies_unified_binary_monitor_without_counting_other_roles() {
+        assert!(is_monitor_argv(b"zygiskd64\0monitor\0"));
+        assert!(is_monitor_argv(b"zygiskd64\0--workdir\0/path\0monitor\0"));
+        assert!(!is_monitor_argv(b"zygiskd64\0stage\0"));
+        assert!(!is_monitor_argv(b"zygiskd64\0daemon\0monitor\0"));
+        assert!(!is_monitor_argv(b"zygiskd64\0--workdir\0monitor\0"));
     }
 }
 

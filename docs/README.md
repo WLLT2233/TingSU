@@ -18,9 +18,9 @@ TingSu is an Android root solution based on [KernelSU](https://github.com/tiann/
 
 1. **Root and module management:** Manage superuser access, app profiles, modules, and metamodules. Review module ZIPs in a queue before batch installation.
 2. **Three Manager interfaces:** Choose Miuix, COUI, or Material, with landscape navigation, a two-column module list on wide screens, and a live appearance preview.
-3. **Appearance and theme library:** Customize the home layout, wallpaper, fonts, and cards. Save, switch, and share `.tingsutheme` packs. Modules can declare a card background with `banner=assets/cover.webp` in `module.prop`.
+3. **Appearance and theme library:** Choose Edit layout on a custom home or in its preview, then long-press and drag cards. The new layout is saved when you drop a card. Customize wallpaper and fonts, and save, switch, or share `.tingsutheme` packs. Modules can declare a card background with `banner=assets/cover.webp` in `module.prop`.
 4. **Built-in extensions:** Enable NyaZygisk and Sui as needed, or use TingBridge to provide a Shizuku API to compatible apps.
-5. **File Workspace:** Browse and manage authorized directories and review module ZIPs opened or shared with the Manager.
+5. **Dual-pane file browser:** Navigate two directories independently without the system picker. Access defaults to the active SU or Shizuku mode; All files access is also available for shared storage. Review module ZIPs opened or shared with the Manager before installing them.
 
 ## Compatibility
 
@@ -53,9 +53,11 @@ Standalone `ksud` builds also cover Linux musl and macOS on ARM64 and x86_64, an
 
 ### TingBridge, NyaZygisk, and Sui
 
-- **TingBridge** can be started by the device owner using granted root access, wireless debugging, or USB ADB from a computer. Compatible apps use its Shizuku Provider with one-time or persistent grants. Root and ADB keep separate grants, and the service continues running when you switch back to SU.
-- **Built-in NyaZygisk** is off by default. Enable it on the Built-in page and reboot, then check the injection status. The Manager shows the status of a separate Zygisk provider when one is installed.
-- **Built-in Sui** is off by default and requires a working Zygisk provider. Enable it and reboot to provide a Shizuku API backend to apps that call `Sui.init()`. Apps that rely on the official Shizuku package name still require that service.
+- **TingBridge** has its own Shizuku dashboard, accessed from the icon at the top of Home. The device owner can start it with granted root access, wireless debugging, or USB ADB. Compatible apps can request one-time or persistent access. Root and ADB keep separate grants, and switching back to SU leaves the service running.
+- **Built-in NyaZygisk** is off by default. Enable it under Settings → Built-in extensions and reboot, then check the injection status. The display distinguishes configuration, an external provider, the monitor process, and confirmed injection.
+- **Built-in Sui** is off by default and requires a working Zygisk provider. Enable it and reboot, then check the bridge status on the same page. Apps that call `Sui.init()` can use the built-in backend; apps that rely on the official Shizuku package name still require that service.
+
+For ordinary browsing, grant All files access once in Android Settings. This grants access to shared storage, not root access. Access to protected paths depends on the actual Root or Shizuku identity and its permissions.
 
 ## Troubleshooting
 
@@ -92,7 +94,7 @@ git merge upstream/main
 Update the [upstream version record](../kernel/KERNELSU_BASE_VERSION) after merging. Run `git describe --tags --always` on the integrated upstream commit to obtain the version name. The number in parentheses is 30000 plus the upstream commit count.
 
 - Versions use `v1.0.0-21-<default Git abbreviation>`. The APK version name, filename, release tag, and kernel modules share that version. The serial continues from older releases without zero-padding. Test and stable builds share the serial; stable releases advance the first three fields with decimal carry.
-- For a test build, fetch tags, generate a tag with `python scripts/tingsu_version.py --test-tag`, and push it. Download the `manager` artifact from the corresponding Actions run.
+- For a test release, run **Publish TingSu** on `main` or `dev` and select `test`. It retains the current stable version's first three fields and increments only the serial, for example from `v1.0.0-21` to `v1.0.0-22`. Download the officially signed APK from its GitHub prerelease; this does not replace the latest stable release. Pushing a `test/` tag only builds Actions artifacts.
 - For a stable build, fetch tags, generate and push the tag from `python scripts/tingsu_version.py`, or run **Publish TingSu** on `main` with `stable` selected. Before publishing, commit bilingual notes in [docs/releases](releases) using the version and serial as the filename, for example `v1.0.0-21.md`. Cover all cumulative changes since the previous public stable release, including features, fixes, compatibility, and build changes.
 - Actions signs with `KEYSTORE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`. The workflow publishes after verifying the embedded and uploaded artifacts.
 

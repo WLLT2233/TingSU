@@ -20,6 +20,7 @@ import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.getKernelVersion
 import me.weishu.kernelsu.ksuApp
 import me.weishu.kernelsu.ui.screen.home.HomeUiState
+import me.weishu.kernelsu.ui.screen.home.HomeServiceMode
 import me.weishu.kernelsu.ui.screen.home.SystemInfo
 import me.weishu.kernelsu.ui.screen.home.getManagerVersion
 import me.weishu.kernelsu.ui.util.checkNewVersion
@@ -40,6 +41,14 @@ class HomeViewModel(
 
     private val _uiState = MutableStateFlow(buildState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    private val selectedServiceMode = MutableStateFlow(HomeServiceMode.read(ksuApp))
+    internal val serviceMode = selectedServiceMode.asStateFlow()
+
+    fun switchServiceMode() {
+        val next = selectedServiceMode.value.other()
+        next.save(ksuApp)
+        selectedServiceMode.value = next
+    }
 
     private var updateCheckInProgress = false
     private var nextUpdateCheckAt = 0L

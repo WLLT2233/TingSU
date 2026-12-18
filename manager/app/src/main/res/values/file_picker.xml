@@ -8,7 +8,7 @@
     <string name="file_picker_loading">Reading folder…</string>
     <string name="file_picker_unreadable">This folder is unavailable. Choose another folder or use the system picker.</string>
     <string name="file_picker_empty">No matching files or folders.</string>
-    <string name="file_workspace_title">File workspace</string>
+    <string name="file_workspace_title">File manager</string>
     <string name="file_workspace_browse">Browse files</string>
     <string name="file_workspace_add_zip">Add module ZIPs</string>
     <string name="file_workspace_hint">Files open here for review. Nothing installs until you confirm.</string>
@@ -30,4 +30,23 @@
     <string name="file_terminal_send">Send command</string>
     <string name="file_terminal_clear">Clear output</string>
     <string name="file_terminal_start_failed">Could not start the local shell.</string>
+    <string name="workspace_access_shared">All files access</string>
+    <string name="workspace_access_root">Root</string>
+    <string name="workspace_access_title">File access mode</string>
+    <string name="workspace_bridge_off">Shizuku file service is unavailable. Start Shizuku or switch to All files access.</string>
+    <string name="workspace_bridge_grant">Allow TingSU to use Shizuku.</string>
+    <string name="workspace_shared_grant">Give TingSU All files access to browse shared storage.</string>
+    <string name="workspace_outside_shared">This path is outside shared storage.</string>
+    <string name="workspace_no_root">Root is not authorized. Switch to All files access or grant Root.</string>
+    <string name="workspace_too_large">This file exceeds the 512 MB preview and module import limit.</string>
+    <string name="workspace_queue_full">The module queue is full.</string>
+    <string name="workspace_module_queue">Module install queue</string>
+    <string name="workspace_queue_count">Queue (%1$d)</string>
+    <string name="workspace_file_error">File access failed</string>
+    <string name="workspace_parent">Parent folder</string>
+    <string name="workspace_empty_folder">Empty folder</string>
+    <string name="workspace_read_failed">Cannot read this folder with the current access mode.</string>
+    <string name="workspace_grant">Grant access</string>
+    <string name="workspace_open_file">Open file</string>
+    <string name="workspace_locations">Storage locations</string>
 </resources>

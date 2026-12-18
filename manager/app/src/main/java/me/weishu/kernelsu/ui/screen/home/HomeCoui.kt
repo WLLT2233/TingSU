@@ -7,8 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import me.weishu.kernelsu.R
-import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -19,10 +17,10 @@ import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopupCoui
 import me.weishu.kernelsu.ui.screen.appearance.CouiPage
 
 @Composable
-internal fun HomePagerCoui(bottomInnerPadding: Dp, dashboard: @Composable () -> Unit) {
+internal fun HomePagerCoui(bottomInnerPadding: Dp, pageTitle: String, modeButton: @Composable () -> Unit, dashboard: @Composable () -> Unit) {
     CouiPage(
-        title = if (isLandscapeWindow()) appearanceLabel(R.string.app_name) else "",
-        actions = { RebootListPopupCoui() },
+        title = if (isLandscapeWindow()) pageTitle else "",
+        actions = { modeButton(); RebootListPopupCoui() },
     ) { innerPadding ->
         Column(
             Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)

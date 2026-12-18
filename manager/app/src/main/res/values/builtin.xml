@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="builtin_title">Built-in</string>
+    <string name="builtin_title">Built-in extensions</string>
     <string name="builtin_zygisk">Built-in Zygisk</string>
     <string name="builtin_sui">Built-in Sui</string>
     <string name="builtin_working">Working…</string>
@@ -20,4 +20,14 @@
     <string name="builtin_sui_unavailable">Unavailable: %1$s</string>
     <string name="builtin_sui_repair">Repair payload</string>
     <string name="builtin_sui_zygisk">Zygisk: %1$s · Sui daemons: %2$s</string>
+    <string name="builtin_status_error">Could not verify status: %1$s</string>
+    <string name="builtin_root_required">Root is required to check the built-in extensions.</string>
+    <string name="builtin_zygisk_stopping">Disabled for the next boot; the current monitor is still running.</string>
+    <string name="builtin_zygisk_starting">The monitor is running; Zygote injection is not confirmed.</string>
+    <string name="builtin_zygisk_unverified">Enabled, but no live monitor was found. Refresh after reboot.</string>
+    <string name="builtin_sui_unverified">Enabled, but the system bridge could not be verified.</string>
+    <string name="home_switch_to_shizuku">Switch to Shizuku</string>
+    <string name="home_switch_to_su">Switch to SU</string>
+    <string name="home_shizuku">Shizuku</string>
+    <string name="tingbridge_start_hint">Tap to choose how to start Shizuku.</string>
 </resources>

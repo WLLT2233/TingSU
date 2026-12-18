@@ -21,9 +21,10 @@ internal fun homeUpdateNotices(
     state: HomeUiState,
     actions: HomeActions?,
     hideNotices: Boolean,
+    includeKernel: Boolean = true,
 ): List<HomeUpdateNotice> {
     if (hideNotices) return emptyList()
-    val lkmUpdate = if (state.showLkmUpdate) {
+    val lkmUpdate = if (includeKernel && state.showLkmUpdate) {
         HomeUpdateNotice(
             label = stringResource(R.string.home_lkm_update_label),
             icon = Icons.Filled.Memory,

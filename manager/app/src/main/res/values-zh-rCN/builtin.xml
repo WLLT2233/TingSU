@@ -20,4 +20,14 @@
     <string name="builtin_sui_unavailable">不可用：%1$s</string>
     <string name="builtin_sui_repair">修复载荷</string>
     <string name="builtin_sui_zygisk">Zygisk：%1$s · Sui 守护进程：%2$s</string>
+    <string name="builtin_status_error">无法确认状态：%1$s</string>
+    <string name="builtin_root_required">需要 Root 权限才能检查内置扩展。</string>
+    <string name="builtin_zygisk_stopping">已设置为下次启动关闭；本次启动的监控仍在运行。</string>
+    <string name="builtin_zygisk_starting">监控正在运行，尚未确认 Zygote 注入。</string>
+    <string name="builtin_zygisk_unverified">已启用，但未检测到运行中的监控。可重启后再刷新。</string>
+    <string name="builtin_sui_unverified">已启用，但无法确认系统桥接正在运行。</string>
+    <string name="home_switch_to_shizuku">切换到 Shizuku</string>
+    <string name="home_switch_to_su">切换到 SU</string>
+    <string name="home_shizuku">Shizuku</string>
+    <string name="tingbridge_start_hint">点击选择 Shizuku 的启动方式。</string>
 </resources>

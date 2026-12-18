@@ -1,8 +1,30 @@
 package me.weishu.kernelsu.ui.screen.home
 
+import android.content.Context
+import androidx.core.content.edit
 import androidx.compose.runtime.Immutable
 import me.weishu.kernelsu.KernelVersion
 import me.weishu.kernelsu.ui.util.module.LatestVersionInfo
+
+internal enum class HomeServiceMode {
+    Su, Bridge;
+
+    fun other() = if (this == Su) Bridge else Su
+
+    fun save(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(MODE, name) }
+    }
+
+    companion object {
+        private const val PREFS = "home_service"
+        private const val MODE = "mode"
+
+        fun read(context: Context): HomeServiceMode {
+            val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(MODE, null)
+            return entries.firstOrNull { it.name == stored } ?: Su
+        }
+    }
+}
 
 @Immutable
 data class HomeUiState(

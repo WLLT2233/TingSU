@@ -81,6 +81,7 @@ class VersionTest(unittest.TestCase):
         self.assertEqual(select_tag('v1.0.0-1', self.sha, [previous], preview=True, tags_on_head=[previous]), stable)
         tags = [previous, stable]
         self.assertEqual(select_tag('v1.0.0-1', self.sha, tags, pushed_tag=stable), stable)
+        self.assertEqual(select_tag('v1.0.0-1', self.sha, tags, test=True), f'test/v1.0.0-22-{self.sha}')
         self.assertEqual(select_tag('v1.0.0-1', self.sha, tags), f'v1.0.1-22-{self.sha}')
 
     def test_preview_reuses_only_tags_that_point_to_head(self):

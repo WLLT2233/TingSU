@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,12 +34,17 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.component.ImportFileType
-import me.weishu.kernelsu.ui.component.rememberFloatingFilePicker
+import me.weishu.kernelsu.files.WorkspaceAccessError
+import me.weishu.kernelsu.files.WorkspaceBackend
+import me.weishu.kernelsu.files.WorkspaceStorage
+import me.weishu.kernelsu.ui.screen.home.HomeServiceMode
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.MAX_INCOMING_FILES
 import me.weishu.kernelsu.ui.navigation3.Route
@@ -64,6 +70,14 @@ internal fun FileWorkspaceScreen(route: Route.FileWorkspace) {
     var selected by rememberSaveable(route.incoming) { mutableStateOf(arrayListOf<String>()) }
     var pending by rememberSaveable(route.incoming) { mutableStateOf(arrayListOf<String>()) }
     var checking by remember { mutableStateOf(false) }
+    var staging by remember { mutableStateOf(false) }
+    var stageError by remember { mutableStateOf<String?>(null) }
+    var showQueue by rememberSaveable(route.incoming) { mutableStateOf(route.incoming.isNotEmpty()) }
+    val scope = rememberCoroutineScope()
+    val storage = remember(context) { WorkspaceStorage(context) }
+    var backend by rememberSaveable {
+        mutableStateOf(WorkspaceBackend.preferred(HomeServiceMode.read(context)))
+    }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
     val files by produceState<List<WorkspaceFile>?>(null, sources) {
         value = null
@@ -75,14 +89,6 @@ internal fun FileWorkspaceScreen(route: Route.FileWorkspace) {
                     (display != null || mime.isNotEmpty()) && ImportFileType.Zip.accepts(display.orEmpty(), mime))
             }
         }
-    }
-    val browse = rememberFloatingFilePicker(R.string.file_workspace_title, ImportFileType.All, multiple = true) { picked ->
-        sources = ArrayList((sources + picked.map(Uri::toString)).distinct().take(MAX_INCOMING_FILES))
-    }
-    val addModules = rememberFloatingFilePicker(R.string.file_workspace_add_zip, ImportFileType.Zip, multiple = true) { picked ->
-        val additions = picked.map(Uri::toString)
-        sources = ArrayList((sources + additions).distinct().take(MAX_INCOMING_FILES))
-        selected = ArrayList((selected + additions).distinct().filter { it in sources })
     }
     val available = files.orEmpty()
     val selectedModules = available.filter { it.moduleCandidate && it.uri.toString() in selected }
@@ -106,14 +112,54 @@ internal fun FileWorkspaceScreen(route: Route.FileWorkspace) {
             navigator.push(Route.Flash(FlashIt.FlashModules(batch)))
         }
     }
-    WorkspaceFrame(stringResource(R.string.file_workspace_title)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            AppearanceAction(stringResource(R.string.file_workspace_browse), browse)
-            AppearanceAction(stringResource(R.string.file_workspace_add_zip), addModules)
-            AppearanceAction(stringResource(R.string.file_terminal), { navigator.push(Route.Terminal) })
-        }
+    WorkspaceBrowser(
+        storage = storage,
+        backend = backend,
+        setBackend = { backend = it },
+        queued = sources.size,
+        onQueue = { showQueue = true },
+        staging = staging,
+        onFile = { path, addToQueue ->
+            if (!staging) {
+                staging = true
+                scope.launch {
+                    try {
+                        if (addToQueue && sources.size >= MAX_INCOMING_FILES) {
+                            throw WorkspaceAccessError(R.string.workspace_queue_full)
+                        }
+                        val uri = storage.stage(backend, path)
+                        if (addToQueue) {
+                            val key = uri.toString()
+                            sources = ArrayList(sources + key)
+                            selected = ArrayList(selected + key)
+                            showQueue = true
+                        } else {
+                            val mime = android.webkit.MimeTypeMap.getSingleton()
+                                .getMimeTypeFromExtension(java.io.File(path).extension.lowercase()) ?: "application/octet-stream"
+                            val open = android.content.Intent(android.content.Intent.ACTION_VIEW)
+                                .setDataAndType(uri, mime).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            context.startActivity(android.content.Intent.createChooser(open, null))
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        stageError = if (e is WorkspaceAccessError) context.getString(e.label)
+                            else e.localizedMessage ?: context.getString(R.string.file_workspace_unreadable)
+                    } finally {
+                        staging = false
+                    }
+                }
+            }
+        },
+    )
+    if (showQueue && pendingFiles.isEmpty()) AppearanceDialog(
+        title = stringResource(R.string.workspace_module_queue),
+        onDismiss = { showQueue = false },
+        confirmLabel = stringResource(R.string.close),
+        onConfirm = { showQueue = false },
+    ) {
         AppearanceCopy(stringResource(R.string.file_workspace_hint))
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(Modifier.heightIn(max = 300.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (files == null) item { AppearanceCopy(stringResource(R.string.file_picker_loading)) }
             if (files?.isEmpty() == true) item { AppearanceCopy(stringResource(R.string.file_workspace_empty)) }
             items(available, key = { it.uri.toString() }) { file ->
@@ -141,6 +187,14 @@ internal fun FileWorkspaceScreen(route: Route.FileWorkspace) {
             { error = null; pending = ArrayList(selectedModules.map { it.uri.toString() }) },
             enabled = selectedModules.isNotEmpty() && !checking,
         )
+    }
+    stageError?.let { message ->
+        AppearanceDialog(
+            title = stringResource(R.string.workspace_file_error),
+            onDismiss = { stageError = null },
+            confirmLabel = stringResource(R.string.close),
+            onConfirm = { stageError = null },
+        ) { AppearanceCopy(message) }
     }
     if (pendingFiles.isNotEmpty() && !checking) AppearanceDialog(
         title = stringResource(R.string.file_workspace_install_selected, pendingFiles.size),

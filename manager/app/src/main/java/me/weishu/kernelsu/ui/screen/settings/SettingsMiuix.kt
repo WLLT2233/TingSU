@@ -312,6 +312,7 @@ fun SettingPagerMiuix(
                             loadingDialog = loadingDialog
                         )
                         SettingsNavigation(title = stringResource(R.string.file_workspace_title), onClick = actions.onOpenFiles)
+                        SettingsNavigation(title = stringResource(R.string.builtin_title), onClick = actions.onOpenBuiltinExtensions)
                         val about = appearanceLabel(R.string.about)
                         SettingsNavigation(
                             title = about,

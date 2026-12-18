@@ -5,12 +5,13 @@ import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,8 @@ import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.component.dialog.rememberLoadingDialog
 import me.weishu.kernelsu.ui.navigation3.Navigator
 import me.weishu.kernelsu.ui.navigation3.Route
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceIconButton
+import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.viewmodel.HomeViewModel
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -45,7 +48,8 @@ fun HomePager(
     val context = LocalContext.current
     val loadingDialog = rememberLoadingDialog()
     val scope = rememberCoroutineScope()
-    var serviceMode by rememberSaveable { mutableStateOf(HomeServiceMode.Su) }
+    val serviceMode by viewModel.serviceMode.collectAsStateWithLifecycle()
+    val modeState = rememberSaveableStateHolder()
     if (isCurrentPage) {
         LifecycleResumeEffect(viewModel) {
             viewModel.refresh()
@@ -74,18 +78,27 @@ fun HomePager(
     )
 
     CompositionLocalProvider(LocalHomePageActive provides isCurrentPage) {
+        val pageTitle = if (serviceMode == HomeServiceMode.Bridge) stringResource(R.string.home_shizuku)
+            else appearanceLabel(R.string.app_name)
+        val switchMode: @Composable () -> Unit = {
+            AppearanceIconButton(
+                Icons.Rounded.SwapHoriz,
+                stringResource(if (serviceMode == HomeServiceMode.Su) R.string.home_switch_to_shizuku else R.string.home_switch_to_su),
+                viewModel::switchServiceMode,
+            )
+        }
         val dashboard: @Composable () -> Unit = {
-            HomeServiceSwitch(serviceMode) { serviceMode = it }
             when (serviceMode) {
-                HomeServiceMode.Bridge -> TingBridgeHome(rootAvailable = uiState.isRootAvailable)
-                HomeServiceMode.Builtin -> BuiltinHome()
+                HomeServiceMode.Bridge -> TingBridgeHome(uiState, actions)
                 HomeServiceMode.Su -> HomeDashboard(uiState, actions, Modifier.padding(top = 8.dp))
             }
         }
-        when (LocalUiStyle.current) {
-            UiStyle.Coui -> HomePagerCoui(bottomInnerPadding, dashboard)
-            UiStyle.Miuix -> HomePagerMiuix(bottomInnerPadding, dashboard)
-            UiStyle.Material -> HomePagerMaterial(bottomInnerPadding, dashboard)
+        modeState.SaveableStateProvider(serviceMode.name) {
+            when (LocalUiStyle.current) {
+                UiStyle.Coui -> HomePagerCoui(bottomInnerPadding, pageTitle, switchMode, dashboard)
+                UiStyle.Miuix -> HomePagerMiuix(bottomInnerPadding, pageTitle, switchMode, dashboard)
+                UiStyle.Material -> HomePagerMaterial(bottomInnerPadding, pageTitle, switchMode, dashboard)
+            }
         }
     }
 }

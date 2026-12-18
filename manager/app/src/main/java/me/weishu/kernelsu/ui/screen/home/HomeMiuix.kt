@@ -7,8 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import me.weishu.kernelsu.R
-import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,7 +31,7 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
-fun HomePagerMiuix(bottomInnerPadding: Dp, dashboard: @Composable () -> Unit) {
+fun HomePagerMiuix(bottomInnerPadding: Dp, pageTitle: String, modeButton: @Composable () -> Unit, dashboard: @Composable () -> Unit) {
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop(LocalEnableBlur.current)
     val landscape = isLandscapeWindow()
@@ -49,8 +47,8 @@ fun HomePagerMiuix(bottomInnerPadding: Dp, dashboard: @Composable () -> Unit) {
                 backdrop = LocalWallpaperBackdrop.current ?: backdrop,
                 backgroundAlpha = wallpaperGlassTopAlpha(),
                 progressiveBlur = true,
-                title = if (landscape) appearanceLabel(R.string.app_name) else "",
-                actions = { RebootListPopupMiuix() },
+                title = if (landscape) pageTitle else "",
+                actions = { modeButton(); RebootListPopupMiuix() },
                 scrollBehavior = scrollBehavior,
             )
         },

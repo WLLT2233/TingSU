@@ -43,13 +43,18 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceCopy
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceDialog
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePanel
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceToggle
+import me.weishu.kernelsu.ui.screen.appearance.currentAppearance
+import me.weishu.kernelsu.ui.navigation3.LocalNavigator
+import me.weishu.kernelsu.ui.navigation3.Route
+import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 
 private enum class BridgeDialog { Start, Wireless, Usb }
 
 @Composable
-internal fun TingBridgeHome(rootAvailable: Boolean) {
+internal fun TingBridgeHome(state: HomeUiState, actions: HomeActions) {
     val context = LocalContext.current
+    val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val uid by TingBridge.runningUid.collectAsStateWithLifecycle()
     val identity = stringResource(if (uid == 0) R.string.tingbridge_root else R.string.tingbridge_adb)
@@ -93,7 +98,29 @@ internal fun TingBridgeHome(rootAvailable: Boolean) {
         }
     }
 
-    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val prefs = currentAppearance()
+    val spacing = if (prefs.compactHome) 6.dp else 12.dp
+    val statusSummary = when {
+        busy -> stringResource(R.string.tingbridge_working)
+        uid != null -> stringResource(R.string.tingbridge_active, identity)
+        !TingBridge.isOwner -> stringResource(R.string.tingbridge_owner_only)
+        else -> stringResource(R.string.tingbridge_start_hint)
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(spacing)) {
+        DashboardTitle(!isLandscapeWindow(), prefs.homeTitleImage, stringResource(R.string.home_shizuku))
+        HomeStatusHero(
+            state,
+            updates = homeUpdateNotices(state, actions, prefs.hideNotices, includeKernel = false),
+            layout = prefs.homeLayout,
+            bridge = BridgeHomeStatus(
+                running = uid != null,
+                title = stringResource(if (uid != null) R.string.home_working else R.string.tingbridge_off),
+                description = statusSummary,
+                identity = identity.takeIf { uid != null },
+                onStart = if (TingBridge.isOwner && !busy && uid == null) ({ dialog = BridgeDialog.Start }) else null,
+            ),
+        )
+        AppearanceAction(stringResource(R.string.file_workspace_title), { navigator.push(Route.FileWorkspace()) })
         AppearancePanel(Modifier.fillMaxWidth()) {
             AppearanceToggle(
                 title = stringResource(R.string.tingbridge_status),
@@ -154,6 +181,7 @@ internal fun TingBridgeHome(rootAvailable: Boolean) {
                 }
             }
         }
+        DashboardInformation(state.systemInfo, prefs.homeDisplay, spacing)
     }
 
     when (dialog) {
@@ -163,7 +191,7 @@ internal fun TingBridgeHome(rootAvailable: Boolean) {
             confirmLabel = stringResource(R.string.tingbridge_close),
             onConfirm = { dialog = null },
         ) {
-            AppearanceChoice(stringResource(R.string.tingbridge_start_root), enabled = rootAvailable, onClick = {
+            AppearanceChoice(stringResource(R.string.tingbridge_start_root), enabled = state.isRootAvailable, onClick = {
                 dialog = null
                 runAction { TingBridge.startRoot(context) }
             })

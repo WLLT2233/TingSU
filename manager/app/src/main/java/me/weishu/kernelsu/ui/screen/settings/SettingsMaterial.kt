@@ -370,6 +370,12 @@ fun SettingPagerMaterial(
                     },
                     {
                         SegmentedListItem(
+                            onClick = actions.onOpenBuiltinExtensions,
+                            headlineContent = { Text(stringResource(R.string.builtin_title)) },
+                        )
+                    },
+                    {
+                        SegmentedListItem(
                             onClick = actions.onOpenAbout,
                             headlineContent = { Text(appearanceLabel(R.string.about)) },
                             leadingContent = {

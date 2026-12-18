@@ -83,4 +83,5 @@ data class SettingsScreenActions(
     val onSetUseSoftReboot: (Boolean) -> Unit,
     val onOpenAbout: () -> Unit,
     val onOpenFiles: () -> Unit,
+    val onOpenBuiltinExtensions: () -> Unit,
 )

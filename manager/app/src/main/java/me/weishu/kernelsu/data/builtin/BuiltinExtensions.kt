@@ -25,11 +25,35 @@ data class SuiStatus(
     val zygiskEnabled: Boolean,
     val rebootRequired: Boolean,
     val externalProviders: List<String>,
+    val bridgeVerified: Boolean,
+    val conflicts: List<String>,
 )
+
+internal enum class ZygiskDisplay { External, Off, Stopping, Starting, Running, Unverified }
+
+internal fun ZygiskStatus.display(): ZygiskDisplay = when {
+    standaloneProvider != null -> ZygiskDisplay.External
+    !enabled -> if (monitorRunning) ZygiskDisplay.Stopping else ZygiskDisplay.Off
+    active && monitorRunning && zygotes.values.any { it == "injected" } -> ZygiskDisplay.Running
+    monitorRunning -> ZygiskDisplay.Starting
+    else -> ZygiskDisplay.Unverified
+}
+
+internal enum class SuiDisplay { Running, Unverified, Pending, Disabled, NotInstalled, Error }
+
+internal fun SuiStatus.display(): SuiDisplay = when {
+    conflicts.isNotEmpty() || state == "error" || state == "unavailable" -> SuiDisplay.Error
+    enabled && installed && bridgeVerified -> SuiDisplay.Running
+    state == "enabled" || state == "enabled_external_unverified" ->
+        SuiDisplay.Unverified
+    state == "enabled_pending_reboot" -> SuiDisplay.Pending
+    state == "disabled" -> if (installed) SuiDisplay.Disabled else SuiDisplay.NotInstalled
+    else -> SuiDisplay.Unverified
+}
 
 object BuiltinExtensions {
     private fun run(args: String): String {
-        val result = execKsudOutput(args)
+        val result = execKsudOutput(args, requireRoot = true)
         if (!result.isSuccess) {
             val error = result.err.joinToString("\n").trim()
             throw IllegalStateException(error.ifEmpty { "ksud $args failed" })
@@ -56,12 +80,12 @@ object BuiltinExtensions {
             }
         }
         ZygiskStatus(
-            enabled = json.optBoolean("enabled"),
-            active = json.optBoolean("active"),
-            monitorRunning = json.optBoolean("monitor_running"),
+            enabled = json.getBoolean("enabled"),
+            active = json.getBoolean("active"),
+            monitorRunning = json.getBoolean("monitor_running"),
             version = json.optString("version"),
             zygotes = zygotes,
-            standaloneProvider = json.optString("standalone_provider").takeIf { it.isNotEmpty() },
+            standaloneProvider = if (json.isNull("standalone_provider")) null else json.getString("standalone_provider"),
             externalProviders = stringArray(json, "external_providers"),
         )
     }
@@ -73,16 +97,20 @@ object BuiltinExtensions {
 
     suspend fun suiStatus(): SuiStatus = withContext(Dispatchers.IO) {
         val json = JSONObject(run("sui status --json"))
+        val bridge = json.optJSONObject("manager_diagnostics")?.optJSONObject("bridge")
         SuiStatus(
-            enabled = json.optBoolean("expectation"),
-            state = json.optString("state"),
+            enabled = json.getBoolean("expectation"),
+            state = json.getString("state"),
             reason = json.optString("reason"),
-            installed = json.optBoolean("installed"),
+            installed = json.getBoolean("installed"),
             payloadVersion = json.optString("payload_version"),
             daemonHealthy = json.optBoolean("daemon_healthy"),
             zygiskEnabled = json.optBoolean("zygisk_enabled"),
             rebootRequired = json.optBoolean("reboot_required"),
             externalProviders = stringArray(json, "external_providers"),
+            bridgeVerified = bridge?.optBoolean("root_binder_alive") == true &&
+                bridge.optBoolean("shell_binder_alive"),
+            conflicts = stringArray(json, "conflicts"),
         )
     }
 

@@ -135,7 +135,10 @@
     <string name="home_metric_usage_value">%1$s / %2$s</string>
     <string name="home_device_stats">Device readings</string>
     <string name="home_layout_custom">Custom layout</string>
-    <string name="home_layout_custom_summary">Add, remove, and reorder optional cards. Status, install, and warnings stay visible.</string>
+    <string name="home_layout_custom_summary">Drag cards to rearrange the live home screen. The status card can move but cannot be removed.</string>
+    <string name="home_custom_edit">Edit layout</string>
+    <string name="home_custom_drag_hint">Touch and hold a card, then drag it into place.</string>
+    <string name="home_custom_status">Service status</string>
     <string name="home_custom_title">App title</string>
     <string name="home_custom_counts">Module and superuser shortcuts</string>
     <string name="home_custom_readings">Live device readings</string>

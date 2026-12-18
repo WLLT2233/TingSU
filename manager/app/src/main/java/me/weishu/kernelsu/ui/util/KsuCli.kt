@@ -118,10 +118,21 @@ fun execKsud(args: String, newShell: Boolean = false, globalMnt: Boolean = false
     }
 }
 
-fun execKsudOutput(args: String): Shell.Result {
-    return getRootShell().newJob()
+fun execKsudOutput(args: String, requireRoot: Boolean = false): Shell.Result {
+    val shell = getRootShell(globalMnt = requireRoot)
+    if (requireRoot && !shell.isRoot) {
+        return withNewRootShell(globalMnt = true) {
+            check(isRoot) { ksuApp.getString(R.string.builtin_root_required) }
+            runKsudJob(this, args, true)
+        }
+    }
+    return runKsudJob(shell, args, requireRoot)
+}
+
+private fun runKsudJob(shell: Shell, args: String, captureError: Boolean): Shell.Result {
+    return shell.newJob()
         .add("${getKsuDaemonPath().shellQuote()} $args")
-        .to(ArrayList<String>(), null)
+        .to(ArrayList<String>(), if (captureError) ArrayList<String>() else null)
         .exec()
 }
 

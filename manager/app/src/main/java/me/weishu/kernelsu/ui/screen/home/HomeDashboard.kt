@@ -117,6 +117,7 @@ internal fun HomeDashboard(
     actions: HomeActions?,
     modifier: Modifier = Modifier,
     showTitle: Boolean = !isLandscapeWindow(),
+    allowCardEditing: Boolean = actions != null,
 ) {
     val prefs = currentAppearance()
     val spacing = if (prefs.compactHome) 6.dp else 12.dp
@@ -137,32 +138,28 @@ internal fun HomeDashboard(
         if (!custom) DashboardTitle(showTitle, prefs.homeTitleImage)
         when (layout) {
             HomeLayout.Custom -> {
-                hero(Modifier, false)
-                HomeWarnings(state, actions)
-                val cardContent: @Composable (CustomHomeCard) -> Unit = { card ->
+                CustomDashboardCards(prefs, spacing, allowCardEditing) { card, narrow, editing ->
                     when (card) {
+                        CustomHomeCard.Status -> HomeStatusHero(
+                            state, actions.takeUnless { editing }, updates = if (editing) emptyList() else updates,
+                            layout = layout, narrow = narrow,
+                        )
                         CustomHomeCard.Title -> DashboardTitle(showText = true, prefs.homeTitleImage)
-                        CustomHomeCard.Counts -> stats()
+                        CustomHomeCard.Counts -> DashboardStats(state, actions.takeUnless { editing }, prefs, spacing)
                         CustomHomeCard.System -> info()
                         CustomHomeCard.Readings -> if (readings != null) DeviceReadingsCard(readings, showBars = true)
-                        CustomHomeCard.Files -> if (actions != null) {
-                            val navigator = LocalNavigator.current
-                            AppearanceAction(stringResource(R.string.file_workspace_title),
-                                { navigator.push(Route.FileWorkspace()) })
-                        }
-                    }
-                }
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val columns = if (maxWidth >= 660.dp && prefs.customHomeColumns) 2 else 1
-                    Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-                        prefs.customHomeCards.chunked(columns).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                                row.forEach { card -> Box(Modifier.weight(1f)) { cardContent(card) } }
-                                if (row.size < columns) Spacer(Modifier.weight(1f))
+                        CustomHomeCard.Files -> {
+                            if (actions != null && !editing) {
+                                val navigator = LocalNavigator.current
+                                AppearanceAction(stringResource(R.string.file_workspace_title),
+                                    { navigator.push(Route.FileWorkspace()) })
+                            } else {
+                                AppearanceAction(stringResource(R.string.file_workspace_title), {}, enabled = false)
                             }
                         }
                     }
                 }
+                HomeWarnings(state, actions)
             }
             HomeLayout.Grid -> BoxWithConstraints(Modifier.fillMaxWidth()) {
                 if (maxWidth >= 360.dp && hasDashboardCounts(state, prefs)) {
@@ -211,16 +208,16 @@ internal fun HomeDashboard(
 }
 
 @Composable
-private fun DashboardTitle(showText: Boolean, image: HomeTitleImage) {
+internal fun DashboardTitle(showText: Boolean, image: HomeTitleImage, label: String = appearanceLabel(R.string.app_name)) {
     val bitmap = if (image.enabled) rememberAppearanceBitmap(image.filename) else null
     val opacity = image.opacity(isInDarkTheme())
     if (bitmap == null || opacity <= 0f) {
-        if (showText) DashboardText(appearanceLabel(R.string.app_name), 32, dashboardColors().text, Modifier.padding(horizontal = 6.dp))
+        if (showText) DashboardText(label, 32, dashboardColors().text, Modifier.padding(horizontal = 6.dp))
         return
     }
     val shift = with(LocalDensity.current) { image.offset.dp.toPx() }
     Row(Modifier.fillMaxWidth().clipToBounds().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (showText) DashboardText(appearanceLabel(R.string.app_name), 32, dashboardColors().text, Modifier.weight(1f))
+        if (showText) DashboardText(label, 32, dashboardColors().text, Modifier.weight(1f))
         Image(
             bitmap = bitmap,
             contentDescription = null,
@@ -234,6 +231,14 @@ private fun DashboardTitle(showText: Boolean, image: HomeTitleImage) {
     }
 }
 
+internal data class BridgeHomeStatus(
+    val running: Boolean,
+    val title: String,
+    val description: String,
+    val identity: String?,
+    val onStart: (() -> Unit)?,
+)
+
 @Composable
 internal fun HomeStatusHero(
     state: HomeUiState,
@@ -243,11 +248,12 @@ internal fun HomeStatusHero(
     layout: HomeLayout = HomeLayout.TingSu,
     narrow: Boolean = false,
     cardModifier: Modifier = Modifier,
+    bridge: BridgeHomeStatus? = null,
 ) {
     val prefs = currentAppearance()
     val colors = dashboardColors()
-    val working = state.ksuVersion != null
-    val supported = state.kernelVersion.isGKI()
+    val working = bridge?.running ?: (state.ksuVersion != null)
+    val supported = bridge != null || state.kernelVersion.isGKI()
     val notInstalled = !working && supported
     val style = LocalUiStyle.current
     val landscape = isLandscapeWindow()
@@ -285,18 +291,18 @@ internal fun HomeStatusHero(
         landscape -> 132.dp
         else -> 184.dp
     }
-    val title = when {
+    val title = bridge?.title ?: when {
         working -> appearanceLabel(R.string.home_working)
         supported -> appearanceLabel(R.string.home_not_installed)
         else -> appearanceLabel(R.string.home_unsupported)
     }
-    val description = when {
+    val description = bridge?.description ?: when {
         working -> stringResource(R.string.home_working_version, "${state.ksuVersion}-${state.kernelUAPIVersion}")
         supported -> appearanceLabel(R.string.home_click_to_install)
         else -> stringResource(R.string.home_unsupported_reason)
     }
-    val install = actions?.onInstallClick?.takeUnless { state.isLateLoadMode }
-    val showJailbreakIcon = working && state.isLateLoadMode
+    val install = if (bridge != null) bridge.onStart else actions?.onInstallClick?.takeUnless { state.isLateLoadMode }
+    val showJailbreakIcon = bridge == null && working && state.isLateLoadMode
     val cardFill = if (notInstalled || !hasWallpaper) {
         Modifier.background(heroWash)
     } else {
@@ -308,7 +314,8 @@ internal fun HomeStatusHero(
         )
     }
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        DashboardHeroFrame(Modifier.fillMaxWidth().then(cardModifier), cardFill, tilted = working && style != UiStyle.Material, onClick = install) {
+        DashboardHeroFrame(Modifier.fillMaxWidth().then(cardModifier), cardFill, tilted = working && style != UiStyle.Material, onClick = install,
+            clickLabel = if (bridge == null) R.string.install else R.string.tingbridge_start) {
             if (statusImage != null) {
                 Image(statusImage, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
                 Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = prefs.statusBackgroundDim)))
@@ -341,8 +348,10 @@ internal fun HomeStatusHero(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            if (working) {
-                                val center = Modifier.align(Alignment.CenterVertically)
+                            val center = Modifier.align(Alignment.CenterVertically)
+                            if (bridge != null) {
+                                bridge.identity?.let { DashboardTag(it, heroInk, hasWallpaper, center) }
+                            } else if (working) {
                                 state.lkmMode?.let { DashboardTag(if (it) "LKM" else "GKI", heroInk, hasWallpaper, center) }
                                 if (state.showCustomLkmBadge) DashboardTag(appearanceLabel(R.string.home_lkm_custom), heroInk, hasWallpaper, center)
                                 val warningInk = if (hasWallpaper) Color(0xFFFFC4BF) else colors.error
@@ -365,7 +374,7 @@ internal fun HomeStatusHero(
                                 DashboardText(selinuxLabel(state.systemInfo.selinuxStatus), 12, heroInk)
                             }
                         }
-                        if (!working && supported && state.isSELinuxPermissive && actions != null) {
+                        if (bridge == null && !working && supported && state.isSELinuxPermissive && actions != null) {
                             AppearanceAction(stringResource(R.string.home_jailbreak), actions.onJailbreakClick)
                         }
                     }
@@ -381,6 +390,7 @@ private fun DashboardHeroFrame(
     background: Modifier,
     tilted: Boolean,
     onClick: (() -> Unit)?,
+    clickLabel: Int,
     content: @Composable () -> Unit,
 ) {
     if (tilted) {
@@ -398,7 +408,7 @@ private fun DashboardHeroFrame(
         Box(
             modifier.clip(RoundedCornerShape(22.dp)).then(background)
                 .then(if (onClick == null) Modifier else Modifier.clickable(
-                    onClickLabel = stringResource(R.string.install),
+                    onClickLabel = stringResource(clickLabel),
                     role = Role.Button,
                     onClick = onClick,
                 )),
@@ -491,7 +501,7 @@ private fun selinuxLabel(status: String) = stringResource(when (status) {
 })
 
 @Composable
-private fun DashboardInformation(info: SystemInfo, display: Set<HomeDisplayItem>, spacing: Dp, combineGroups: Boolean) {
+internal fun DashboardInformation(info: SystemInfo, display: Set<HomeDisplayItem>, spacing: Dp, combineGroups: Boolean = false) {
     val colors = dashboardColors()
     val selinux = selinuxLabel(info.selinuxStatus)
     val seccomp = stringResource(when (info.seccompStatus) {

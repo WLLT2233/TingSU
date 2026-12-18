@@ -81,7 +81,9 @@ private fun CustomHomeEditor(prefs: AppearancePreferences) {
                 AppearanceAction(stringResource(R.string.home_custom_down), {
                     prefs.updateCustomHomeCards(active.toMutableList().apply { add(index + 1, removeAt(index)) })
                 }, enabled = index < active.lastIndex)
-                AppearanceAction(stringResource(R.string.home_custom_remove), { prefs.updateCustomHomeCards(active - card) })
+                if (card != CustomHomeCard.Status) {
+                    AppearanceAction(stringResource(R.string.home_custom_remove), { prefs.updateCustomHomeCards(active - card) })
+                }
             }
         }
         CustomHomeCard.entries.filterNot { it in active }.forEach { card ->

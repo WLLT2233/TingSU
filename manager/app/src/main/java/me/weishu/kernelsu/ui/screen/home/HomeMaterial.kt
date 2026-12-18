@@ -7,8 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import me.weishu.kernelsu.R
-import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,14 +24,14 @@ import me.weishu.kernelsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopup
 
 @Composable
-fun HomePagerMaterial(bottomInnerPadding: Dp, dashboard: @Composable () -> Unit) {
+fun HomePagerMaterial(bottomInnerPadding: Dp, pageTitle: String, modeButton: @Composable () -> Unit, dashboard: @Composable () -> Unit) {
     val insets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     val landscape = isLandscapeWindow()
     ExpressiveScaffold(
         topBar = {
             TopAppBar(
-                title = { if (landscape) Text(appearanceLabel(R.string.app_name)) },
-                actions = { RebootListPopup() },
+                title = { if (landscape) Text(pageTitle) },
+                actions = { modeButton(); RebootListPopup() },
                 colors = expressiveTopAppBarColors(),
                 windowInsets = insets,
             )

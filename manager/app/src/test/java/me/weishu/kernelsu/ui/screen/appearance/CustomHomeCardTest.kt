@@ -4,12 +4,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CustomHomeCardTest {
-    @Test fun distinguishesMissingOrderFromDeliberatelyEmptyOrder() {
+    @Test fun distinguishesMissingOrderFromOrderWithOnlyRequiredStatus() {
         assertEquals(CustomHomeCard.defaults, CustomHomeCard.restore(null))
-        assertEquals(emptyList<CustomHomeCard>(), CustomHomeCard.restore(""))
+        assertEquals(listOf(CustomHomeCard.Status), CustomHomeCard.restore(""))
     }
 
     @Test fun keepsOrderAndSkipsDuplicatesOrObsoleteCards() {
-        assertEquals(listOf(CustomHomeCard.Files, CustomHomeCard.System), CustomHomeCard.restore("Files,old,System,Files"))
+        assertEquals(listOf(CustomHomeCard.Status, CustomHomeCard.Files, CustomHomeCard.System),
+            CustomHomeCard.restore("Files,old,System,Files"))
+    }
+
+    @Test fun movesTheStatusCardAndRestoresItsNewPosition() {
+        val order = CustomHomeCard.defaults.moveCard(CustomHomeCard.Status, CustomHomeCard.System)
+        assertEquals(listOf(CustomHomeCard.Title, CustomHomeCard.Counts, CustomHomeCard.System, CustomHomeCard.Status), order)
+        assertEquals(order, CustomHomeCard.restore(order.joinToString(",") { it.name }))
     }
 }

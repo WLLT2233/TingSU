@@ -8,7 +8,7 @@
     <string name="file_picker_loading">正在读取文件夹…</string>
     <string name="file_picker_unreadable">无法读取此文件夹，请重新选择文件夹或使用系统文件选择器。</string>
     <string name="file_picker_empty">没有符合条件的文件或文件夹。</string>
-    <string name="file_workspace_title">文件工作台</string>
+    <string name="file_workspace_title">文件管理器</string>
     <string name="file_workspace_browse">浏览文件</string>
     <string name="file_workspace_add_zip">添加模块 ZIP</string>
     <string name="file_workspace_hint">打开的文件会先在这里显示，确认后才会安装。</string>
@@ -30,4 +30,23 @@
     <string name="file_terminal_send">发送命令</string>
     <string name="file_terminal_clear">清屏</string>
     <string name="file_terminal_start_failed">无法启动本地 Shell。</string>
+    <string name="workspace_access_shared">所有文件访问</string>
+    <string name="workspace_access_root">Root</string>
+    <string name="workspace_access_title">文件访问方式</string>
+    <string name="workspace_bridge_off">Shizuku 文件服务不可用。请启动 Shizuku，或切换到「所有文件访问」。</string>
+    <string name="workspace_bridge_grant">请授权 TingSU 使用 Shizuku。</string>
+    <string name="workspace_shared_grant">请授予 TingSU「所有文件访问」权限，以浏览共享存储。</string>
+    <string name="workspace_outside_shared">此路径不在共享存储中。</string>
+    <string name="workspace_no_root">未获得 Root 权限。可切换到「所有文件访问」或授予 Root 权限。</string>
+    <string name="workspace_too_large">此文件超出打开或导入模块的 512 MB 上限。</string>
+    <string name="workspace_queue_full">模块安装队列已满。</string>
+    <string name="workspace_module_queue">模块安装队列</string>
+    <string name="workspace_queue_count">队列（%1$d）</string>
+    <string name="workspace_file_error">无法访问文件</string>
+    <string name="workspace_parent">上一级目录</string>
+    <string name="workspace_empty_folder">空文件夹</string>
+    <string name="workspace_read_failed">当前访问方式无法读取这个目录。</string>
+    <string name="workspace_grant">去授权</string>
+    <string name="workspace_open_file">打开文件</string>
+    <string name="workspace_locations">存储位置</string>
 </resources>

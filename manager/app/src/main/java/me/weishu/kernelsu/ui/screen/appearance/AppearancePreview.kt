@@ -180,7 +180,8 @@ internal fun HomeAppearanceDetails(state: HomeUiState, modifier: Modifier) {
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))) {
         AppBackground {
             HomeDashboard(state, actions = null,
-                modifier = Modifier.verticalScroll(rememberScrollState()).padding(12.dp), showTitle = true)
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(12.dp), showTitle = true,
+                allowCardEditing = true)
         }
     }
 }

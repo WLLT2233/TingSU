@@ -18,9 +18,9 @@ TingSu 是基于 [KernelSU](https://github.com/tiann/KernelSU) 的 Android Root 
 
 1. **Root 与模块管理**：管理超级用户授权、应用配置、模块和元模块，支持在确认队列中核对 ZIP 后批量安装。
 2. **三套管理器界面**：Miuix、COUI 和 Material，支持横屏导航、宽屏双列模块列表和实时外观预览。
-3. **外观与主题库**：自定义主页布局、壁纸、字体和卡片，保存、切换、分享 `.tingsutheme` 主题包。模块可通过 `module.prop` 中的 `banner=assets/cover.webp` 声明卡片背景。
+3. **外观与主题库**：在自定义主页或外观预览中，点「编辑布局」后长按拖动卡片，松手保存。支持自定义壁纸、字体，保存、切换和分享 `.tingsutheme` 主题包。模块可通过 `module.prop` 中的 `banner=assets/cover.webp` 声明卡片背景。
 4. **内置扩展**：可按需启用 NyaZygisk 和 Sui，也可通过 TingBridge 为兼容应用提供 Shizuku API。
-5. **文件工作台**：浏览和管理已授权的目录，接收分享或打开的模块 ZIP。
+5. **双栏文件管理器**：在应用内浏览，两栏独立导航。访问方式默认跟随主页的 SU／Shizuku 模式，也可切换到「所有文件访问」浏览共享存储。支持接收分享的模块 ZIP，安装前需要确认。
 
 ## 兼容性
 
@@ -53,9 +53,11 @@ TingSu 是基于 [KernelSU](https://github.com/tiann/KernelSU) 的 Android Root 
 
 ### TingBridge、NyaZygisk 和 Sui
 
-- **TingBridge** 可由设备主用户通过已授权的 Root、无线调试或电脑 USB ADB 启动。兼容的应用可通过 Shizuku Provider 连接，支持单次或持续授权。Root 与 ADB 分开记录授权，切回 SU 页面时服务继续运行。
-- **内置 NyaZygisk** 默认关闭。在主页切到「内置扩展」启用，重启后查看注入状态。已有独立 Zygisk 提供者时，管理器会显示其状态。
-- **内置 Sui** 默认关闭，需要可用的 Zygisk 提供者。启用并重启后，调用 `Sui.init()` 的应用可使用内置 Shizuku API 后端。依赖官方 Shizuku 包名的客户端仍需对应的官方服务。
+- **TingBridge** 在主页右上角切换到独立的 Shizuku 页。设备主用户可通过已授权的 Root、无线调试或电脑 USB ADB 启动。兼容应用支持单次或持续授权；Root 与 ADB 分开记录授权，切回 SU 页面时服务继续运行。
+- **内置 NyaZygisk** 默认关闭。在「设置 → 内置扩展」启用，重启后查看注入状态。检测会区分开关配置、独立提供者、监控进程和实际注入状态。
+- **内置 Sui** 默认关闭，需要可用的 Zygisk 提供者。启用并重启后，在同一页确认桥接状态。调用 `Sui.init()` 的应用可使用内置 Shizuku API 后端；依赖官方 Shizuku 包名的客户端仍需对应的官方服务。
+
+普通文件浏览只需在 Android 设置中授权一次「所有文件访问」，之后不再调用系统目录选择器。该权限不等于 Root；受保护路径是否可读，取决于已授权的 Root 或 Shizuku 服务的实际身份。
 
 ## 常见问题
 
@@ -92,7 +94,7 @@ git merge upstream/main
 合入后更新 [上游版本记录](kernel/KERNELSU_BASE_VERSION)。版本名使用实际合入的上游提交运行 `git describe --tags --always` 取得，括号内的数字为上游提交数加 30000。
 
 - 版本格式为 `v1.0.0-21-<Git 默认短提交号>`。APK 版本名、文件名、发行标签和内核模块用同一版本。流水号继承旧版计数，不再在前面补零。测试版和正式版仍共用流水号；正式版的前三段按十进制进位。
-- 测试版先拉取标签，再用 `python scripts/tingsu_version.py --test-tag` 生成标签并推送。下载对应 Actions 运行中的 `manager` 产物。
+- 测试版在 `main` 或 `dev` 手动运行 **Publish TingSu** 并选择 `test`。测试版保留当前正式版的前三段，只递增流水号，例如 `v1.0.0-21` 后是 `v1.0.0-22`。经正式证书签名的 APK 从 GitHub Releases 的预发行页下载，不会替换「最新正式版」。推送 `test/` 标签仅构建 Actions 产物，不公开发布。
 - 正式版先拉取标签，用 `python scripts/tingsu_version.py` 得到新标签并推送，也可以在 `main` 手动运行 **Publish TingSu** 并选择 `stable`。发布前在 [docs/releases](docs/releases) 提交以版本和流水号命名的中英双语说明，例如 `v1.0.0-21.md`。以上一个公开正式版为基线，按功能、修复、兼容性和构建变化逐项记录本次累计变更。
 - Actions 使用 `KEYSTORE`、`KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD` 签名，完成内嵌产物与上传文件的校验后才公开 Release。
 
