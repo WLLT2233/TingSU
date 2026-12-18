@@ -2,6 +2,7 @@ package me.weishu.kernelsu.ui.screen.settings
 
 import androidx.compose.runtime.Immutable
 import com.materialkolor.dynamiccolor.ColorSpec
+import me.weishu.kernelsu.data.model.ManagerUpdateChannel
 import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.theme.PaletteStyle
 
@@ -9,6 +10,7 @@ import me.weishu.kernelsu.ui.theme.PaletteStyle
 data class SettingsUiState(
     val uiMode: String = UiStyle.Default.value,
     val checkUpdate: Boolean = true,
+    val managerUpdateChannel: ManagerUpdateChannel = ManagerUpdateChannel.Release,
     val checkModuleUpdate: Boolean = true,
     val themeMode: Int = 0,
     val miuixMonet: Boolean = false,
@@ -67,6 +69,7 @@ data class SettingsUiState(
 @Immutable
 data class SettingsScreenActions(
     val onSetCheckUpdate: (Boolean) -> Unit,
+    val onSetManagerUpdateChannel: (ManagerUpdateChannel) -> Unit,
     val onSetCheckModuleUpdate: (Boolean) -> Unit,
     val onOpenTheme: () -> Unit,
     val onSetUiModeIndex: (Int) -> Unit,

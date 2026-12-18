@@ -9,6 +9,8 @@
     <string name="home_lkm_update_label">Bundled update</string>
     <string name="home_manager_update_label">App update</string>
     <string name="home_manager_update_title">TingSU update: %1$s</string>
+    <string name="home_manager_beta_update_label">Beta update</string>
+    <string name="home_manager_beta_update_title">TingSU Beta update: %1$s</string>
     <string name="home_view_manager_release">Open download page</string>
     <string name="home_lkm_custom">Custom</string>
     <string name="home_unsupported">Unsupported</string>
@@ -179,6 +181,10 @@
     <string name="app_profile_template_import_empty">Clipboard is empty!</string>
     <string name="app_profile_affects_following_apps">Affects the following apps</string>
     <string name="settings_check_update">Check for updates</string>
+    <string name="settings_update_channel">App update channel</string>
+    <string name="settings_update_channel_summary">Only show updates from the selected channel.</string>
+    <string name="settings_update_channel_release">Release</string>
+    <string name="settings_update_channel_beta">Beta</string>
     <string name="settings_check_update_summary">Automatically check for updates when opening the app.</string>
     <string name="settings_enable_predictive_back">Predictive back gesture</string>
     <string name="settings_enable_predictive_back_summary">Enable predictive back gesture support.</string>

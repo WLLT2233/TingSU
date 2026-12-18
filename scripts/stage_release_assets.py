@@ -24,7 +24,7 @@ def sha256(path):
         return hashlib.file_digest(data, 'sha256').hexdigest()
 
 
-def stage(artifacts, output, version):
+def stage(artifacts, output, version, *, beta=False):
     apks = list((artifacts / 'manager').glob('*.apk'))
     if len(apks) != 1:
         raise ValueError(f'Expected one verified Manager APK, found {len(apks)}')
@@ -32,9 +32,11 @@ def stage(artifacts, output, version):
     if not re.fullmatch(rf'TingSu_{re.escape(version)}_[1-9][0-9]*-release\.apk', apk.name):
         raise ValueError(f'APK filename does not match the release version: {apk.name}')
     checksum = apk.with_suffix('.apk.sha256')
-    if checksum.read_text(encoding='ascii').strip() != f'{sha256(apk)}  {apk.name}':
+    digest = sha256(apk)
+    if checksum.read_text(encoding='ascii').strip() != f'{digest}  {apk.name}':
         raise ValueError(f'APK does not match the verified checksum: {apk.name}')
-    files = {apk.name: apk, checksum.name: checksum}
+    apk_name = apk.name.removesuffix('-release.apk') + '-beta.apk' if beta else apk.name
+    files = {apk_name: apk}
     for payload in SOURCE_PAYLOADS:
         artifact = f"{payload}-source-update"
         archive = f"{artifact}.zip"
@@ -58,6 +60,7 @@ def stage(artifacts, output, version):
     output.mkdir()
     for name, source in files.items():
         shutil.copyfile(source, output / name)
+    (output / f'{apk_name}.sha256').write_text(f'{digest}  {apk_name}\n', encoding='ascii', newline='\n')
     with ZipFile(output / 'manager-r8-mappings.zip', 'w', compression=ZIP_DEFLATED) as archive:
         for path in sorted(mappings.rglob('*')):
             if path.is_file():
@@ -99,10 +102,11 @@ def main():
     parser.add_argument('artifacts', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('version')
+    parser.add_argument('--beta', action='store_true', help='Name the signed APK as a Beta download')
     parser.add_argument('--notes', type=Path)
     args = parser.parse_args()
     try:
-        stage(args.artifacts, args.output, args.version)
+        stage(args.artifacts, args.output, args.version, beta=args.beta)
         if args.notes:
             body = release_body(args.notes, args.output, args.version)
             (args.output.parent / 'release-body.md').write_text(body, encoding='utf-8', newline='\n')

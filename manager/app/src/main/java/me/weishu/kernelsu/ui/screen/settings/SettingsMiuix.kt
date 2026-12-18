@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.ManagerUpdateChannel
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.LocalUiStyle
@@ -100,6 +101,15 @@ fun SettingPagerMiuix(
                             summary = stringResource(id = R.string.settings_check_update_summary),
                             checked = uiState.checkUpdate,
                             onCheckedChange = actions.onSetCheckUpdate
+                        )
+                        SettingsDropdown(
+                            title = stringResource(R.string.settings_update_channel),
+                            summary = stringResource(R.string.settings_update_channel_summary),
+                            items = managerUpdateChannelLabels(),
+                            selectedIndex = uiState.managerUpdateChannel.ordinal,
+                            onSelectedIndexChange = { index ->
+                                actions.onSetManagerUpdateChannel(ManagerUpdateChannel.entries[index])
+                            }
                         )
                         KsuIsValid {
                             SettingsSwitch(

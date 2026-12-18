@@ -1,5 +1,6 @@
 package me.weishu.kernelsu.ui.util
 
+import me.weishu.kernelsu.data.model.ManagerUpdateChannel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -33,5 +34,26 @@ class ManagerUpdateTest {
             assertNull(name, managerApkVersionCode(tag, name))
         }
         assertNull(managerApkVersionCode("test/$tag", "TingSu_test/${tag}_32824-release.apk"))
+    }
+
+    @Test
+    fun keepsBetaAndReleaseTagsSeparateAndAcceptsOlderSignedBetaFilename() {
+        val beta = ManagerUpdateChannel.Beta
+        val legacy = "v1.0.0-22-10aa2c8a"
+        val version = "v1.0.0-23-01234567"
+        val betaApk = "TingSu_${version}_32829-beta.apk"
+        assertEquals(32829, managerApkVersionCode("test/$version", betaApk, beta))
+        assertEquals(32828, managerApkVersionCode("test/$legacy", "TingSu_${legacy}_32828-release.apk", beta))
+        assertNull(managerApkVersionCode("test/$version", betaApk))
+        assertNull(managerApkVersionCode(version, betaApk))
+        assertNull(managerApkVersionCode(version, betaApk, beta))
+        assertNull(managerApkVersionCode("test/$version", "$betaApk.sha256", beta))
+    }
+
+    @Test
+    fun defaultsToReleaseWithoutAnExplicitBetaPreference() {
+        assertEquals(ManagerUpdateChannel.Release, ManagerUpdateChannel.fromPreference(null))
+        assertEquals(ManagerUpdateChannel.Release, ManagerUpdateChannel.fromPreference("unknown"))
+        assertEquals(ManagerUpdateChannel.Beta, ManagerUpdateChannel.fromPreference("beta"))
     }
 }

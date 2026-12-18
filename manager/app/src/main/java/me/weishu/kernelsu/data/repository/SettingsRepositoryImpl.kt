@@ -8,6 +8,7 @@ import androidx.core.content.edit
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.topjohnwu.superuser.ShellUtils
 import me.weishu.kernelsu.Natives
+import me.weishu.kernelsu.data.model.ManagerUpdateChannel
 import me.weishu.kernelsu.ksuApp
 import me.weishu.kernelsu.magica.BootCompletedReceiver
 import me.weishu.kernelsu.ui.UiStyle
@@ -54,6 +55,10 @@ class SettingsRepositoryImpl : SettingsRepository {
     override var checkUpdate: Boolean
         get() = prefs.getBoolean("check_update", true)
         set(value) = prefs.edit { putBoolean("check_update", value) }
+
+    override var managerUpdateChannel: ManagerUpdateChannel
+        get() = ManagerUpdateChannel.fromPreference(prefs.getString("manager_update_channel", null))
+        set(value) = prefs.edit { putString("manager_update_channel", value.preferenceValue) }
 
     override var checkModuleUpdate: Boolean
         get() = prefs.getBoolean("module_check_update", true)

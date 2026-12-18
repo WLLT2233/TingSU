@@ -6,6 +6,7 @@ import android.system.Os
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,7 +51,7 @@ class HomeViewModel(
         selectedServiceMode.value = next
     }
 
-    private var updateCheckInProgress = false
+    private var updateCheckJob: Job? = null
     private var nextUpdateCheckAt = 0L
 
     internal fun updateDashboardCounts(moduleCount: Int?, grantedAppCount: Int?) {
@@ -63,6 +64,7 @@ class HomeViewModel(
     }
 
     fun refresh() {
+        refreshManagerUpdate()
         viewModelScope.launch {
             val baseState = withContext(Dispatchers.IO) {
                 val state = buildState(recheckRoot = true)
@@ -74,28 +76,46 @@ class HomeViewModel(
             }
             _uiState.update {
                 baseState.copy(
+                    checkUpdateEnabled = it.checkUpdateEnabled,
+                    managerUpdateChannel = it.managerUpdateChannel,
                     latestVersionInfo = it.latestVersionInfo,
                     previewModuleCount = if (baseState.isManager && it.isManager) it.previewModuleCount else baseState.previewModuleCount,
                     grantedAppCount = if (baseState.isManager && it.isManager) it.grantedAppCount else null,
                 )
             }
-            if (!baseState.checkUpdateEnabled || updateCheckInProgress ||
-                SystemClock.elapsedRealtime() < nextUpdateCheckAt
-            ) return@launch
+        }
+    }
 
-            updateCheckInProgress = true
-            try {
-                val latestVersionInfo = checkNewVersion()
-                val interval = if (latestVersionInfo.versionCode > 0) {
-                    _uiState.update { it.copy(latestVersionInfo = latestVersionInfo) }
-                    UPDATE_CHECK_INTERVAL_MILLIS
-                } else {
-                    UPDATE_RETRY_INTERVAL_MILLIS
-                }
-                nextUpdateCheckAt = SystemClock.elapsedRealtime() + interval
-            } finally {
-                updateCheckInProgress = false
+    private fun refreshManagerUpdate() {
+        val enabled = settingsRepo.checkUpdate
+        val channel = settingsRepo.managerUpdateChannel
+        val state = _uiState.value
+        if (channel != state.managerUpdateChannel || enabled != state.checkUpdateEnabled) {
+            updateCheckJob?.cancel()
+            updateCheckJob = null
+            nextUpdateCheckAt = 0
+            _uiState.update {
+                it.copy(
+                    checkUpdateEnabled = enabled,
+                    managerUpdateChannel = channel,
+                    latestVersionInfo = LatestVersionInfo(),
+                )
             }
+        }
+        if (!enabled || updateCheckJob?.isActive == true ||
+            SystemClock.elapsedRealtime() < nextUpdateCheckAt
+        ) return
+
+        updateCheckJob = viewModelScope.launch {
+            val latest = checkNewVersion(channel)
+            if (!settingsRepo.checkUpdate || settingsRepo.managerUpdateChannel != channel) return@launch
+            val interval = if (latest.versionCode > 0) {
+                _uiState.update { it.copy(latestVersionInfo = latest) }
+                UPDATE_CHECK_INTERVAL_MILLIS
+            } else {
+                UPDATE_RETRY_INTERVAL_MILLIS
+            }
+            nextUpdateCheckAt = SystemClock.elapsedRealtime() + interval
         }
     }
 
@@ -125,6 +145,7 @@ class HomeViewModel(
             isSafeMode = Natives.isSafeMode,
             isLateLoadMode = Natives.isLateLoadMode,
             checkUpdateEnabled = settingsRepo.checkUpdate,
+            managerUpdateChannel = settingsRepo.managerUpdateChannel,
             latestVersionInfo = LatestVersionInfo(),
             currentManagerVersionCode = managerVersion.versionCode,
             systemInfo = SystemInfo(

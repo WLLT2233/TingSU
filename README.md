@@ -94,7 +94,8 @@ git merge upstream/main
 合入后更新 [上游版本记录](kernel/KERNELSU_BASE_VERSION)。版本名使用实际合入的上游提交运行 `git describe --tags --always` 取得，括号内的数字为上游提交数加 30000。
 
 - 版本格式为 `v1.0.0-21-<Git 默认短提交号>`。APK 版本名、文件名、发行标签和内核模块用同一版本。流水号继承旧版计数，不再在前面补零。测试版和正式版仍共用流水号；正式版的前三段按十进制进位。
-- 测试版在 `main` 或 `dev` 手动运行 **Publish TingSu** 并选择 `test`。测试版保留当前正式版的前三段，只递增流水号，例如 `v1.0.0-21` 后是 `v1.0.0-22`。经正式证书签名的 APK 从 GitHub Releases 的预发行页下载，不会替换「最新正式版」。推送 `test/` 标签仅构建 Actions 产物，不公开发布。
+- Beta 测试版在 `main` 或 `dev` 手动运行 **Publish TingSu** 并选择 `test`。Beta 保留当前正式版的前三段，只递增流水号。经正式证书签名的 `TingSu_…-beta.apk` 从 GitHub 预发行页下载，不会替换「最新正式版」。推送 `test/` 标签仅构建 Actions 产物，不公开发布。
+- 管理器默认只提示 Release 更新；在「设置 → 应用更新渠道」改为 Beta 后只提示测试版。返回主页即可重新检查，依旧需要手动下载。切换渠道不会自动降级，正式版版本号高于当前 Beta 时才会提示升级。
 - 正式版先拉取标签，用 `python scripts/tingsu_version.py` 得到新标签并推送，也可以在 `main` 手动运行 **Publish TingSu** 并选择 `stable`。发布前在 [docs/releases](docs/releases) 提交以版本和流水号命名的中英双语说明，例如 `v1.0.0-21.md`。以上一个公开正式版为基线，按功能、修复、兼容性和构建变化逐项记录本次累计变更。
 - Actions 使用 `KEYSTORE`、`KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD` 签名，完成内嵌产物与上传文件的校验后才公开 Release。
 

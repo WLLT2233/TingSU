@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: Release channel
+        description: Distribution channel (test publishes a Beta)
         type: choice
         options: [test, stable]
         default: test
@@ -102,15 +102,19 @@ jobs:
         env:
           TINGSU_VERSION: ${{ needs.version.outputs.tag }}
           RELEASE_BASE: ${{ needs.version.outputs.base }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
+          options=()
+          if [[ "$PRERELEASE" == true ]]; then options+=(--beta); fi
           python3 scripts/stage_release_assets.py artifacts release-assets "${TINGSU_VERSION#test/}" \
-            --notes "docs/releases/$RELEASE_BASE.md"
+            --notes "docs/releases/$RELEASE_BASE.md" "${options[@]}"
 
       - name: Upload to a draft release
         id: draft
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.version.outputs.tag }}
+          name: ${{ needs.version.outputs.prerelease == 'true' && format('TingSU Beta {0}', needs.version.outputs.name) || needs.version.outputs.name }}
           target_commitish: ${{ github.sha }}
           prerelease: ${{ needs.version.outputs.prerelease == 'true' }}
           draft: true

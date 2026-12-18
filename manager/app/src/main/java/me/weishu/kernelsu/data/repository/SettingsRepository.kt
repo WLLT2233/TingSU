@@ -1,8 +1,11 @@
 package me.weishu.kernelsu.data.repository
 
+import me.weishu.kernelsu.data.model.ManagerUpdateChannel
+
 interface SettingsRepository {
     var uiMode: String
     var checkUpdate: Boolean
+    var managerUpdateChannel: ManagerUpdateChannel
     var checkModuleUpdate: Boolean
     var themeMode: Int
     var miuixMonet: Boolean

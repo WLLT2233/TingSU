@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.compose.runtime.Immutable
 import me.weishu.kernelsu.KernelVersion
+import me.weishu.kernelsu.data.model.ManagerUpdateChannel
 import me.weishu.kernelsu.ui.util.module.LatestVersionInfo
 
 internal enum class HomeServiceMode {
@@ -46,6 +47,7 @@ data class HomeUiState(
     val latestVersionInfo: LatestVersionInfo,
     val currentManagerVersionCode: Long,
     val systemInfo: SystemInfo,
+    val managerUpdateChannel: ManagerUpdateChannel = ManagerUpdateChannel.Release,
     val previewModuleCount: Int? = null,
     val grantedAppCount: Int? = null,
 ) {

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.ManagerUpdateChannel
 import me.weishu.kernelsu.ui.component.WarningLevel
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
 
@@ -33,11 +34,17 @@ internal fun homeUpdateNotices(
     } else null
     val managerUpdate = if (state.checkUpdateEnabled && state.hasUpdate) {
         val newVersion = state.latestVersionInfo
-        val title = stringResource(R.string.home_manager_update_title, newVersion.versionName)
+        val isBeta = state.managerUpdateChannel == ManagerUpdateChannel.Beta
+        val title = stringResource(
+            if (isBeta) R.string.home_manager_beta_update_title else R.string.home_manager_update_title,
+            newVersion.versionName,
+        )
         val updateText = stringResource(R.string.home_view_manager_release)
         val updateDialog = rememberConfirmDialog(onConfirm = { actions?.onOpenUrl(newVersion.downloadUrl) })
         HomeUpdateNotice(
-            label = stringResource(R.string.home_manager_update_label),
+            label = stringResource(
+                if (isBeta) R.string.home_manager_beta_update_label else R.string.home_manager_update_label,
+            ),
             icon = Icons.Filled.SystemUpdate,
             onClick = actions?.let { homeActions ->
                 {

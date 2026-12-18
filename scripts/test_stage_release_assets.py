@@ -62,10 +62,27 @@ class ReleaseAssetsTest(unittest.TestCase):
         for generation in ('kg5', 'kg6'):
             self.assertEqual(len(list(self.output.glob(f'*-android17-6.18-{generation}_kernelsu.ko'))), 2)
         self.assertTrue((self.output / 'ksud-x86_64-pc-windows-gnu.exe').is_file())
+        self.assertTrue((self.output / self.apk).is_file())
+        self.assertFalse(list(self.output.glob('*-beta.apk')))
         self.assertFalse((self.output / 'intermediate.apk').exists())
         with ZipFile(self.output / 'manager-r8-mappings.zip') as mappings:
             self.assertEqual(mappings.read('mapping.txt'), b'fixture')
         self.assertEqual(len((self.output / 'SHA256SUMS').read_text().splitlines()), 34)
+
+    def test_beta_relabels_verified_apk_and_both_checksums_without_modifying_it(self):
+        stage(self.inputs, self.output, self.version, beta=True)
+        name = self.apk.replace('-release.apk', '-beta.apk')
+        original = self.inputs / 'manager' / self.apk
+        self.assertEqual((self.output / name).read_bytes(), original.read_bytes())
+        digest = hashlib.sha256(original.read_bytes()).hexdigest()
+        line = f'{digest}  {name}'
+        self.assertEqual((self.output / f'{name}.sha256').read_text().strip(), line)
+        checksums = (self.output / 'SHA256SUMS').read_text().splitlines()
+        self.assertIn(line, checksums)
+        checksum_digest = hashlib.sha256((self.output / f'{name}.sha256').read_bytes()).hexdigest()
+        self.assertIn(f'{checksum_digest}  {name}.sha256', checksums)
+        self.assertFalse((self.output / self.apk).exists())
+        self.assertFalse(any(self.apk in line for line in checksums))
 
     def test_rejects_a_partial_lkm_matrix(self):
         (self.inputs / 'x86_64-android15-6.6-lkm/android15-6.6_kernelsu.ko').unlink()

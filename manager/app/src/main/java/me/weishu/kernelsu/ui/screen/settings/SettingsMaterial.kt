@@ -50,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.ManagerUpdateChannel
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.UiStyle
@@ -98,20 +99,32 @@ fun SettingPagerMaterial(
                 .verticalScroll(rememberScrollState())
                 .padding(top = 12.dp)
         ) {
-            KsuIsValid {
-                SegmentedColumn(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
-                    content = listOf(
-                        {
-                            SegmentedSwitchItem(
-                                icon = Icons.Filled.SystemUpdate,
-                                title = appearanceLabel(R.string.settings_check_update),
-                                summary = stringResource(id = R.string.settings_check_update_summary),
-                                checked = uiState.checkUpdate,
-                                onCheckedChange = actions.onSetCheckUpdate
-                            )
-                        },
-                        {
+            SegmentedColumn(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                content = buildList {
+                    add {
+                        SegmentedSwitchItem(
+                            icon = Icons.Filled.SystemUpdate,
+                            title = appearanceLabel(R.string.settings_check_update),
+                            summary = stringResource(id = R.string.settings_check_update_summary),
+                            checked = uiState.checkUpdate,
+                            onCheckedChange = actions.onSetCheckUpdate
+                        )
+                    }
+                    add {
+                        SegmentedDropdownItem(
+                            icon = Icons.Filled.SystemUpdateAlt,
+                            title = stringResource(R.string.settings_update_channel),
+                            summary = stringResource(R.string.settings_update_channel_summary),
+                            items = managerUpdateChannelLabels(),
+                            selectedIndex = uiState.managerUpdateChannel.ordinal,
+                            onItemSelected = { index ->
+                                actions.onSetManagerUpdateChannel(ManagerUpdateChannel.entries[index])
+                            }
+                        )
+                    }
+                    KsuIsValid {
+                        add {
                             SegmentedSwitchItem(
                                 icon = Icons.Filled.SystemUpdateAlt,
                                 title = appearanceLabel(R.string.settings_module_check_update),
@@ -120,9 +133,9 @@ fun SettingPagerMaterial(
                                 onCheckedChange = actions.onSetCheckModuleUpdate
                             )
                         }
-                    )
-                )
-            }
+                    }
+                }
+            )
 
             SegmentedColumn(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),

@@ -400,4 +400,10 @@
     <string name="theme_exported">主题已导出。</string>
     <string name="theme_name_invalid">请输入 1–64 个字符的名称。</string>
     <string name="theme_operation_failed">操作失败，请检查主题包格式、文件大小和可用空间。</string>
+    <string name="home_manager_beta_update_label">测试版更新</string>
+    <string name="home_manager_beta_update_title">TingSU Beta 更新：%1$s</string>
+    <string name="settings_update_channel">应用更新渠道</string>
+    <string name="settings_update_channel_summary">只提示所选渠道的应用更新。</string>
+    <string name="settings_update_channel_release">正式版（Release）</string>
+    <string name="settings_update_channel_beta">测试版（Beta）</string>
 </resources>
