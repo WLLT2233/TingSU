@@ -49,4 +49,22 @@
     <string name="workspace_grant">Grant access</string>
     <string name="workspace_open_file">Open file</string>
     <string name="workspace_locations">Storage locations</string>
+    <string name="workspace_nav_files">Files</string>
+    <string name="workspace_access_explainer">Shared storage uses All files access. Root and Shizuku add their own access. File changes use the selected identity.</string>
+    <string name="workspace_absolute_path">Absolute folder path</string>
+    <string name="workspace_go">Go</string>
+    <string name="workspace_downloads">Downloads</string>
+    <string name="workspace_install_apk">Install APK</string>
+    <string name="workspace_open_with">Open with…</string>
+    <string name="workspace_run_script">Run script</string>
+    <string name="workspace_properties">File properties</string>
+    <string name="workspace_name">Name</string>
+    <string name="workspace_permission_octal">Permissions (octal)</string>
+    <string name="workspace_permission_limits">Unix permissions are unavailable on some storage volumes. Android and the selected identity may deny changes.</string>
+    <string name="workspace_property_values">Size: %1$d B\nModified: %2$s\nUID: %3$s · GID: %4$s</string>
+    <string name="workspace_preview_truncated">Preview is limited; additional content is not shown.</string>
+    <string name="workspace_empty_file">Nothing to show</string>
+    <string name="workspace_run_warning">Run this file as %1$s? Scripts can change anything this identity can access. Only run trusted scripts.\n%2$s</string>
+    <string name="workspace_script_exit">Exit code: %1$d</string>
+    <string name="workspace_install_permission">Allow installs from TingSU in Android settings, then tap the APK again. Android will still ask you to confirm.</string>
 </resources>

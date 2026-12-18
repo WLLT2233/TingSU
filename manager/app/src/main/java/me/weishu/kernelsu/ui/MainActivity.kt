@@ -105,6 +105,7 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 import me.weishu.kernelsu.ui.screen.appearance.AppBackground
 import me.weishu.kernelsu.ui.screen.appearance.FileWorkspaceScreen
 import me.weishu.kernelsu.ui.screen.home.BuiltinExtensionsScreen
+import me.weishu.kernelsu.ui.screen.home.HomeServiceMode
 import me.weishu.kernelsu.ui.screen.appearance.LocalTerminalScreen
 import me.weishu.kernelsu.ui.screen.appearance.rememberAppearanceTransition
 import me.weishu.kernelsu.ui.screen.appearance.interfaceAnimationsEnabled
@@ -409,6 +410,9 @@ fun MainScreen(
     val uiMode = LocalUiMode.current
     val isFullFeatured = Natives.isFullFeatured()
     val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
+    val serviceMode by homeViewModel.serviceMode.collectAsStateWithLifecycle()
+    val bridgeMode = serviceMode == HomeServiceMode.Bridge
+    val manageSu = isFullFeatured && !bridgeMode
     val isPreview = !isFullFeatured && homeState.isRootPreview
     val glassRailState = if (useNavigationRail && !landscape && uiStyle == UiStyle.Miuix) {
         rememberMiuixNavigationRailState()
@@ -427,7 +431,7 @@ fun MainScreen(
             else -> null
         }
     }
-    val destinations = mainPagerDestinations(isFullFeatured, isPreview)
+    val destinations = mainPagerDestinations(isFullFeatured, isPreview, bridgeMode)
     val pagerState = key(destinations) {
         rememberPagerState(initialPage = destinations.indexForSavedPage(initialPage), pageCount = { destinations.size })
     }
@@ -443,7 +447,7 @@ fun MainScreen(
     val userScrollEnabled = destinations.size > 1
 
     val enableNavigationBadge = LocalEnableNavigationBadge.current
-    val badgeEnabled = enableNavigationBadge && isFullFeatured
+    val badgeEnabled = enableNavigationBadge && manageSu
     val moduleUiState by moduleViewModel.uiState.collectAsStateWithLifecycle()
 
     val superUserViewModel = viewModel<SuperUserViewModel>()
@@ -453,8 +457,8 @@ fun MainScreen(
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(0)
 
-    LifecycleResumeEffect(isFullFeatured, moduleViewModel) {
-        if (isFullFeatured) {
+    LifecycleResumeEffect(manageSu, moduleViewModel) {
+        if (manageSu) {
             val state = moduleViewModel.uiState.value
             if (!state.hasLoaded && !state.isRefreshing) {
                 moduleViewModel.fetchModuleList()
@@ -463,8 +467,8 @@ fun MainScreen(
         onPauseOrDispose {}
     }
 
-    LaunchedEffect(isFullFeatured, superUserViewModel) {
-        if (isFullFeatured) {
+    LaunchedEffect(manageSu, superUserViewModel) {
+        if (manageSu) {
             val state = superUserViewModel.uiState.value
             if (!state.hasLoaded && !state.isRefreshing) {
                 superUserViewModel.initializePreferences()
@@ -585,6 +589,9 @@ fun MainScreen(
                                     bottomInnerPadding, isCurrentPage, moduleViewModel,
                                     preview = !isFullFeatured,
                                 )
+                            }
+                            BottomBarDestination.Files -> if (contentReady || isCurrentPage) {
+                                FileWorkspaceScreen(Route.FileWorkspace(), bottomInnerPadding, isCurrentPage, asTab = true)
                             }
                             BottomBarDestination.Setting -> if (contentReady || isCurrentPage) SettingPager(navController, bottomInnerPadding, isCurrentPage)
                         }

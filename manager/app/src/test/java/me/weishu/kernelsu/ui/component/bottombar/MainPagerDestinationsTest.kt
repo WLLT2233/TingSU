@@ -5,10 +5,10 @@ import org.junit.Test
 
 class MainPagerDestinationsTest {
     @Test
-    fun restrictedModeShowsOnlyHomeAndSettings() {
+    fun restrictedModeKeepsFilesWithoutRoot() {
         val destinations = mainPagerDestinations(fullFeatured = false)
-        assertEquals(listOf(BottomBarDestination.Home, BottomBarDestination.Setting), destinations)
-        assertEquals(1, destinations.indexForSavedPage(BottomBarDestination.Setting.ordinal))
+        assertEquals(listOf(BottomBarDestination.Home, BottomBarDestination.Files, BottomBarDestination.Setting), destinations)
+        assertEquals(2, destinations.indexForSavedPage(BottomBarDestination.Setting.ordinal))
         assertEquals(0, destinations.indexForSavedPage(BottomBarDestination.SuperUser.ordinal))
         assertEquals(0, destinations.indexForSavedPage(BottomBarDestination.Module.ordinal))
     }
@@ -16,8 +16,17 @@ class MainPagerDestinationsTest {
     @Test
     fun previewExposesBothManagementTabsAndPreservesSavedSelection() {
         val destinations = mainPagerDestinations(fullFeatured = false, preview = true)
-        assertEquals(BottomBarDestination.entries, destinations)
+        assertEquals(listOf(BottomBarDestination.Home, BottomBarDestination.SuperUser, BottomBarDestination.Module,
+            BottomBarDestination.Files, BottomBarDestination.Setting), destinations)
         assertEquals(BottomBarDestination.Module.ordinal, destinations.indexForSavedPage(BottomBarDestination.Module.ordinal))
+    }
+
+    @Test
+    fun shizukuHidesSuTabsEvenWithRootOrPreview() {
+        assertEquals(
+            mainPagerDestinations(fullFeatured = false),
+            mainPagerDestinations(fullFeatured = true, preview = true, bridgeMode = true),
+        )
     }
 
     @Test

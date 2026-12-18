@@ -49,10 +49,11 @@ private enum class ValueType { Text, Bool, Int, Float, TextSet }
 private val imageKeys = setOf("home_background", "home_background_landscape", "home_status_background", "home_title_image")
 private val appearanceTypes = buildMap {
     putAll(imageKeys.associateWith { ValueType.Text })
-    for (key in listOf("home_layout_style", "home_custom_order", "landscape_nav_position", "stickers"))
+    for (key in listOf("home_layout_style", "home_custom_order", "home_freeform_portrait", "home_freeform_landscape",
+        "landscape_nav_position", "stickers"))
         put(key, ValueType.Text)
     for (key in listOf("home_display_items", "custom_icons")) put(key, ValueType.TextSet)
-    for (key in listOf("complete_status", "home_compact", "home_custom_two_columns", "home_title_image_enabled",
+    for (key in listOf("complete_status", "home_compact", "home_title_image_enabled",
         "startup_animation", "interface_animation", "landscape_top_navigation"))
         put(key, ValueType.Bool)
     for (key in listOf("home_background_strength", "wallpaper_blur", "wallpaper_brightness", "wallpaper_contrast",

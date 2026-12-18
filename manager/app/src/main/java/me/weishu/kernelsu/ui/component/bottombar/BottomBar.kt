@@ -102,9 +102,19 @@ fun rememberMainPagerState(
     }
 }
 
-internal fun mainPagerDestinations(fullFeatured: Boolean, preview: Boolean = false): List<BottomBarDestination> =
-    if (fullFeatured || preview) BottomBarDestination.entries
-    else listOf(BottomBarDestination.Home, BottomBarDestination.Setting)
+internal fun mainPagerDestinations(
+    fullFeatured: Boolean,
+    preview: Boolean = false,
+    bridgeMode: Boolean = false,
+): List<BottomBarDestination> = buildList {
+    add(BottomBarDestination.Home)
+    if (!bridgeMode && (fullFeatured || preview)) {
+        add(BottomBarDestination.SuperUser)
+        add(BottomBarDestination.Module)
+    }
+    add(BottomBarDestination.Files)
+    add(BottomBarDestination.Setting)
+}
 
 internal fun List<BottomBarDestination>.indexForSavedPage(page: Int): Int =
     indexOfFirst { it.ordinal == page }.coerceAtLeast(0)

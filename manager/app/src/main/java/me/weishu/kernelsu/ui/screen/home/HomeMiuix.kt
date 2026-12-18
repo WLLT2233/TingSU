@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.focus.focusRestorer
@@ -31,7 +31,7 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
-fun HomePagerMiuix(bottomInnerPadding: Dp, pageTitle: String, modeButton: @Composable () -> Unit, dashboard: @Composable () -> Unit) {
+fun HomePagerMiuix(bottomInnerPadding: Dp, pageTitle: String, modeButton: @Composable () -> Unit, dashboard: @Composable (Dp) -> Unit) {
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop(LocalEnableBlur.current)
     val landscape = isLandscapeWindow()
@@ -55,14 +55,15 @@ fun HomePagerMiuix(bottomInnerPadding: Dp, pageTitle: String, modeButton: @Compo
         popupHost = {},
         contentWindowInsets = miuixPageHorizontalInsets(),
     ) { innerPadding ->
-        Box(Modifier.fillMaxSize().then(if (backdrop == null) Modifier else Modifier.layerBackdrop(backdrop))) {
+        BoxWithConstraints(Modifier.fillMaxSize().then(if (backdrop == null) Modifier else Modifier.layerBackdrop(backdrop))) {
+            val viewportHeight = maxHeight - innerPadding.calculateTopPadding() - innerPadding.calculateBottomPadding()
             LazyColumn(
                 modifier = Modifier.fillMaxSize().focusRestorer().scrollEndHaptic().overScrollTopAppBar(scrollBehavior)
                     .nestedScroll(scrollBehavior.nestedScrollConnection).padding(horizontal = 12.dp),
                 contentPadding = innerPadding,
                 overscrollEffect = null,
             ) {
-                item { dashboard() }
+                item { dashboard(viewportHeight) }
                 item { Spacer(Modifier.height(bottomInnerPadding + 12.dp)) }
             }
         }

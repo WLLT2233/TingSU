@@ -6,6 +6,7 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,11 +34,13 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,6 +61,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -67,11 +76,16 @@ import me.weishu.kernelsu.files.WorkspaceEntry
 import me.weishu.kernelsu.files.WorkspaceStorage
 import me.weishu.kernelsu.files.WorkspaceVolume
 import me.weishu.kernelsu.files.workspaceParent
+import me.weishu.kernelsu.files.workspaceAbsolutePath
+import me.weishu.kernelsu.files.WorkspaceFileType
+import me.weishu.kernelsu.files.workspaceFileType
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
 import rikka.shizuku.Shizuku
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
+
+internal enum class FileWorkspaceAction { Open, OpenWith, Queue, Properties, Rename, NewFolder, Run }
 
 @Composable
 internal fun WorkspaceBrowser(
@@ -81,7 +95,11 @@ internal fun WorkspaceBrowser(
     queued: Int,
     onQueue: () -> Unit,
     staging: Boolean,
-    onFile: (String, Boolean) -> Unit,
+    bottomPadding: Dp,
+    current: Boolean,
+    asTab: Boolean,
+    refreshFiles: Int,
+    onFile: (String, FileWorkspaceAction) -> Unit,
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -90,7 +108,7 @@ internal fun WorkspaceBrowser(
     var revision by rememberSaveable { mutableIntStateOf(0) }
     val shared = storage.sharedRoot
     var left by rememberSaveable { mutableStateOf(shared) }
-    var right by rememberSaveable { mutableStateOf(if (backend == WorkspaceBackend.Shared) shared else "/") }
+    var right by rememberSaveable { mutableStateOf(shared) }
     var activeRight by rememberSaveable { mutableStateOf(false) }
     val volumes = remember(storage, revision) { storage.sharedVolumes() }
     fun boundary(path: String) = if (backend != WorkspaceBackend.Shared) "/" else {
@@ -103,9 +121,11 @@ internal fun WorkspaceBrowser(
     val ink = fileWorkspaceInk()
     val panel = appBackgroundColor()
 
-    LifecycleResumeEffect(Unit) {
-        revision++
-        onPauseOrDispose { }
+    if (current) {
+        LifecycleResumeEffect(Unit) {
+            revision++
+            onPauseOrDispose { }
+        }
     }
     DisposableEffect(Unit) {
         val permission = Shizuku.OnRequestPermissionResultListener { code, _ ->
@@ -122,7 +142,7 @@ internal fun WorkspaceBrowser(
             Shizuku.removeBinderDeadListener(disconnected)
         }
     }
-    BackHandler(parent != null && !staging) {
+    BackHandler(current && parent != null && !staging) {
         if (activeRight) right = parent.orEmpty() else left = parent.orEmpty()
     }
 
@@ -136,12 +156,17 @@ internal fun WorkspaceBrowser(
         }
         Unit
     }
-    Column(Modifier.fillMaxSize().background(panel).safeDrawingPadding().padding(horizontal = 8.dp)) {
+    val insets = if (asTab) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+        else Modifier.safeDrawingPadding()
+    Column(Modifier.fillMaxSize().background(panel).then(insets).padding(start = 8.dp, end = 8.dp, bottom = bottomPadding)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            AppearanceIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.appearance_back)) { navigator.pop() }
+            if (!asTab) AppearanceIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.appearance_back)) { navigator.pop() }
             Text(stringResource(R.string.file_workspace_title), Modifier.weight(1f), color = ink,
                 fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             AppearanceIconButton(Icons.Rounded.Refresh, stringResource(R.string.builtin_refresh)) { revision++ }
+            AppearanceIconButton(Icons.Rounded.CreateNewFolder, stringResource(R.string.file_picker_new_folder)) {
+                if (!staging) onFile(active, FileWorkspaceAction.NewFolder)
+            }
             AppearanceIconButton(Icons.Rounded.Archive, stringResource(R.string.workspace_queue_count, queued), onQueue)
         }
         Row(
@@ -173,9 +198,9 @@ internal fun WorkspaceBrowser(
                     }
                 }
             }
-            WorkspacePane(Modifier.weight(1f), storage, backend, left, boundary(left), !activeRight, revision, ink,
+            WorkspacePane(Modifier.weight(1f), storage, backend, left, boundary(left), !activeRight, revision + refreshFiles, ink,
                 locations, onFocus = { activeRight = false }, onPath = { left = it; activeRight = false }, grant = grant(backend), onFile = onFile)
-            WorkspacePane(Modifier.weight(1f), storage, backend, right, boundary(right), activeRight, revision, ink,
+            WorkspacePane(Modifier.weight(1f), storage, backend, right, boundary(right), activeRight, revision + refreshFiles, ink,
                 locations, onFocus = { activeRight = true }, onPath = { right = it; activeRight = true }, grant = grant(backend), onFile = onFile)
         }
     }
@@ -185,11 +210,14 @@ internal fun WorkspaceBrowser(
         confirmLabel = stringResource(R.string.close),
         onConfirm = { chooseAccess = false },
     ) {
+        AppearanceCopy(stringResource(R.string.workspace_access_explainer))
         WorkspaceBackend.entries.forEach { option ->
             AppearanceChoice(stringResource(option.label), onClick = {
                 if (backend != option) {
-                    left = shared
-                    right = if (option == WorkspaceBackend.Shared) shared else "/"
+                    if (option == WorkspaceBackend.Shared) {
+                        left = shared
+                        right = shared
+                    }
                     setBackend(option)
                 }
                 chooseAccess = false
@@ -221,11 +249,13 @@ private fun WorkspacePane(
     onFocus: () -> Unit,
     onPath: (String) -> Unit,
     grant: (() -> Unit)?,
-    onFile: (String, Boolean) -> Unit,
+    onFile: (String, FileWorkspaceAction) -> Unit,
 ) {
     val context = LocalContext.current
     var chosenFile by rememberSaveable(path, backend) { mutableStateOf<String?>(null) }
+    var chosenDirectory by rememberSaveable(path, backend) { mutableStateOf(false) }
     var chooseLocation by rememberSaveable { mutableStateOf(false) }
+    var address by rememberSaveable { mutableStateOf(path) }
     val result by key(path, backend, revision) {
         produceState<Result<List<WorkspaceEntry>>?>(null) {
             value = try {
@@ -249,7 +279,7 @@ private fun WorkspacePane(
                 .padding(start = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(path, Modifier.weight(1f).clickable { onFocus(); chooseLocation = true }.padding(vertical = 6.dp),
+            Text(path, Modifier.weight(1f).clickable { onFocus(); address = path; chooseLocation = true }.padding(vertical = 6.dp),
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                 color = ink, fontSize = 11.sp, lineHeight = 14.sp)
             AppearanceIconButton(Icons.Rounded.ArrowUpward, stringResource(R.string.workspace_parent)) {
@@ -277,11 +307,18 @@ private fun WorkspacePane(
                     items(entries, key = { it.name }) { item ->
                         val zip = item.name.endsWith(".zip", ignoreCase = true)
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable {
-                                onFocus()
-                                val target = File(path, item.name).absolutePath
-                                if (item.directory) onPath(target) else chosenFile = target
-                            }.padding(horizontal = 8.dp, vertical = 6.dp),
+                            Modifier.fillMaxWidth().heightIn(min = 46.dp).combinedClickable(
+                                onClick = {
+                                    onFocus()
+                                    val target = File(path, item.name).absolutePath
+                                    if (item.directory) onPath(target) else onFile(target, FileWorkspaceAction.Open)
+                                },
+                                onLongClick = {
+                                    onFocus()
+                                    chosenFile = File(path, item.name).absolutePath
+                                    chosenDirectory = item.directory
+                                },
+                            ).padding(horizontal = 8.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp),
                         ) {
@@ -295,10 +332,18 @@ private fun WorkspacePane(
             }
         }
     }
+    val target = workspaceAbsolutePath(address)
     if (chooseLocation) AppearanceDialog(
-        stringResource(R.string.workspace_locations), { chooseLocation = false }, stringResource(R.string.close),
-        { chooseLocation = false },
+        stringResource(R.string.workspace_locations), { chooseLocation = false }, stringResource(R.string.workspace_go),
+        { target?.let { chooseLocation = false; onPath(it) } },
+        cancelLabel = stringResource(android.R.string.cancel), confirmEnabled = target != null,
     ) {
+        OutlinedTextField(address, { address = it }, label = { Text(stringResource(R.string.workspace_absolute_path)) },
+            modifier = Modifier.fillMaxWidth(), singleLine = true)
+        AppearanceChoice(stringResource(R.string.workspace_downloads), onClick = {
+            chooseLocation = false
+            onPath(File(storage.sharedRoot, "Download").absolutePath)
+        })
         locations.forEach { location ->
             AppearanceChoice(location.title, summary = location.path, onClick = {
                 chooseLocation = false
@@ -307,11 +352,18 @@ private fun WorkspacePane(
         }
     }
     chosenFile?.let { file ->
+        val type = workspaceFileType(file)
         AppearanceDialog(File(file).name, { chosenFile = null }, stringResource(R.string.close), { chosenFile = null }) {
-            AppearanceChoice(stringResource(R.string.workspace_open_file), onClick = { chosenFile = null; onFile(file, false) })
-            if (file.endsWith(".zip", ignoreCase = true)) {
-                AppearanceChoice(stringResource(R.string.file_workspace_add_zip), onClick = { chosenFile = null; onFile(file, true) })
+            fun select(action: FileWorkspaceAction) { chosenFile = null; onFile(file, action) }
+            if (!chosenDirectory) {
+                AppearanceChoice(stringResource(if (type == WorkspaceFileType.Apk) R.string.workspace_install_apk else R.string.workspace_open_file),
+                    onClick = { select(FileWorkspaceAction.Open) })
+                if (type != WorkspaceFileType.Apk) AppearanceChoice(stringResource(R.string.workspace_open_with), onClick = { select(FileWorkspaceAction.OpenWith) })
+                if (type == WorkspaceFileType.Zip) AppearanceChoice(stringResource(R.string.file_workspace_add_zip), onClick = { select(FileWorkspaceAction.Queue) })
+                if (type == WorkspaceFileType.Script) AppearanceChoice(stringResource(R.string.workspace_run_script), onClick = { select(FileWorkspaceAction.Run) })
             }
+            AppearanceChoice(stringResource(R.string.workspace_properties), onClick = { select(FileWorkspaceAction.Properties) })
+            AppearanceChoice(stringResource(R.string.file_picker_rename), onClick = { select(FileWorkspaceAction.Rename) })
         }
     }
 }

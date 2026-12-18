@@ -1,8 +1,9 @@
 package me.weishu.kernelsu.files
 
-import me.weishu.kernelsu.ui.screen.home.HomeServiceMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -11,9 +12,28 @@ import java.io.File
 class WorkspaceStorageTest {
     @get:Rule val temp = TemporaryFolder()
 
-    @Test fun backendFollowsHomeWithoutEscalatingBridgeModeToRoot() {
-        assertEquals(WorkspaceBackend.Root, WorkspaceBackend.preferred(HomeServiceMode.Su))
-        assertEquals(WorkspaceBackend.Bridge, WorkspaceBackend.preferred(HomeServiceMode.Bridge))
+    @Test fun normalizesAbsolutePathsAndRejectsInvalidInputs() {
+        assertEquals("/storage/Download/a b.sh", workspaceAbsolutePath("/storage/./Pictures/../Download//a b.sh"))
+        assertNull(workspaceAbsolutePath("relative.zip"))
+        assertFalse(workspaceValidName("../relative"))
+        assertFalse(workspaceValidMode("755;"))
+        assertTrue(workspaceValidMode("0644"))
+    }
+
+    @Test fun keepsPathAndModeAsSeparateArguments() {
+        val path = "/storage/quo'te;name.sh"
+        val args = WorkspaceOperation.Mode.command(path, "0755")
+        assertEquals(listOf("0755", path), args.takeLast(2))
+        assertFalse(args[2].contains(path))
+        assertEquals(WorkspaceFileType.Script, workspaceFileType(path))
+    }
+
+    @Test fun textPreviewIsBoundedAndReportsTruncation() {
+        val longer = ByteArray(WORKSPACE_TEXT_LIMIT + 1) { 'a'.code.toByte() }
+        val text = readWorkspaceText(longer.inputStream())
+        assertEquals(WORKSPACE_TEXT_LIMIT, text.content.length)
+        assertTrue(text.truncated)
+        assertEquals(WorkspaceText("hello", false), readWorkspaceText("hello".byteInputStream()))
     }
 
     @Test fun parentCannotEscapeSharedDirectory() {

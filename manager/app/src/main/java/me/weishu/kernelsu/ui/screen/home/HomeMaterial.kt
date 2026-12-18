@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -24,7 +25,7 @@ import me.weishu.kernelsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopup
 
 @Composable
-fun HomePagerMaterial(bottomInnerPadding: Dp, pageTitle: String, modeButton: @Composable () -> Unit, dashboard: @Composable () -> Unit) {
+fun HomePagerMaterial(bottomInnerPadding: Dp, pageTitle: String, modeButton: @Composable () -> Unit, dashboard: @Composable (Dp) -> Unit) {
     val insets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     val landscape = isLandscapeWindow()
     ExpressiveScaffold(
@@ -38,12 +39,12 @@ fun HomePagerMaterial(bottomInnerPadding: Dp, pageTitle: String, modeButton: @Co
         },
         contentWindowInsets = insets,
     ) { innerPadding ->
-        Column(
-            Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)
-                .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-        ) {
-            dashboard()
-            Spacer(Modifier.height(bottomInnerPadding + 12.dp))
+        BoxWithConstraints(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
+            val viewportHeight = maxHeight
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+                dashboard(viewportHeight)
+                Spacer(Modifier.height(bottomInnerPadding + 12.dp))
+            }
         }
     }
 }

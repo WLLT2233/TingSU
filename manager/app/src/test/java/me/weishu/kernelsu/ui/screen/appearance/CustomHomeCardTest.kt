@@ -14,9 +14,10 @@ class CustomHomeCardTest {
             CustomHomeCard.restore("Files,old,System,Files"))
     }
 
-    @Test fun movesTheStatusCardAndRestoresItsNewPosition() {
-        val order = CustomHomeCard.defaults.moveCard(CustomHomeCard.Status, CustomHomeCard.System)
-        assertEquals(listOf(CustomHomeCard.Title, CustomHomeCard.Counts, CustomHomeCard.System, CustomHomeCard.Status), order)
-        assertEquals(order, CustomHomeCard.restore(order.joinToString(",") { it.name }))
+    @Test fun bringingStatusToFrontPreservesItsPositionAndPersistsLayerOrder() {
+        val frames = initialHomeFrames(CustomHomeCard.defaults, false)
+        val order = frames.raiseHomeWidget(CustomHomeCard.Status)
+        assertEquals(frames[1], order.last())
+        assertEquals(order, decodeHomeFrames(order.encodeHomeFrames()))
     }
 }

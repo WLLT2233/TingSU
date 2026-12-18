@@ -19,13 +19,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import me.weishu.kernelsu.R
-import me.weishu.kernelsu.ui.screen.home.HomeServiceMode
 import me.weishu.kernelsu.ui.util.withNewRootShell
 import rikka.shizuku.Shizuku
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
+import java.util.zip.ZipFile
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -36,14 +36,7 @@ private const val MAX_DIRECTORY_ENTRIES = 16_384
 internal enum class WorkspaceBackend(val label: Int) {
     Shared(R.string.workspace_access_shared),
     Root(R.string.workspace_access_root),
-    Bridge(R.string.home_shizuku);
-
-    companion object {
-        fun preferred(mode: HomeServiceMode) = when (mode) {
-            HomeServiceMode.Su -> Root
-            HomeServiceMode.Bridge -> Bridge
-        }
-    }
+    Bridge(R.string.home_shizuku),
 }
 
 internal data class WorkspaceEntry(val name: String, val directory: Boolean)
@@ -96,7 +89,20 @@ internal class WorkspaceStorage(private val context: Context) {
         return file
     }
 
-    suspend fun list(backend: WorkspaceBackend, path: String): List<WorkspaceEntry> = when (backend) {
+    private fun sharedCandidate(path: String): File? = try { sharedFile(path) } catch (_: IOException) { null }
+
+    suspend fun list(backend: WorkspaceBackend, path: String): List<WorkspaceEntry> {
+        if (backend != WorkspaceBackend.Shared) {
+            withContext(Dispatchers.IO) {
+                sharedCandidate(path)?.let { file ->
+                    try { listWorkspaceDirectory(file) } catch (_: IOException) { null }
+                }
+            }?.let { return it }
+        }
+        return listWith(backend, path)
+    }
+
+    private suspend fun listWith(backend: WorkspaceBackend, path: String): List<WorkspaceEntry> = when (backend) {
         WorkspaceBackend.Shared -> withContext(Dispatchers.IO) { listWorkspaceDirectory(sharedFile(path)) }
         WorkspaceBackend.Root -> withContext(Dispatchers.IO) {
             withNewRootShell(globalMnt = true) {
@@ -116,26 +122,85 @@ internal class WorkspaceStorage(private val context: Context) {
         }
     }
 
-    suspend fun stage(backend: WorkspaceBackend, path: String): Uri = when (backend) {
+    private suspend fun <T> read(backend: WorkspaceBackend, path: String, reader: (InputStream) -> T): T {
+        if (backend != WorkspaceBackend.Shared) {
+            val fromShared = withContext(Dispatchers.IO) {
+                val file = sharedCandidate(path)?.takeIf { it.isFile } ?: return@withContext null
+                val stream = try { file.inputStream() } catch (_: IOException) { return@withContext null }
+                stream.use(reader)
+            }
+            if (fromShared != null) return fromShared
+        }
+        return readWith(backend, path, reader)
+    }
+
+    private suspend fun <T> readWith(backend: WorkspaceBackend, path: String, reader: (InputStream) -> T): T = when (backend) {
         WorkspaceBackend.Shared -> withContext(Dispatchers.IO) {
             val file = sharedFile(path)
             check(file.isFile) { "Not a regular file" }
-            file.inputStream().use { cache(it, File(path).name) }
+            file.inputStream().use(reader)
         }
         WorkspaceBackend.Root -> withContext(Dispatchers.IO) {
             withNewRootShell(globalMnt = true) {
                 if (!isRoot) throw WorkspaceAccessError(R.string.workspace_no_root)
                 val file = SuFile(path).apply { shell = this@withNewRootShell }
                 check(file.isFile) { "Not a regular file" }
-                SuFileInputStream.open(file).use { cache(it, File(path).name) }
+                SuFileInputStream.open(file).use(reader)
             }
         }
         WorkspaceBackend.Bridge -> useBridge { service ->
-            ParcelFileDescriptor.AutoCloseInputStream(service.openFile(path)).use { cache(it, File(path).name) }
+            ParcelFileDescriptor.AutoCloseInputStream(service.openFile(path)).use(reader)
         }
     }
 
-    private fun cache(input: InputStream, name: String): Uri {
+    suspend fun stage(backend: WorkspaceBackend, path: String): Uri = read(backend, path) {
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", cache(it, File(path).name))
+    }
+
+    suspend fun previewText(backend: WorkspaceBackend, path: String): WorkspaceText = read(backend, path, ::readWorkspaceText)
+
+    suspend fun previewZip(backend: WorkspaceBackend, path: String): List<WorkspaceZipEntry> = read(backend, path) {
+        val local = cache(it, "preview.zip")
+        try {
+            ZipFile(local).use { zip ->
+                zip.entries().asSequence().take(2_001).map { entry ->
+                    WorkspaceZipEntry(entry.name, entry.isDirectory, entry.size)
+                }.toList()
+            }
+        } finally {
+            local.delete()
+            local.parentFile?.delete()
+        }
+    }
+
+    suspend fun operate(backend: WorkspaceBackend, operation: WorkspaceOperation, path: String, value: String = ""): WorkspaceCommandResult {
+        return when (backend) {
+            WorkspaceBackend.Shared -> withContext(Dispatchers.IO) {
+                val target = sharedFile(path)
+                val commandPath = if (operation == WorkspaceOperation.Rename || operation == WorkspaceOperation.Mode) {
+                    val parent = sharedFile(File(path).parent ?: throw IOException("Cannot change storage root"))
+                    File(parent, File(path).name).path
+                } else target.path
+                val command = operation.command(commandPath, value)
+                runWorkspaceCommand(command)
+            }
+            WorkspaceBackend.Bridge -> useBridge { service ->
+                val reply = service.operate(operation.name, path, value)
+                WorkspaceCommandResult(reply.getInt("code"), reply.getString("output").orEmpty())
+            }
+            WorkspaceBackend.Root -> withContext(Dispatchers.IO) {
+                val command = operation.command(path, value)
+                withNewRootShell(globalMnt = true) {
+                    if (!isRoot) throw WorkspaceAccessError(R.string.workspace_no_root)
+                    val result = newJob().add(command.joinToString(" ", transform = ::workspaceShellQuote) + " 2>&1 </dev/null")
+                        .to(ArrayList(), null).exec()
+                    WorkspaceCommandResult(result.code, result.out.joinToString("\n").take(32_768))
+                }
+            }
+        }
+    }
+
+    private fun cache(input: InputStream, name: String): File {
         val staging = File(context.cacheDir, "workspace")
         val expiry = System.currentTimeMillis() - 86_400_000L
         staging.listFiles()?.filter { it.lastModified() < expiry }?.forEach { it.deleteRecursively() }
@@ -154,7 +219,7 @@ internal class WorkspaceStorage(private val context: Context) {
                     output.write(buffer, 0, read)
                 }
             }
-            return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            return file
         } catch (e: Exception) {
             file.delete()
             folder.delete()
@@ -169,7 +234,7 @@ internal class WorkspaceStorage(private val context: Context) {
     private suspend fun <T> withBridgeOnMain(block: (IWorkspaceFiles) -> T): T {
         checkBridgePermission()
         val args = Shizuku.UserServiceArgs(ComponentName(context, ShizukuWorkspaceService::class.java))
-            .processNameSuffix("workspace").tag("workspace-files").daemon(false)
+            .processNameSuffix("workspace").tag("workspace-files-v2").daemon(false)
         var connection: ServiceConnection? = null
         return try {
             val service = withTimeoutOrNull(8_000) {

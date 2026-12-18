@@ -61,10 +61,9 @@ internal class AppearancePreferences private constructor(
         private set
     var homeLayout by mutableStateOf(HomeLayout.fromToken(initial.getString("home_layout_style", null)))
         private set
-    var customHomeCards by mutableStateOf(CustomHomeCard.restore(initial.getString("home_custom_order", null)))
-        private set
-    var customHomeColumns by mutableStateOf(initial.getBoolean("home_custom_two_columns", true))
-        private set
+    private var legacyHomeCards by mutableStateOf(CustomHomeCard.restore(initial.getString("home_custom_order", null)))
+    private var portraitHomeFrames by mutableStateOf(decodeHomeFrames(initial.getString("home_freeform_portrait", null)))
+    private var landscapeHomeFrames by mutableStateOf(decodeHomeFrames(initial.getString("home_freeform_landscape", null)))
     var statusBackground by mutableStateOf(initial.getString("home_status_background", null)?.takeIf(::isAppearanceImageName))
         private set
     var statusBackgroundDim by mutableStateOf(initial.getFloat("home_status_background_dim", 0.45f).finiteIn(0.25f, 0.85f, 0.45f))
@@ -213,14 +212,12 @@ internal class AppearancePreferences private constructor(
         prefs.edit().putString("home_layout_style", layout.token).apply()
     }
 
-    fun updateCustomHomeCards(cards: List<CustomHomeCard>) {
-        customHomeCards = cards.distinct()
-        prefs.edit().putString("home_custom_order", customHomeCards.joinToString(",") { it.name }).apply()
-    }
+    fun homeFrames(wide: Boolean): List<HomeWidgetFrame> =
+        (if (wide) landscapeHomeFrames else portraitHomeFrames) ?: initialHomeFrames(legacyHomeCards, wide)
 
-    fun updateCustomHomeColumns(enabled: Boolean) {
-        customHomeColumns = enabled
-        prefs.edit().putBoolean("home_custom_two_columns", enabled).apply()
+    fun updateHomeFrames(wide: Boolean, frames: List<HomeWidgetFrame>) {
+        if (wide) landscapeHomeFrames = frames else portraitHomeFrames = frames
+        prefs.edit().putString(if (wide) "home_freeform_landscape" else "home_freeform_portrait", frames.encodeHomeFrames()).apply()
     }
 
     fun updateStatusBackground(filename: String?) {
@@ -250,11 +247,13 @@ internal class AppearancePreferences private constructor(
         hideNotices = false
         compactHome = false
         homeLayout = HomeLayout.TingSu
-        customHomeCards = CustomHomeCard.defaults
-        customHomeColumns = true
+        legacyHomeCards = CustomHomeCard.defaults
+        portraitHomeFrames = null
+        landscapeHomeFrames = null
         prefs.edit().remove("complete_status").remove("home_display_items")
             .remove("hide_notices").remove("home_compact").remove("home_layout_style")
-            .remove("home_custom_order").remove("home_custom_two_columns").apply()
+            .remove("home_custom_order").remove("home_custom_two_columns")
+            .remove("home_freeform_portrait").remove("home_freeform_landscape").apply()
     }
 
     fun updateHideNotices(value: Boolean) {

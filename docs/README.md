@@ -18,9 +18,9 @@ TingSu is an Android root solution based on [KernelSU](https://github.com/tiann/
 
 1. **Root and module management:** Manage superuser access, app profiles, modules, and metamodules. Review module ZIPs in a queue before batch installation.
 2. **Three Manager interfaces:** Choose Miuix, COUI, or Material, with landscape navigation, a two-column module list on wide screens, and a live appearance preview.
-3. **Appearance and theme library:** Choose Edit layout on a custom home or in its preview, then long-press and drag cards. The new layout is saved when you drop a card. Customize wallpaper and fonts, and save, switch, or share `.tingsutheme` packs. Modules can declare a card background with `banner=assets/cover.webp` in `module.prop`.
+3. **Appearance and theme library:** Choose from six home presets or a freeform layout. Open Edit layout from Home or its preview, drag widgets anywhere, and use the selected widget's bottom-right handle to resize it. There is no grid snapping or persistent editor frame. Portrait and landscape are saved separately. Customize wallpaper, fonts, and `.tingsutheme` packs.
 4. **Built-in extensions:** Enable NyaZygisk and Sui as needed, or use TingBridge to provide a Shizuku API to compatible apps.
-5. **Dual-pane file browser:** Navigate two directories independently without the system picker. Access defaults to the active SU or Shizuku mode; All files access is also available for shared storage. Review module ZIPs opened or shared with the Manager before installing them.
+5. **Dual-pane file browser:** Files is a permanent tab and does not require root. Browse two directories independently or enter a path directly. Shared storage is the default; opt into Root or Shizuku where available. Preview TXT, SH, and ZIP entries, view properties, change permissions, or explicitly confirm script execution and APK installation.
 
 ## Compatibility
 

@@ -1,5 +1,8 @@
 package me.weishu.kernelsu.ui.component.bottombar
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Folder
+
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -152,7 +155,8 @@ enum class BottomBarDestination(
     Home(R.string.home, MiuixIcons.Symbol.HomeScreen.toImageVector()),
     SuperUser(R.string.superuser, MiuixIcons.Symbol.PrivacySecurity.toImageVector()),
     Module(R.string.module, MiuixIcons.Symbol.OuterScreenApps.toImageVector(weight = SymbolWeights.Max)),
-    Setting(R.string.settings, MiuixIcons.Symbol.AppSettings.toImageVector())
+    Setting(R.string.settings, MiuixIcons.Symbol.AppSettings.toImageVector()),
+    Files(R.string.workspace_nav_files, Icons.Rounded.Folder),
 }
 
 @Composable

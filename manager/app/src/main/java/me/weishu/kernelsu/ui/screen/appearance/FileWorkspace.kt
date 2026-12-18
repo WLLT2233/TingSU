@@ -1,6 +1,8 @@
 package me.weishu.kernelsu.ui.screen.appearance
 
 import android.net.Uri
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.core.net.toUri
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +47,11 @@ import me.weishu.kernelsu.ui.component.ImportFileType
 import me.weishu.kernelsu.files.WorkspaceAccessError
 import me.weishu.kernelsu.files.WorkspaceBackend
 import me.weishu.kernelsu.files.WorkspaceStorage
-import me.weishu.kernelsu.ui.screen.home.HomeServiceMode
+import me.weishu.kernelsu.files.WorkspaceFileType
+import me.weishu.kernelsu.files.WorkspaceOperation
+import me.weishu.kernelsu.files.parseWorkspaceProperties
+import me.weishu.kernelsu.files.workspaceFileType
+import java.io.File
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.MAX_INCOMING_FILES
 import me.weishu.kernelsu.ui.navigation3.Route
@@ -63,7 +70,12 @@ internal fun fileWorkspaceInk() = when (LocalUiStyle.current) {
 private data class WorkspaceFile(val uri: Uri, val name: String, val moduleCandidate: Boolean)
 
 @Composable
-internal fun FileWorkspaceScreen(route: Route.FileWorkspace) {
+internal fun FileWorkspaceScreen(
+    route: Route.FileWorkspace,
+    bottomPadding: Dp = 0.dp,
+    current: Boolean = true,
+    asTab: Boolean = false,
+) {
     val navigator = LocalNavigator.current
     val context = LocalContext.current
     var sources by rememberSaveable(route.incoming) { mutableStateOf(ArrayList(route.incoming)) }
@@ -75,9 +87,9 @@ internal fun FileWorkspaceScreen(route: Route.FileWorkspace) {
     var showQueue by rememberSaveable(route.incoming) { mutableStateOf(route.incoming.isNotEmpty()) }
     val scope = rememberCoroutineScope()
     val storage = remember(context) { WorkspaceStorage(context) }
-    var backend by rememberSaveable {
-        mutableStateOf(WorkspaceBackend.preferred(HomeServiceMode.read(context)))
-    }
+    var backend by rememberSaveable { mutableStateOf(WorkspaceBackend.Shared) }
+    var refreshFiles by remember { mutableStateOf(0) }
+    var tool by remember { mutableStateOf<WorkspaceTool?>(null) }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
     val files by produceState<List<WorkspaceFile>?>(null, sources) {
         value = null
@@ -108,8 +120,24 @@ internal fun FileWorkspaceScreen(route: Route.FileWorkspace) {
         checking = false
         pending = arrayListOf()
         if (blocked != null) error = blocked
-        else if (batch.isNotEmpty() && navigator.current() == route) {
+        else if (batch.isNotEmpty() && (navigator.current() == route || (asTab && current && navigator.current() == Route.Main))) {
             navigator.push(Route.Flash(FlashIt.FlashModules(batch)))
+        }
+    }
+    fun perform(action: suspend () -> Unit) {
+        if (staging) return
+        staging = true
+        scope.launch {
+            try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                stageError = if (e is WorkspaceAccessError) context.getString(e.label)
+                    else e.localizedMessage ?: context.getString(R.string.file_workspace_unreadable)
+            } finally {
+                staging = false
+            }
         }
     }
     WorkspaceBrowser(
@@ -119,40 +147,82 @@ internal fun FileWorkspaceScreen(route: Route.FileWorkspace) {
         queued = sources.size,
         onQueue = { showQueue = true },
         staging = staging,
-        onFile = { path, addToQueue ->
-            if (!staging) {
-                staging = true
-                scope.launch {
-                    try {
-                        if (addToQueue && sources.size >= MAX_INCOMING_FILES) {
-                            throw WorkspaceAccessError(R.string.workspace_queue_full)
+        bottomPadding = bottomPadding,
+        current = current,
+        asTab = asTab,
+        refreshFiles = refreshFiles,
+        onFile = { path, action ->
+            if (!staging) when (action) {
+                FileWorkspaceAction.Rename, FileWorkspaceAction.NewFolder, FileWorkspaceAction.Run ->
+                    tool = WorkspaceTool.Change(path, backend, action)
+                else -> perform {
+                    when (action) {
+                        FileWorkspaceAction.Properties -> {
+                            val result = storage.operate(backend, WorkspaceOperation.Properties, path)
+                            tool = WorkspaceTool.Properties(path, backend, parseWorkspaceProperties(result.requireSuccess()))
                         }
-                        val uri = storage.stage(backend, path)
-                        if (addToQueue) {
-                            val key = uri.toString()
+                        FileWorkspaceAction.Queue -> {
+                            if (sources.size >= MAX_INCOMING_FILES) {
+                                throw WorkspaceAccessError(R.string.workspace_queue_full)
+                            }
+                            val key = storage.stage(backend, path).toString()
                             sources = ArrayList(sources + key)
                             selected = ArrayList(selected + key)
                             showQueue = true
-                        } else {
-                            val mime = android.webkit.MimeTypeMap.getSingleton()
-                                .getMimeTypeFromExtension(java.io.File(path).extension.lowercase()) ?: "application/octet-stream"
-                            val open = android.content.Intent(android.content.Intent.ACTION_VIEW)
-                                .setDataAndType(uri, mime).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            context.startActivity(android.content.Intent.createChooser(open, null))
                         }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        stageError = if (e is WorkspaceAccessError) context.getString(e.label)
-                            else e.localizedMessage ?: context.getString(R.string.file_workspace_unreadable)
-                    } finally {
-                        staging = false
+                        FileWorkspaceAction.Open, FileWorkspaceAction.OpenWith -> {
+                            val type = workspaceFileType(path)
+                            when {
+                                type == WorkspaceFileType.Apk -> {
+                                    if (!context.packageManager.canRequestPackageInstalls()) {
+                                        tool = WorkspaceTool.InstallPermission(path)
+                                    } else {
+                                        val uri = storage.stage(backend, path)
+                                        context.startActivity(Intent(Intent.ACTION_VIEW)
+                                            .setDataAndType(uri, "application/vnd.android.package-archive")
+                                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                                    }
+                                }
+                                action == FileWorkspaceAction.Open && (type == WorkspaceFileType.Text || type == WorkspaceFileType.Script) ->
+                                    tool = WorkspaceTool.Text(path, storage.previewText(backend, path))
+                                action == FileWorkspaceAction.Open && type == WorkspaceFileType.Zip ->
+                                    tool = WorkspaceTool.Zip(path, storage.previewZip(backend, path))
+                                else -> {
+                                    val uri = storage.stage(backend, path)
+                                    val mime = when (type) {
+                                        WorkspaceFileType.Text, WorkspaceFileType.Script -> "text/plain"
+                                        WorkspaceFileType.Zip -> "application/zip"
+                                        else -> android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(File(path).extension.lowercase()) ?: "*/*"
+                                    }
+                                    val open = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    context.startActivity(Intent.createChooser(open, null))
+                                }
+                            }
+                        }
                     }
                 }
             }
         },
     )
-    if (showQueue && pendingFiles.isEmpty()) AppearanceDialog(
+    if (current) tool?.let { entry ->
+        WorkspaceToolDialog(entry, dismiss = { tool = null }, installPermission = {
+            tool = null
+            perform { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())) }
+        }, change = { path, identity, operation, value ->
+            tool = null
+            perform {
+                val result = storage.operate(identity, operation, path, value)
+                if (operation == WorkspaceOperation.Script) {
+                    tool = WorkspaceTool.Output(path, result)
+                } else {
+                    result.requireSuccess()
+                }
+                refreshFiles++
+            }
+        })
+    }
+    if (current && showQueue && pendingFiles.isEmpty()) AppearanceDialog(
         title = stringResource(R.string.workspace_module_queue),
         onDismiss = { showQueue = false },
         confirmLabel = stringResource(R.string.close),
@@ -188,7 +258,7 @@ internal fun FileWorkspaceScreen(route: Route.FileWorkspace) {
             enabled = selectedModules.isNotEmpty() && !checking,
         )
     }
-    stageError?.let { message ->
+    if (current) stageError?.let { message ->
         AppearanceDialog(
             title = stringResource(R.string.workspace_file_error),
             onDismiss = { stageError = null },
@@ -196,7 +266,7 @@ internal fun FileWorkspaceScreen(route: Route.FileWorkspace) {
             onConfirm = { stageError = null },
         ) { AppearanceCopy(message) }
     }
-    if (pendingFiles.isNotEmpty() && !checking) AppearanceDialog(
+    if (current && pendingFiles.isNotEmpty() && !checking) AppearanceDialog(
         title = stringResource(R.string.file_workspace_install_selected, pendingFiles.size),
         onDismiss = { pending = arrayListOf() },
         confirmLabel = stringResource(R.string.confirm),

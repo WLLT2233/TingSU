@@ -49,4 +49,22 @@
     <string name="workspace_grant">去授权</string>
     <string name="workspace_open_file">打开文件</string>
     <string name="workspace_locations">存储位置</string>
+    <string name="workspace_nav_files">文件</string>
+    <string name="workspace_access_explainer">共享存储优先使用「所有文件访问」。Root 和 Shizuku 扩展访问范围；修改文件使用所选身份。</string>
+    <string name="workspace_absolute_path">文件夹绝对路径</string>
+    <string name="workspace_go">前往</string>
+    <string name="workspace_downloads">下载目录</string>
+    <string name="workspace_install_apk">安装 APK</string>
+    <string name="workspace_open_with">用其他应用打开…</string>
+    <string name="workspace_run_script">执行脚本</string>
+    <string name="workspace_properties">文件属性</string>
+    <string name="workspace_name">名称</string>
+    <string name="workspace_permission_octal">权限（八进制）</string>
+    <string name="workspace_permission_limits">部分存储卷不支持 Unix 权限；Android 或当前访问身份也可能禁止修改。</string>
+    <string name="workspace_property_values">大小：%1$d B\n修改时间：%2$s\n所有者：%3$s · 所属组：%4$s</string>
+    <string name="workspace_preview_truncated">预览有大小限制，其余内容未显示。</string>
+    <string name="workspace_empty_file">没有可显示的内容</string>
+    <string name="workspace_run_warning">以 %1$s 身份执行？脚本可修改此身份能访问的数据。请只执行你信任的脚本。\n%2$s</string>
+    <string name="workspace_script_exit">退出码：%1$d</string>
+    <string name="workspace_install_permission">请在 Android 设置中允许 TingSU 安装未知应用，然后再点一次 APK。安装仍由 Android 确认。</string>
 </resources>
