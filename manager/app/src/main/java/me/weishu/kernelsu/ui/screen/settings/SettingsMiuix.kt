@@ -26,7 +26,6 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearancePanel
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceToggle
 import me.weishu.kernelsu.ui.screen.appearance.CouiChoicePreference
 import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
-import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import me.weishu.kernelsu.ui.screen.appearance.CouiPage
 import me.weishu.kernelsu.ui.screen.appearance.couiPageScroll
 import me.weishu.kernelsu.ui.component.KsuIsValid
@@ -45,7 +44,6 @@ import me.weishu.kernelsu.ui.util.shouldShowSplitPane
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import me.weishu.kernelsu.ui.screen.appearance.appPageColor
 import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
 import me.weishu.kernelsu.ui.screen.appearance.wallpaperGlassTopAlpha
@@ -159,6 +157,16 @@ fun SettingPagerMiuix(
                                 onClick = actions.onOpenProfileTemplate
                             )
                         }
+                    }
+
+                    AppearancePanel(
+                        modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
+                    ) {
+                        SettingsNavigation(
+                            title = stringResource(R.string.builtin_title),
+                            summary = stringResource(R.string.settings_builtin_extensions_summary),
+                            onClick = actions.onOpenBuiltinExtensions,
+                        )
                     }
 
                     KsuIsValid {
@@ -292,16 +300,6 @@ fun SettingPagerMiuix(
                                 onCheckedChange = actions.onSetAutoJailbreak
                             )
                         }
-                    }
-
-                    val extensions = stringResource(R.string.settings_kernel_extensions)
-                    if (isCoui) PreferenceCategory(title = extensions) else SmallTitle(text = extensions)
-                    AppearancePanel(Modifier.fillMaxWidth()) {
-                        SettingsNavigation(
-                            title = stringResource(R.string.builtin_title),
-                            summary = stringResource(R.string.settings_kernel_extensions_summary),
-                            onClick = actions.onOpenBuiltinExtensions,
-                        )
                     }
 
                     if (uiState.isLkmMode) {

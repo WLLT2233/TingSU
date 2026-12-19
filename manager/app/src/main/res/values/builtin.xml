@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="builtin_title">Built-in extensions</string>
-    <string name="settings_kernel_extensions">Kernel extensions</string>
-    <string name="settings_kernel_extensions_summary">Manage built-in NyaZygisk and Sui</string>
+    <string name="settings_builtin_extensions_summary">Manage built-in NyaZygisk and Sui</string>
     <string name="builtin_zygisk">Built-in Zygisk</string>
     <string name="builtin_sui">Built-in Sui</string>
     <string name="builtin_working">Working…</string>

@@ -189,6 +189,19 @@ fun SettingPagerMaterial(
                 )
             }
 
+            SegmentedColumn(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                content = listOf({
+                    SegmentedListItem(
+                        onClick = actions.onOpenBuiltinExtensions,
+                        leadingContent = { Icon(Icons.Filled.Extension, contentDescription = null) },
+                        headlineContent = { Text(stringResource(R.string.builtin_title)) },
+                        supportingContent = { Text(stringResource(R.string.settings_builtin_extensions_summary)) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    )
+                }),
+            )
+
             KsuIsValid {
                 val suCompatModeItems = listOf(
                     stringResource(id = R.string.settings_mode_enable_by_default),
@@ -343,19 +356,6 @@ fun SettingPagerMaterial(
                     )
                 )
             }
-
-            SegmentedColumn(
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
-                title = stringResource(R.string.settings_kernel_extensions),
-                content = listOf({
-                    SegmentedListItem(
-                        onClick = actions.onOpenBuiltinExtensions,
-                        leadingContent = { Icon(Icons.Filled.Extension, contentDescription = null) },
-                        headlineContent = { Text(stringResource(R.string.builtin_title)) },
-                        supportingContent = { Text(stringResource(R.string.settings_kernel_extensions_summary)) },
-                    )
-                }),
-            )
 
             if (uiState.isLkmMode) {
                 SegmentedColumn(
