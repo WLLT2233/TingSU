@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_permissions_child_files">Apply to all child files</string>
+    <string name="workspace_permissions_child_folders">Apply to all child folders</string>
+    <string name="workspace_change_modified">Change modification time</string>
+    <string name="workspace_modified_now">Current time</string>
+    <string name="workspace_account_search">Search by name or ID</string>
+    <string name="workspace_account_numeric_hint">Enter an exact numeric ID to use an account not listed.</string>
+    <string name="workspace_open_zip">Browse archive</string>
+    <string name="workspace_open_image">View image</string>
+    <string name="workspace_open_external">Open in another app</string>
+    <string name="workspace_apk_info">APK information</string>
+    <string name="workspace_apk_invalid">Cannot read a signed APK from this file.</string>
+    <string name="workspace_apk_install_failed">Android could not install this APK.</string>
+    <string name="workspace_install_with_root">Install with Root</string>
+    <string name="workspace_install_with_system">Use Android installer</string>
+    <string name="workspace_apk_sdk">Minimum API %1$d · Target API %2$d</string>
+    <string name="workspace_install_root_notice">Install this APK in the current Android user profile? Android still checks its signature and version.</string>
+    <string name="workspace_apk_installed">Installed %1$s</string>
+    <string name="workspace_undo">Undo</string>
+    <string name="workspace_redo">Redo</string>
+    <string name="workspace_editor_limit">This section exceeds the editor size limit.</string>
+    <string name="workspace_editor_cursor">Line %1$d · Column %2$d</string>
+    <string name="workspace_editor_discard">Discard unsaved changes?</string>
+    <string name="workspace_jump">Jump to path</string>
+    <string name="workspace_deselect_visible">Deselect visible items</string>
+    <string name="workspace_terminal_here">Terminal here</string>
+    <string name="workspace_terminal_here_notice">Open a shell as %1$s in this folder?\n%2$s</string>
+    <string name="workspace_terminal_stdin_closed">Input closed</string>
+    <string name="workspace_terminal_end_input">End input</string>
+    <string name="workspace_editor_page">Section %1$d / %2$d</string>
+    <string name="workspace_editor_page_dirty">Save or undo the current section before switching sections.</string>
+    <string name="workspace_editor_binary">Not valid UTF-8 text. This section is read-only.</string>
+    <string name="workspace_editor_saved">Saved · previous file kept as %1$s</string>
+    <string name="workspace_editor_changed">The file changed on disk. Reopen it before saving.</string>
+</resources>

@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.Locale
+import java.time.Instant
 
 internal const val WORKSPACE_TEXT_LIMIT = 128 * 1024
 private const val COMMAND_OUTPUT_LIMIT = 32 * 1024
@@ -43,23 +44,51 @@ internal fun workspaceModeArgument(value: String): String {
 
 internal fun workspaceBatchPaths(paths: List<String>): List<String> {
     require(paths.all { it != "/" && it == workspaceAbsolutePath(it) })
-    val unique = paths.distinct()
-    return unique.filter { path -> unique.none { parent -> path.startsWith("$parent/") } }
+    val unique = paths.toSet()
+    return unique.filter { path ->
+        var end = path.lastIndexOf('/')
+        while (end > 0 && path.substring(0, end) !in unique) end = path.lastIndexOf('/', end - 1)
+        end == 0
+    }
 }
 
 internal enum class WorkspaceOperation {
-    Properties, Mode, Ownership, Rename, NewFile, NewFolder, Delete, DeleteSummary, Copy, Move,
-    Compress, Extract, Script, Checksum;
+    Properties, Mode, Ownership, Modified, Rename, NewFile, NewFolder, Delete, DeleteSummary, Copy, Move,
+    Compress, Extract, Checksum, EditTemporary, EditCommit;
 
     fun command(path: String, value: String): List<String> {
         require(path == workspaceAbsolutePath(path)) { "Invalid absolute path" }
         return when (this) {
             Properties -> listOf("/system/bin/stat", "-c", "%a|%u|%g|%s|%Y|%F", path)
             Mode -> {
-                val mode = workspaceModeArgument(value)
+                val mode = workspaceModeArgument(value.substringBefore(':'))
+                val apply = when (value.substringAfter(':', "")) {
+                    "" -> ""
+                    "f" -> "-type f"
+                    "d" -> "-type d"
+                    "fd" -> "\\( -type f -o -type d \\)"
+                    else -> error("Invalid recursion scope")
+                }
+                require(apply.isEmpty() || path != "/") { "Cannot recursively change the filesystem root" }
+                val checkChild = """
+                    mode=$1; device=$2; shift 2; failed=0
+                    for child do
+                        [ ! -L "${'$'}child" ] || continue
+                        childdev=$(/system/bin/stat -c %d "${'$'}child") || { failed=1; continue; }
+                        [ "${'$'}childdev" = "${'$'}device" ] || continue
+                        /system/bin/chmod "${'$'}mode" "${'$'}child" || { failed=1; continue; }
+                        actual=$(/system/bin/stat -c %a "${'$'}child") || { failed=1; continue; }
+                        [ "$((0${'$'}actual))" -eq "$((mode))" ] || { printf 'Mode unchanged: %s\n' "${'$'}child" >&2; failed=1; }
+                    done
+                    exit "${'$'}failed"
+                """.trimIndent()
+                val children = if (apply.isEmpty()) "" else
+                    "[ -d \"$2\" ] || exit 1; device=$(/system/bin/stat -c %d \"$2\") || exit; " +
+                        "/system/bin/find \"$2\" -xdev -mindepth 1 -depth $apply -exec /system/bin/sh -c " +
+                        workspaceShellQuote(checkChild) + " chmod-child \"$1\" \"\$device\" {} + || exit 1; "
                 listOf("/system/bin/sh", "-c",
                     "[ ! -L \"$2\" ] || { echo 'Cannot change permissions on a symbolic link' >&2; exit 1; }; " +
-                        "/system/bin/chmod \"$1\" \"$2\" || exit; " +
+                        children + "/system/bin/chmod \"$1\" \"$2\" || exit; " +
                         "actual=$(/system/bin/stat -c %a \"$2\") || exit; " +
                         "[ \"\$((0\$actual))\" -eq \"\$(($1))\" ] || " +
                         "{ printf 'Requested %s, but storage kept %s. This filesystem may fix Unix permissions.\\n' \"$1\" \"\$actual\" >&2; exit 1; }",
@@ -68,6 +97,12 @@ internal enum class WorkspaceOperation {
             Ownership -> {
                 require(workspaceValidOwnership(value)) { "Invalid UID or GID" }
                 listOf("/system/bin/chown", "-h", value, path)
+            }
+            Modified -> {
+                val seconds = requireNotNull(value.toLongOrNull()?.takeIf { it in 0..253402300799L }) { "Invalid modification time" }
+                listOf("/system/bin/sh", "-c",
+                    "/system/bin/touch -c -h -m -d \"$2\" -- \"$1\" && [ \"$(/system/bin/stat -c %Y \"$1\")\" = \"$3\" ]",
+                    "modified", path, Instant.ofEpochSecond(seconds).toString(), seconds.toString())
             }
             Rename -> {
                 require(workspaceValidName(value)) { "Invalid name" }
@@ -84,10 +119,13 @@ internal enum class WorkspaceOperation {
             }
             Delete -> {
                 require(path != "/") { "Cannot delete the filesystem root" }
-                listOf("/system/bin/rm", "-r", "--", path)
+                listOf("/system/bin/sh", "-c",
+                    "/system/bin/find \"$1\" -xdev -depth -delete || exit; " +
+                        "[ ! -e \"$1\" ] && [ ! -L \"$1\" ] || { echo 'Could not delete the full selection' >&2; exit 1; }",
+                    "delete", path)
             }
             DeleteSummary -> listOf("/system/bin/sh", "-c",
-                "set -o pipefail; /system/bin/find \"$1\" -exec /system/bin/stat -c '%f %s' {} + | " +
+                "set -o pipefail; /system/bin/find \"$1\" -xdev -exec /system/bin/stat -c '%f %s' {} + | " +
                     "{ b=0 f=0 d=0; while read -r mode size; do case \"\$mode\" in " +
                     "4*) d=\$((d+1));; 8*) f=\$((f+1)); b=\$((b+size));; *) f=\$((f+1));; esac; done; " +
                     "printf '%s %s %s\\n' \"\$b\" \"\$f\" \"\$d\"; }",
@@ -105,18 +143,11 @@ internal enum class WorkspaceOperation {
                     "transfer", path, value, File(path).name)
             }
             Compress, Extract -> error("ZIP operations must use the workspace archive reader")
-            Script -> {
-                require(workspaceFileType(path) == WorkspaceFileType.Script) { "Select a .sh script" }
-                require(value.isEmpty() || value == "busybox")
-                val shell = if (value == "busybox") "/data/adb/ksu/bin/busybox sh" else "/system/bin/sh"
-                val checkInterpreter = if (value == "busybox") {
-                    "[ -x /data/adb/ksu/bin/busybox ] || { echo 'TingSU BusyBox is not installed' >&2; exit 127; }; "
-                } else ""
-                listOf("/system/bin/sh", "-c",
-                    "[ -f \"$1\" ] && [ -r \"$1\" ] || { echo 'Cannot read this script with the selected identity' >&2; exit 1; }; " +
-                        "cd \"$2\" || exit; " + checkInterpreter + "exec /system/bin/toybox timeout -k 2 120 $shell \"$1\"",
-                    "script", path, path.substringBeforeLast('/').ifEmpty { "/" })
+            EditTemporary -> {
+                require(value.matches(Regex("\\.tingsu-edit-[0-9a-f]{32}")))
+                listOf("/system/bin/sh", "-c", "umask 077; exec /system/bin/mkdir -- \"$1\"", "editor-temp", File(path, value).path)
             }
+            EditCommit -> workspaceTextCommitCommand(path, value)
             Checksum -> listOf("/system/bin/sh", "-c", "if command -v sha256sum >/dev/null 2>&1; then sha256sum \"$1\"; else toybox sha256sum \"$1\"; fi", "sha256sum", path)
         }
     }
@@ -163,6 +194,12 @@ internal fun workspaceValidOwnership(value: String): Boolean =
     value.split(':').let { ids -> ids.size == 2 && ids.all { it.isNotEmpty() && it.all { c -> c in '0'..'9' } && it.toIntOrNull() != null } }
 
 internal data class WorkspaceDeleteSummary(val bytes: Long, val files: Int, val directories: Int)
+
+internal fun parseWorkspaceDeleteSummary(output: String): WorkspaceDeleteSummary {
+    val (bytes, files, directories) = output.trim().split(' ').takeIf { it.size == 3 }
+        ?: throw IOException("Cannot count files")
+    return WorkspaceDeleteSummary(bytes.toLong(), files.toInt(), directories.toInt())
+}
 
 internal data class WorkspaceDirectorySummary(
     val files: Int,

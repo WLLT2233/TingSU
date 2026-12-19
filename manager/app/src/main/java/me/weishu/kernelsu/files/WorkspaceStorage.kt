@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Binder
 import android.os.Environment
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
@@ -17,6 +18,7 @@ import com.topjohnwu.superuser.io.SuFile
 import com.topjohnwu.superuser.io.SuFileInputStream
 import com.topjohnwu.superuser.io.SuFileOutputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,6 +31,8 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.DigestOutputStream
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipFile
 import kotlin.coroutines.resume
@@ -171,11 +175,11 @@ internal class WorkspaceStorage(private val context: Context) {
         )
     }
 
-    suspend fun deleteSummary(backend: WorkspaceBackend, path: String): WorkspaceDeleteSummary {
-        val fields = operate(backend, WorkspaceOperation.DeleteSummary, path).requireSuccess().trim().split(' ')
-        if (fields.size != 3) throw IOException("Cannot count files")
-        return WorkspaceDeleteSummary(fields[0].toLong(), fields[1].toInt(), fields[2].toInt())
-    }
+    suspend fun deleteSummary(backend: WorkspaceBackend, paths: List<String>): WorkspaceDeleteSummary =
+        workspaceBatchPaths(paths).fold(WorkspaceDeleteSummary(0, 0, 0)) { totals, path ->
+            val item = parseWorkspaceDeleteSummary(operate(backend, WorkspaceOperation.DeleteSummary, path).requireSuccess())
+            WorkspaceDeleteSummary(totals.bytes + item.bytes, totals.files + item.files, totals.directories + item.directories)
+        }
 
     private suspend fun listWith(backend: WorkspaceBackend, path: String): List<WorkspaceEntry> = when (backend) {
         WorkspaceBackend.Shared -> withContext(Dispatchers.IO) { listWorkspaceDirectory(sharedFile(path)) }
@@ -231,11 +235,22 @@ internal class WorkspaceStorage(private val context: Context) {
         }
     }
 
-    suspend fun stage(backend: WorkspaceBackend, path: String): Uri = read(backend, path) {
-        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", cache(it, File(path).name))
-    }
+    suspend fun stageFile(backend: WorkspaceBackend, path: String): File = read(backend, path) { cache(it, File(path).name) }
 
-    suspend fun previewText(backend: WorkspaceBackend, path: String): WorkspaceText = read(backend, path, ::readWorkspaceText)
+    suspend fun stage(backend: WorkspaceBackend, path: String): Uri =
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", stageFile(backend, path))
+
+    suspend fun editText(backend: WorkspaceBackend, path: String): WorkspaceTextDocument =
+        readWith(backend, path) { stream ->
+            val snapshot = cache(stream, "editor")
+            try {
+                indexWorkspaceText(snapshot)
+            } catch (e: Exception) {
+                snapshot.delete()
+                snapshot.parentFile?.delete()
+                throw e
+            }
+        }
 
     suspend fun previewImage(backend: WorkspaceBackend, path: String): Bitmap {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -275,8 +290,8 @@ internal class WorkspaceStorage(private val context: Context) {
                 val file = File(path)
                 val commandPath = when (operation) {
                     WorkspaceOperation.Rename, WorkspaceOperation.Mode, WorkspaceOperation.Delete,
-                    WorkspaceOperation.DeleteSummary, WorkspaceOperation.Properties, WorkspaceOperation.Ownership,
-                    WorkspaceOperation.Copy, WorkspaceOperation.Move -> {
+                    WorkspaceOperation.DeleteSummary, WorkspaceOperation.Properties, WorkspaceOperation.Ownership, WorkspaceOperation.Modified,
+                    WorkspaceOperation.Copy, WorkspaceOperation.Move, WorkspaceOperation.EditCommit -> {
                         val parent = file.parentFile
                         if (operation == WorkspaceOperation.Properties &&
                             (path == sharedRoot || sharedVolumes().any { it.path == path })) {
@@ -312,6 +327,61 @@ internal class WorkspaceStorage(private val context: Context) {
     internal suspend fun readArchiveFile(backend: WorkspaceBackend, path: String, reader: (InputStream) -> Unit) =
         read(backend, path, reader)
 
+    suspend fun <T> withScript(backend: WorkspaceBackend, path: String, arguments: List<String>, busybox: Boolean, shell: Boolean,
+        block: suspend (WorkspaceScriptSession) -> T): T = withContext(Dispatchers.IO) {
+        require(!busybox || backend == WorkspaceBackend.Root)
+        fun command(target: String) = if (shell) workspaceInteractiveCommand(target) else
+            workspaceScriptCommand(target, arguments, busybox)
+        suspend fun useScript(session: WorkspaceScriptSession, setup: (WorkspaceScriptSession) -> Unit = {}): T = try {
+            setup(session)
+            block(session)
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) { session.stop() }
+        }
+
+        when (backend) {
+            WorkspaceBackend.Shared -> {
+                useScript(LocalWorkspaceScriptSession(ProcessBuilder(command(sharedFile(path).path)).redirectErrorStream(true).start()))
+            }
+            WorkspaceBackend.Root -> {
+                val command = command(path)
+                val ksud = File(context.applicationInfo.nativeLibraryDir, "libksud.so").path
+                val process = ProcessBuilder(ksud, "debug", "su", "-g").redirectErrorStream(true).start()
+                useScript(LocalWorkspaceScriptSession(process)) { session ->
+                    session.input.write(workspaceRootScriptBootstrap(command).toByteArray(Charsets.UTF_8))
+                    session.input.flush()
+                }
+            }
+            WorkspaceBackend.Bridge -> withContext(Dispatchers.Main.immediate) {
+                withBridgeOnMain { service ->
+                    val stdin = ParcelFileDescriptor.createPipe()
+                    try {
+                        val stdout = ParcelFileDescriptor.createPipe()
+                        try {
+                            val remote = service.startScript(path, arguments.toTypedArray(), shell, stdin[0], stdout[1], Binder())
+                            stdin[0].close()
+                            stdout[1].close()
+                            useScript(object : WorkspaceScriptSession {
+                                override val input = ParcelFileDescriptor.AutoCloseOutputStream(stdin[1])
+                                override val output = ParcelFileDescriptor.AutoCloseInputStream(stdout[0])
+                                override fun waitFor() = remote.awaitExit()
+                                override fun stop() {
+                                    runCatching { input.close() }
+                                    runCatching { output.close() }
+                                    runCatching { remote.stop() }
+                                }
+                            })
+                        } finally {
+                            stdout.forEach { runCatching { it.close() } }
+                        }
+                    } finally {
+                        stdin.forEach { runCatching { it.close() } }
+                    }
+                }
+            }
+        }
+    }
+
     internal suspend fun writeFile(
         backend: WorkspaceBackend, path: String, create: Boolean, writer: (OutputStream) -> Unit,
     ) {
@@ -337,10 +407,26 @@ internal class WorkspaceStorage(private val context: Context) {
         }
     }
 
-    suspend fun saveText(backend: WorkspaceBackend, path: String, value: String) {
-        val content = value.toByteArray(Charsets.UTF_8)
-        require(content.size <= WORKSPACE_TEXT_LIMIT) { "Text exceeds editor limit" }
-        writeFile(backend, path, create = false) { it.write(content) }
+    suspend fun saveText(backend: WorkspaceBackend, path: String, document: WorkspaceTextDocument, section: Int, value: String): String {
+        val parent = requireNotNull(File(path).parent)
+        val token = UUID.randomUUID().toString().replace("-", "")
+        val name = ".tingsu-edit-$token"
+        val temp = File(parent, name)
+        operate(backend, WorkspaceOperation.EditTemporary, parent, name).requireSuccess()
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            writeFile(backend, File(temp, "content").path, create = true) { output ->
+                document.writeReplacement(section, value, DigestOutputStream(output, digest))
+            }
+            val commit = operate(backend, WorkspaceOperation.EditCommit, path, "${document.digest}:${digest.digest().workspaceHex()}:$token")
+            if (commit.exitCode == 73) throw WorkspaceAccessError(R.string.workspace_editor_changed)
+            val alternate = commit.requireSuccess().lineSequence().lastOrNull { it.startsWith("backup=") } == "backup=1"
+            return workspaceBackupName(File(path).name, token, alternate)
+        } finally {
+            withContext(NonCancellable) {
+                runCatching { operate(backend, WorkspaceOperation.Delete, temp.path) }
+            }
+        }
     }
 
     private fun cache(input: InputStream, name: String): File {
@@ -371,13 +457,13 @@ internal class WorkspaceStorage(private val context: Context) {
     }
 
     private suspend fun <T> useBridge(block: (IWorkspaceFiles) -> T): T = bridgeOperation.withLock {
-        withContext(Dispatchers.Main.immediate) { withBridgeOnMain(block) }
+        withContext(Dispatchers.Main.immediate) { withBridgeOnMain { service -> withContext(Dispatchers.IO) { block(service) } } }
     }
 
-    private suspend fun <T> withBridgeOnMain(block: (IWorkspaceFiles) -> T): T {
+    private suspend fun <T> withBridgeOnMain(block: suspend (IWorkspaceFiles) -> T): T {
         checkBridgePermission()
         val args = Shizuku.UserServiceArgs(ComponentName(context, ShizukuWorkspaceService::class.java))
-            .processNameSuffix("workspace").tag("workspace-files-v3").daemon(false)
+            .processNameSuffix("workspace").tag("workspace-files-v5").daemon(false)
         var connection: ServiceConnection? = null
         return try {
             val service = withTimeoutOrNull(8_000) {

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_permissions_child_files">套用到所有子檔案</string>
+    <string name="workspace_permissions_child_folders">套用到所有子資料夾</string>
+    <string name="workspace_change_modified">修改時間</string>
+    <string name="workspace_modified_now">目前時間</string>
+    <string name="workspace_account_search">搜尋名稱或 ID</string>
+    <string name="workspace_account_numeric_hint">清單沒有時，可以輸入確切的數字 ID。</string>
+    <string name="workspace_open_zip">瀏覽壓縮檔</string>
+    <string name="workspace_open_image">檢視圖片</string>
+    <string name="workspace_open_external">用其他應用程式開啟</string>
+    <string name="workspace_apk_info">APK 資訊</string>
+    <string name="workspace_apk_invalid">無法讀取已簽署的 APK。</string>
+    <string name="workspace_apk_install_failed">Android 無法安裝此 APK。</string>
+    <string name="workspace_install_with_root">使用 Root 安裝</string>
+    <string name="workspace_install_with_system">使用系統安裝程式</string>
+    <string name="workspace_apk_sdk">最低 API %1$d · 目標 API %2$d</string>
+    <string name="workspace_install_root_notice">要為目前的 Android 使用者安裝此 APK 嗎？系統仍會檢查簽章與版本。</string>
+    <string name="workspace_apk_installed">已安裝 %1$s</string>
+    <string name="workspace_undo">復原</string>
+    <string name="workspace_redo">重做</string>
+    <string name="workspace_editor_limit">目前區段超過編輯大小限制。</string>
+    <string name="workspace_editor_cursor">第 %1$d 行 · 第 %2$d 欄</string>
+    <string name="workspace_editor_discard">捨棄未儲存的修改？</string>
+    <string name="workspace_jump">跳轉到路徑</string>
+    <string name="workspace_deselect_visible">取消選取可見項目</string>
+    <string name="workspace_terminal_here">在此開啟終端</string>
+    <string name="workspace_terminal_here_notice">以 %1$s 身分在此資料夾開啟終端？\n%2$s</string>
+    <string name="workspace_terminal_stdin_closed">輸入已關閉</string>
+    <string name="workspace_terminal_end_input">結束輸入</string>
+    <string name="workspace_editor_page">區段 %1$d / %2$d</string>
+    <string name="workspace_editor_page_dirty">切換區段前請先儲存或復原本段修改。</string>
+    <string name="workspace_editor_binary">不是有效的 UTF-8 文字，此段唯讀。</string>
+    <string name="workspace_editor_saved">已儲存 · 原檔備份為 %1$s</string>
+    <string name="workspace_editor_changed">磁碟上的檔案已變更，請重新開啟再儲存。</string>
+</resources>

@@ -36,6 +36,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -52,6 +55,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storage
@@ -62,6 +66,10 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -74,6 +82,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -101,6 +110,7 @@ import io.github.suqi8.coui.kmp.basic.Text as CouiText
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.files.WorkspaceAccessError
 import me.weishu.kernelsu.files.WorkspaceBackend
@@ -118,7 +128,6 @@ import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
 import me.weishu.kernelsu.ui.component.material.TonalCard
 import me.weishu.kernelsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
-import me.weishu.kernelsu.ui.navigation3.Route
 import rikka.shizuku.Shizuku
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
@@ -127,11 +136,10 @@ import java.io.File
 
 internal enum class FileWorkspaceAction {
     Open, OpenWith, Queue, Properties, Rename, NewFile, NewFolder, Run,
-    CopyToOther, MoveToOther, Delete, Compress, Extract, Share, Bookmark, Checksum, Select, Copy, Cut,
+    CopyToOther, MoveToOther, Delete, Compress, Extract, Share, Bookmark, Checksum, Select, Copy, Cut, Terminal,
 }
 
 private data class WorkspaceClipboard(val paths: List<String>, val operation: WorkspaceOperation)
-private const val MAX_SELECTION = 256
 
 private data class WorkspaceColors(val accent: Color, val muted: Color, val subtle: Color, val selection: Color)
 
@@ -171,10 +179,13 @@ internal fun WorkspaceBrowser(
     refreshFiles: Int,
     onFile: (String, FileWorkspaceAction) -> Unit,
     onTransfer: (String, WorkspaceOperation, String) -> Unit,
+    onDelete: (List<String>, (List<String>) -> Unit) -> Unit,
     onBatch: (List<String>, WorkspaceOperation, String, (List<String>) -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
     var chooseAccess by rememberSaveable { mutableStateOf(false) }
     var topMenu by rememberSaveable { mutableStateOf(false) }
     var showBookmarks by rememberSaveable { mutableStateOf(false) }
@@ -190,8 +201,8 @@ internal fun WorkspaceBrowser(
     var activeRight by rememberSaveable { mutableStateOf(false) }
     var selecting by remember(backend) { mutableStateOf(false) }
     var selection by remember(backend) { mutableStateOf(emptySet<String>()) }
+    var jumpPane by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var clipboard by remember(backend) { mutableStateOf<WorkspaceClipboard?>(null) }
-    var confirmDelete by remember(backend) { mutableStateOf(false) }
     var pasteTarget by remember(backend) { mutableStateOf<String?>(null) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     val volumes = remember(storage, revision) { storage.sharedVolumes() }
@@ -299,7 +310,7 @@ internal fun WorkspaceBrowser(
         if (staging) return
         selecting = true
         selection = if (paths.size == 1 && paths[0] in selection) selection - paths[0]
-            else (selection + paths).take(MAX_SELECTION).toSet()
+            else selection + paths
     }
     fun paneAction(path: String, action: FileWorkspaceAction, other: String) {
         if (staging) return
@@ -318,6 +329,9 @@ internal fun WorkspaceBrowser(
         else parent?.let { navigate(it, activeRight) }
     }
     val headerActions: @Composable RowScope.() -> Unit = {
+        AppearanceIconButton(Icons.Rounded.Menu, stringResource(R.string.workspace_locations)) {
+            if (!staging) scope.launch { drawer.open() }
+        }
         AppearanceIconButton(Icons.Rounded.Refresh, stringResource(R.string.builtin_refresh)) { revision++ }
         AppearanceIconButton(Icons.Rounded.MoreVert, stringResource(R.string.workspace_more)) { topMenu = true }
     }
@@ -332,7 +346,8 @@ internal fun WorkspaceBrowser(
                     Icon(Icons.Rounded.Storage, null, Modifier.size(16.dp), tint = ink)
                     WorkspaceTextLabel(stringResource(backend.label), color = ink, size = 13.sp)
                 }
-                WorkspaceTextLabel(active, Modifier.weight(1f).padding(horizontal = 8.dp),
+                WorkspaceTextLabel(active, Modifier.weight(1f).clickable(enabled = !staging, role = Role.Button,
+                    onClickLabel = stringResource(R.string.workspace_jump)) { jumpPane = activeRight }.padding(8.dp),
                     color = ink, size = 13.sp, maxLines = 2, emphasized = true)
                 if (staging) CircularProgressIndicator(Modifier.size(20.dp), color = colors.accent, strokeWidth = 2.dp)
                 else AppearanceAction(stringResource(R.string.workspace_queue_count, queued), onQueue)
@@ -353,7 +368,12 @@ internal fun WorkspaceBrowser(
                         Modifier.align(Alignment.CenterVertically).padding(horizontal = 6.dp))
                     AppearanceAction(stringResource(R.string.workspace_copy), { clip(selection.toList(), WorkspaceOperation.Copy) }, selection.isNotEmpty() && !staging)
                     AppearanceAction(stringResource(R.string.workspace_cut), { clip(selection.toList(), WorkspaceOperation.Move) }, selection.isNotEmpty() && !staging)
-                    AppearanceAction(stringResource(R.string.file_picker_delete), { confirmDelete = true }, selection.isNotEmpty() && !staging)
+                    AppearanceAction(stringResource(R.string.file_picker_delete), {
+                        onDelete(selection.toList()) { failed ->
+                            selection = failed.toSet()
+                            selecting = failed.isNotEmpty()
+                        }
+                    }, selection.isNotEmpty() && !staging)
                     AppearanceAction(stringResource(R.string.workspace_clear_selection), ::clearSelection, !staging)
                 }
             } else clipboard?.let { copied ->
@@ -363,11 +383,13 @@ internal fun WorkspaceBrowser(
                 }
             }
             Row(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp)) {
-                WorkspacePane(Modifier.weight(1f), storage, backend, left, boundary(left), !activeRight, revision + refreshFiles, ink, locations,
-                    { activeRight = false }, { navigate(it, false) }, selecting, selection, ::selectFiles, grant(backend)) { path, action -> paneAction(path, action, right) }
+                WorkspacePane(Modifier.weight(1f), storage, backend, left, boundary(left), !activeRight, revision + refreshFiles, ink,
+                    { activeRight = false }, { navigate(it, false) }, { jumpPane = false }, selecting, selection, ::selectFiles,
+                    { selection = if (it.all(selection::contains)) selection - it.toSet() else selection + it }, grant(backend)) { path, action -> paneAction(path, action, right) }
                 Box(Modifier.width(1.dp).fillMaxHeight().background(colors.subtle))
-                WorkspacePane(Modifier.weight(1f), storage, backend, right, boundary(right), activeRight, revision + refreshFiles, ink, locations,
-                    { activeRight = true }, { navigate(it, true) }, selecting, selection, ::selectFiles, grant(backend)) { path, action -> paneAction(path, action, left) }
+                WorkspacePane(Modifier.weight(1f), storage, backend, right, boundary(right), activeRight, revision + refreshFiles, ink,
+                    { activeRight = true }, { navigate(it, true) }, { jumpPane = true }, selecting, selection, ::selectFiles,
+                    { selection = if (it.all(selection::contains)) selection - it.toSet() else selection + it }, grant(backend)) { path, action -> paneAction(path, action, left) }
             }
             WorkspaceSurface(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
               Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -381,6 +403,11 @@ internal fun WorkspaceBrowser(
         }
     }
     val dialogs: @Composable () -> Unit = {
+    val pane = jumpPane
+    if (current && pane != null) WorkspaceJumpDialog(if (pane) right else left, { jumpPane = null }) {
+        jumpPane = null
+        navigate(it, pane)
+    }
     if (current && chooseAccess) AppearanceDialog(stringResource(R.string.workspace_access_title), { chooseAccess = false }, stringResource(R.string.close), { chooseAccess = false }) {
         AppearanceCopy(stringResource(R.string.workspace_access_explainer))
         WorkspaceBackend.entries.forEach { option ->
@@ -406,7 +433,7 @@ internal fun WorkspaceBrowser(
             AppearanceAction(stringResource(R.string.workspace_grant), { grant(WorkspaceBackend.Bridge)?.invoke() })
         }
         if (!asTab) AppearanceChoice(stringResource(R.string.appearance_back), onClick = { chooseAccess = false; navigator.pop() })
-        AppearanceChoice(stringResource(R.string.file_terminal), onClick = { chooseAccess = false; navigator.push(Route.Terminal) })
+        AppearanceChoice(stringResource(R.string.workspace_terminal_here), onClick = { chooseAccess = false; trigger(FileWorkspaceAction.Terminal, active) })
     }
     if (current && topMenu) AppearanceDialog(stringResource(R.string.workspace_more), { topMenu = false }, stringResource(R.string.close), { topMenu = false }) {
         if (backend == WorkspaceBackend.Shared) AppearanceChoice(stringResource(R.string.workspace_search), onClick = { topMenu = false; showSearch = true })
@@ -414,7 +441,7 @@ internal fun WorkspaceBrowser(
         AppearanceChoice(stringResource(R.string.workspace_bookmarks), summary = stringResource(R.string.workspace_bookmarks_summary), onClick = { topMenu = false; showBookmarks = true })
         AppearanceChoice(stringResource(R.string.workspace_refresh), onClick = { topMenu = false; revision++ })
         AppearanceChoice(stringResource(R.string.workspace_select_files), onClick = { topMenu = false; if (!staging) selecting = true })
-        AppearanceChoice(stringResource(R.string.file_terminal), onClick = { topMenu = false; navigator.push(Route.Terminal) })
+        AppearanceChoice(stringResource(R.string.workspace_terminal_here), onClick = { topMenu = false; trigger(FileWorkspaceAction.Terminal, active) })
     }
     if (current && showSearch && backend == WorkspaceBackend.Shared) {
         WorkspaceSearchDialog(storage, active, { showSearch = false }) { result ->
@@ -424,20 +451,6 @@ internal fun WorkspaceBrowser(
                 File(result.path).parent?.let { navigate(it, activeRight) }
                 trigger(FileWorkspaceAction.Open, result.path)
             }
-        }
-    }
-    if (current && confirmDelete) {
-        val paths = selection.toList()
-        AppearanceDialog(stringResource(R.string.file_picker_delete), { confirmDelete = false },
-            stringResource(R.string.confirm), {
-                confirmDelete = false
-                onBatch(paths, WorkspaceOperation.Delete, "") { failed ->
-                    selection = failed.toSet()
-                    selecting = failed.isNotEmpty()
-                }
-            }, cancelLabel = stringResource(android.R.string.cancel), confirmEnabled = paths.isNotEmpty() && !staging) {
-            AppearanceCopy(stringResource(R.string.workspace_batch_delete, paths.size))
-            AppearanceCopy(stringResource(R.string.workspace_delete_warning))
         }
     }
     if (current) pasteTarget?.let { target ->
@@ -475,9 +488,40 @@ internal fun WorkspaceBrowser(
     }
     if (current) actionError?.let { error -> AppearanceDialog(stringResource(R.string.workspace_file_error), { actionError = null }, stringResource(R.string.close), { actionError = null }) { AppearanceCopy(error) } }
     }
-    WorkspacePage(asTab, onBack = { navigator.pop() }, actions = headerActions, overlays = dialogs, content = browser)
+    ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = false, drawerContent = {
+        ModalDrawerSheet(drawerContainerColor = fileWorkspaceSurface(), drawerContentColor = ink) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
+                AppearanceCopy(stringResource(R.string.workspace_locations), title = true)
+                locations.forEach { location ->
+                    AppearanceChoice(location.title, summary = location.path, onClick = {
+                        navigate(location.path, activeRight)
+                        scope.launch { drawer.close() }
+                    })
+                }
+                AppearanceChoice(stringResource(R.string.workspace_terminal_here), onClick = {
+                    scope.launch { drawer.close(); trigger(FileWorkspaceAction.Terminal, active) }
+                })
+                AppearanceChoice(stringResource(R.string.workspace_access_title), onClick = {
+                    scope.launch { drawer.close(); chooseAccess = true }
+                })
+            }
+        }
+    }) {
+        WorkspacePage(asTab, onBack = { navigator.pop() }, actions = headerActions, overlays = dialogs, content = browser)
+    }
 }
 
+@Composable
+private fun WorkspaceJumpDialog(path: String, dismiss: () -> Unit, go: (String) -> Unit) {
+    val field = rememberTextFieldState(path, initialSelection = TextRange(0, path.length))
+    val focus = remember { FocusRequester() }
+    val target = workspaceAbsolutePath(field.text.toString())
+    AppearanceDialog(stringResource(R.string.workspace_jump), dismiss, stringResource(R.string.workspace_go),
+        { target?.let(go) }, cancelLabel = stringResource(android.R.string.cancel), confirmEnabled = target != null) {
+        WorkspaceField(field, stringResource(R.string.workspace_absolute_path), Modifier.focusRequester(focus))
+        LaunchedEffect(focus) { focus.requestFocus() }
+    }
+}
 @Composable
 private fun WorkspacePage(
     asTab: Boolean,
@@ -522,21 +566,18 @@ private fun WorkspacePage(
 @Composable
 private fun WorkspacePane(
     modifier: Modifier, storage: WorkspaceStorage, backend: WorkspaceBackend, path: String, boundary: String, active: Boolean, revision: Int, ink: Color,
-    locations: List<WorkspaceVolume>, onFocus: () -> Unit, onPath: (String) -> Unit,
-    selecting: Boolean, selection: Set<String>, onSelect: (List<String>) -> Unit,
+    onFocus: () -> Unit, onPath: (String) -> Unit, onJump: () -> Unit,
+    selecting: Boolean, selection: Set<String>, onSelect: (List<String>) -> Unit, onSelectShown: (List<String>) -> Unit,
     grant: (() -> Unit)?, onFile: (String, FileWorkspaceAction) -> Unit,
 ) {
     val context = LocalContext.current
     var chosenFile by rememberSaveable(path, backend) { mutableStateOf<String?>(null) }
     var chosenDirectory by rememberSaveable(path, backend) { mutableStateOf(false) }
     var toolsFor by rememberSaveable(path, backend) { mutableStateOf<String?>(null) }
-    var chooseLocation by rememberSaveable { mutableStateOf(false) }
-    var address by rememberSaveable { mutableStateOf(path) }
     var filter by rememberSaveable(path) { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(WorkspaceSort.Name) }
     var options by rememberSaveable { mutableStateOf(false) }
     var showHidden by rememberSaveable { mutableStateOf(true) }
-    LaunchedEffect(path) { address = path }
     val result by key(path, backend, revision) { produceState<Result<List<WorkspaceEntry>>?>(null) { value = try { Result.success(storage.list(backend, path)) } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) } } }
     val parent = workspaceParent(path, boundary)
     val colors = workspaceColors()
@@ -544,7 +585,7 @@ private fun WorkspacePane(
     Column(modifier.fillMaxHeight()) {
         Row(Modifier.fillMaxWidth().background(if (active) colors.selection else colors.subtle).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             WorkspaceTextLabel(path, Modifier.weight(1f).clickable(role = Role.Button) {
-                onFocus(); address = path; chooseLocation = true
+                onFocus(); onJump()
             }.padding(vertical = 6.dp), maxLines = 2, color = ink, size = 12.sp, emphasized = active)
             AppearanceIconButton(Icons.Rounded.MoreVert, stringResource(R.string.workspace_view_options)) {
                 onFocus()
@@ -571,10 +612,11 @@ private fun WorkspacePane(
                 }
                 LazyColumn(Modifier.fillMaxSize()) {
                     if (selecting && shown.isNotEmpty()) item {
-                        AppearanceAction(stringResource(R.string.workspace_select_visible), {
+                        val paths = remember(path, shown) { shown.map { File(path, it.name).absolutePath } }
+                        val allChecked = paths.all(selection::contains)
+                        AppearanceAction(stringResource(if (allChecked) R.string.workspace_deselect_visible else R.string.workspace_select_visible), {
                             onFocus()
-                            onSelect(shown.asSequence().map { File(path, it.name).absolutePath }
-                                .filterNot(selection::contains).take(MAX_SELECTION).toList())
+                            onSelectShown(paths)
                         })
                     }
                     if (parent != null) item {
@@ -616,12 +658,6 @@ private fun WorkspacePane(
                 }
             } } }
         }
-    }
-    val target = workspaceAbsolutePath(address)
-    if (chooseLocation) AppearanceDialog(stringResource(R.string.workspace_locations), { chooseLocation = false }, stringResource(R.string.workspace_go), { target?.let { chooseLocation = false; onPath(it) } }, cancelLabel = stringResource(android.R.string.cancel), confirmEnabled = target != null) {
-        WorkspaceField(address, { address = it }, stringResource(R.string.workspace_absolute_path))
-        AppearanceChoice(stringResource(R.string.workspace_downloads), onClick = { chooseLocation = false; onPath(File(storage.sharedRoot, "Download").absolutePath) })
-        locations.forEach { location -> AppearanceChoice(location.title, summary = location.path, onClick = { chooseLocation = false; onPath(location.path) }) }
     }
     if (options) AppearanceDialog(stringResource(R.string.workspace_view_options), { options = false }, stringResource(R.string.close), { options = false }) {
         WorkspaceField(filter, { filter = it }, stringResource(R.string.workspace_filter))
@@ -762,7 +798,7 @@ internal fun WorkspaceField(
     }
 }
 
-private fun formatWorkspaceBytes(value: Long): String = when {
+internal fun formatWorkspaceBytes(value: Long): String = when {
     value < 1024L -> "$value B"
     value < 1024L * 1024L -> "%.1f KB".format(value / 1024.0)
     value < 1024L * 1024L * 1024L -> "%.1f MB".format(value / (1024.0 * 1024.0))

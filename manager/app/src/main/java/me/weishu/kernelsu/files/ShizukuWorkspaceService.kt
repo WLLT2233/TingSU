@@ -3,11 +3,15 @@ package me.weishu.kernelsu.files
 import android.content.Context
 import android.os.Binder
 import android.os.Bundle
+import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
 import androidx.annotation.Keep
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 
 internal fun openWorkspaceOutput(path: String, create: Boolean): ParcelFileDescriptor {
     require(path == workspaceAbsolutePath(path))
@@ -58,6 +62,67 @@ class ShizukuWorkspaceService(context: Context) : IWorkspaceFiles.Stub() {
     override fun openOutput(path: String, create: Boolean): ParcelFileDescriptor {
         checkCaller()
         return openWorkspaceOutput(path, create)
+    }
+
+    override fun startScript(path: String, arguments: Array<String>, shell: Boolean, stdin: ParcelFileDescriptor,
+        stdout: ParcelFileDescriptor, owner: IBinder): IWorkspaceScript {
+        val source = ParcelFileDescriptor.AutoCloseInputStream(stdin)
+        val sink = ParcelFileDescriptor.AutoCloseOutputStream(stdout)
+        try {
+            checkCaller()
+            val command = if (shell) workspaceInteractiveCommand(path) else workspaceScriptCommand(path, arguments.toList(), busybox = false)
+            val script = LocalWorkspaceScriptSession(ProcessBuilder(command).redirectErrorStream(true).start())
+            val stopped = AtomicBoolean(false)
+            fun close() {
+                if (!stopped.compareAndSet(false, true)) return
+                script.stop()
+                runCatching { source.close() }
+                runCatching { sink.close() }
+            }
+            val death = IBinder.DeathRecipient { close() }
+            try {
+                owner.linkToDeath(death, 0)
+                thread(name = "workspace-script-input", isDaemon = true) {
+                    try {
+                        script.input.use { input ->
+                            source.use { pipe ->
+                                val buffer = ByteArray(4096)
+                                while (true) {
+                                    val count = pipe.read(buffer)
+                                    if (count < 0) break
+                                    input.write(buffer, 0, count)
+                                    input.flush()
+                                }
+                            }
+                        }
+                    } catch (_: IOException) { /* The session or pipe closed. */ }
+                }
+                thread(name = "workspace-script-output", isDaemon = true) {
+                    try {
+                        sink.use { script.output.use { output -> output.copyTo(it) } }
+                    } catch (_: IOException) { /* The manager stopped reading. */ }
+                }
+                return object : IWorkspaceScript.Stub() {
+                    override fun awaitExit(): Int {
+                        checkCaller()
+                        return script.waitFor()
+                    }
+
+                    override fun stop() {
+                        checkCaller()
+                        owner.unlinkToDeath(death, 0)
+                        close()
+                    }
+                }
+            } catch (e: Exception) {
+                close()
+                throw e
+            }
+        } catch (e: Exception) {
+            runCatching { source.close() }
+            runCatching { sink.close() }
+            throw e
+        }
     }
 
     override fun destroy() {

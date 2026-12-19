@@ -68,6 +68,13 @@ internal fun fileWorkspaceInk() = when (LocalUiStyle.current) {
     UiStyle.Material -> MaterialTheme.colorScheme.onSurface
 }
 
+@Composable
+internal fun fileWorkspaceSurface() = when (LocalUiStyle.current) {
+    UiStyle.Coui -> COUITheme.colorScheme.backgroundWithCard
+    UiStyle.Miuix -> MiuixTheme.colorScheme.surface
+    UiStyle.Material -> MaterialTheme.colorScheme.surface
+}
+
 private data class WorkspaceFile(val uri: Uri, val name: String, val moduleCandidate: Boolean)
 
 @Composable
@@ -85,12 +92,14 @@ internal fun FileWorkspaceScreen(
     var checking by remember { mutableStateOf(false) }
     var staging by remember { mutableStateOf(false) }
     var stageError by remember { mutableStateOf<String?>(null) }
+    var installedApk by remember { mutableStateOf<String?>(null) }
     var showQueue by rememberSaveable(route.incoming) { mutableStateOf(route.incoming.isNotEmpty()) }
     val scope = rememberCoroutineScope()
     val storage = remember(context) { WorkspaceStorage(context) }
     var backend by rememberSaveable { mutableStateOf(WorkspaceBackend.Shared) }
     var refreshFiles by remember { mutableStateOf(0) }
     var tool by remember { mutableStateOf<WorkspaceTool?>(null) }
+    var script by remember { mutableStateOf<WorkspaceScriptLaunch?>(null) }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
     val files by produceState<List<WorkspaceFile>?>(null, sources) {
         value = null
@@ -141,6 +150,54 @@ internal fun FileWorkspaceScreen(
             }
         }
     }
+    fun batch(identity: WorkspaceBackend, paths: List<String>, operation: WorkspaceOperation, target: String,
+        finished: (List<String>) -> Unit) = perform {
+        val roots = workspaceBatchPaths(paths)
+        val failed = mutableListOf<String>()
+        var firstError: String? = null
+        try {
+            for (path in roots) {
+                try {
+                    storage.operate(identity, operation, path, target).requireSuccess()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed += path
+                    if (firstError == null) firstError = if (e is WorkspaceAccessError) context.getString(e.label)
+                        else e.localizedMessage ?: context.getString(R.string.workspace_file_error)
+                }
+            }
+        } finally {
+            refreshFiles++
+        }
+        finished(failed)
+        firstError?.let { stageError = context.getString(R.string.workspace_batch_failed, roots.size - failed.size, failed.size, it) }
+    }
+
+    fun askDelete(paths: List<String>, finished: (List<String>) -> Unit) {
+        if (staging) return
+        val targets = workspaceBatchPaths(paths)
+        if (targets.isNotEmpty()) tool = WorkspaceTool.Delete(targets, backend, finished)
+    }
+
+    suspend fun inspectApk(path: String, identity: WorkspaceBackend): WorkspaceTool.Apk =
+        WorkspaceTool.Apk(readWorkspaceApk(context, storage.stageFile(identity, path)), identity)
+
+    suspend fun openText(path: String, identity: WorkspaceBackend): WorkspaceTool.Text =
+        WorkspaceTool.Text(path, identity, storage.editText(identity, path))
+
+    suspend fun openExternally(path: String, identity: WorkspaceBackend) {
+        val uri = storage.stage(identity, path)
+        val mime = when (workspaceFileType(path)) {
+            WorkspaceFileType.Apk -> "application/vnd.android.package-archive"
+            WorkspaceFileType.Text, WorkspaceFileType.Script -> "text/plain"
+            WorkspaceFileType.Zip -> "application/zip"
+            else -> android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(File(path).extension.lowercase()) ?: "*/*"
+        }
+        val open = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(open, null))
+    }
+
     WorkspaceBrowser(
         storage = storage,
         backend = backend,
@@ -157,7 +214,10 @@ internal fun FileWorkspaceScreen(
                 FileWorkspaceAction.Rename -> tool = WorkspaceTool.Change(path, backend, WorkspaceOperation.Rename)
                 FileWorkspaceAction.NewFile -> tool = WorkspaceTool.Change(path, backend, WorkspaceOperation.NewFile)
                 FileWorkspaceAction.NewFolder -> tool = WorkspaceTool.Change(path, backend, WorkspaceOperation.NewFolder)
-                FileWorkspaceAction.Run -> tool = WorkspaceTool.Change(path, backend, WorkspaceOperation.Script)
+                FileWorkspaceAction.Run -> tool = WorkspaceTool.Script(path, backend)
+                FileWorkspaceAction.Terminal -> tool = WorkspaceTool.Terminal(path, backend)
+                FileWorkspaceAction.OpenWith -> tool = WorkspaceTool.OpenWith(path, backend)
+                FileWorkspaceAction.Delete -> askDelete(listOf(path)) { }
                 FileWorkspaceAction.Compress -> tool = WorkspaceTool.Change(path, backend, WorkspaceOperation.Compress)
                 FileWorkspaceAction.Extract -> tool = WorkspaceTool.Change(path, backend, WorkspaceOperation.Extract)
                 else -> perform {
@@ -175,43 +235,13 @@ internal fun FileWorkspaceScreen(
                             selected = ArrayList(selected + key)
                             showQueue = true
                         }
-                        FileWorkspaceAction.Open, FileWorkspaceAction.OpenWith -> {
-                            val type = workspaceFileType(path)
-                            when {
-                                action == FileWorkspaceAction.Open && type == WorkspaceFileType.Apk -> {
-                                    if (!context.packageManager.canRequestPackageInstalls()) {
-                                        tool = WorkspaceTool.InstallPermission(path)
-                                    } else {
-                                        val uri = storage.stage(backend, path)
-                                        context.startActivity(Intent(Intent.ACTION_VIEW)
-                                            .setDataAndType(uri, "application/vnd.android.package-archive")
-                                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                                    }
-                                }
-                                action == FileWorkspaceAction.Open && type == WorkspaceFileType.Script ->
-                                    tool = WorkspaceTool.Change(path, backend, WorkspaceOperation.Script)
-                                action == FileWorkspaceAction.Open && type == WorkspaceFileType.Text ->
-                                    tool = WorkspaceTool.Text(path, backend, storage.previewText(backend, path))
-                                action == FileWorkspaceAction.Open && type == WorkspaceFileType.Zip ->
-                                    tool = WorkspaceTool.Zip(path, backend, storage.previewZip(backend, path))
-                                action == FileWorkspaceAction.Open && type == WorkspaceFileType.Image ->
-                                    tool = WorkspaceTool.Image(path, storage.previewImage(backend, path))
-                                else -> {
-                                    val uri = storage.stage(backend, path)
-                                    val mime = when (type) {
-                                        WorkspaceFileType.Apk -> "application/vnd.android.package-archive"
-                                        WorkspaceFileType.Text, WorkspaceFileType.Script -> "text/plain"
-                                        WorkspaceFileType.Zip -> "application/zip"
-                                        else -> android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(File(path).extension.lowercase()) ?: "*/*"
-                                    }
-                                    val open = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
-                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    context.startActivity(Intent.createChooser(open, null))
-                                }
-                            }
-                        }
-                        FileWorkspaceAction.Delete -> {
-                            tool = WorkspaceTool.Delete(path, backend, storage.deleteSummary(backend, path))
+                        FileWorkspaceAction.Open -> when (workspaceFileType(path)) {
+                            WorkspaceFileType.Apk -> tool = inspectApk(path, backend)
+                            WorkspaceFileType.Script -> tool = WorkspaceTool.Script(path, backend)
+                            WorkspaceFileType.Text -> tool = openText(path, backend)
+                            WorkspaceFileType.Zip -> tool = WorkspaceTool.Zip(path, backend, storage.previewZip(backend, path))
+                            WorkspaceFileType.Image -> tool = WorkspaceTool.Image(path, backend, storage.previewImage(backend, path))
+                            WorkspaceFileType.Other -> tool = WorkspaceTool.OpenWith(path, backend)
                         }
                         FileWorkspaceAction.Share -> {
                             val uri = storage.stage(backend, path)
@@ -231,7 +261,7 @@ internal fun FileWorkspaceScreen(
                         FileWorkspaceAction.CopyToOther, FileWorkspaceAction.MoveToOther,
                         FileWorkspaceAction.Copy, FileWorkspaceAction.Cut, FileWorkspaceAction.Select,
                         FileWorkspaceAction.NewFile, FileWorkspaceAction.NewFolder,
-                        FileWorkspaceAction.Rename, FileWorkspaceAction.Run,
+                        FileWorkspaceAction.Rename, FileWorkspaceAction.Run, FileWorkspaceAction.Terminal, FileWorkspaceAction.Delete, FileWorkspaceAction.OpenWith,
                         FileWorkspaceAction.Compress, FileWorkspaceAction.Extract -> Unit
                     }
                 }
@@ -240,56 +270,65 @@ internal fun FileWorkspaceScreen(
         onTransfer = { path, operation, target ->
             if (!staging) tool = WorkspaceTool.Transfer(path, backend, operation, target)
         },
-        onBatch = { paths, operation, target, finished ->
-            val identity = backend
-            perform {
-                val roots = workspaceBatchPaths(paths)
-                val failed = mutableListOf<String>()
-                var firstError: String? = null
-                try {
-                    for (path in roots) {
-                        try {
-                            storage.operate(identity, operation, path, target).requireSuccess()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            failed += path
-                            if (firstError == null) firstError = if (e is WorkspaceAccessError) context.getString(e.label)
-                                else e.localizedMessage ?: context.getString(R.string.workspace_file_error)
-                        }
-                    }
-                } finally {
-                    refreshFiles++
-                }
-                finished(failed)
-                firstError?.let { stageError = context.getString(R.string.workspace_batch_failed, roots.size - failed.size, failed.size, it) }
-            }
-        },
+        onDelete = ::askDelete,
+        onBatch = { paths, operation, target, finished -> batch(backend, paths, operation, target, finished) },
     )
+    if (current) script?.let { launch ->
+        WorkspaceScriptTerminal(launch, storage) {
+            script = null
+            refreshFiles++
+        }
+    }
     if (current) tool?.let { entry ->
-        WorkspaceToolDialog(entry, dismiss = { tool = null }, installPermission = {
-            tool = null
-            perform { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())) }
-        }, openTool = { tool = it }, saveText = { path, identity, content ->
+        WorkspaceToolDialog(entry, storage, dismiss = { tool = null }, openTool = { tool = it }, saving = staging, saveText = { document, section, content ->
             perform {
-                storage.saveText(identity, path, content)
-                tool = WorkspaceTool.Text(path, identity, storage.previewText(identity, path))
+                val backup = storage.saveText(document.backend, document.path, document.document, section, content)
+                tool = null
                 refreshFiles++
+                android.widget.Toast.makeText(context, context.getString(R.string.workspace_editor_saved, backup), android.widget.Toast.LENGTH_SHORT).show()
             }
-        }, request = { path, identity, operation ->
+        }, edit = { path, identity ->
+            perform { tool = openText(path, identity) }
+        }, runScript = {
+            tool = null
+            script = it
+        }, delete = { pendingDelete ->
+            tool = null
+            batch(pendingDelete.backend, pendingDelete.paths, WorkspaceOperation.Delete, "", pendingDelete.finished)
+        }, openWith = { origin, choice ->
             tool = null
             perform {
-                if (operation == WorkspaceOperation.Script) {
-                    val preview = storage.previewText(identity, path)
-                    tool = WorkspaceTool.Text(path, identity, preview, editing = !preview.truncated)
+                val path = origin.path
+                val identity = origin.backend
+                when (choice) {
+                    WorkspaceOpenChoice.Text -> tool = openText(path, identity)
+                    WorkspaceOpenChoice.Zip -> tool = WorkspaceTool.Zip(path, identity, storage.previewZip(identity, path))
+                    WorkspaceOpenChoice.Image -> tool = WorkspaceTool.Image(path, identity, storage.previewImage(identity, path))
+                    WorkspaceOpenChoice.Script -> tool = WorkspaceTool.Script(path, identity)
+                    WorkspaceOpenChoice.Apk -> tool = inspectApk(path, identity)
+                    WorkspaceOpenChoice.External -> openExternally(path, identity)
+                }
+            }
+        }, installApk = { apk, root ->
+            perform {
+                if (root) {
+                    installWorkspaceApkWithRoot(context, apk.data)
+                    tool = null
+                    installedApk = apk.data.label
+                } else if (!context.packageManager.canRequestPackageInstalls()) {
+                    context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
                 } else {
-                    val result = storage.operate(identity, operation, path)
-                    result.requireSuccess()
-                    if (operation == WorkspaceOperation.Checksum) tool = WorkspaceTool.Output(path, result, script = false)
-                    else refreshFiles++
+                    openWorkspaceApkInstaller(context, apk.data)
+                    tool = null
                 }
             }
         }, change = { path, identity, operation, value ->
+            val parent = when (entry) {
+                is WorkspaceTool.Permissions -> WorkspaceTool.Properties(entry.path, entry.backend, entry.data)
+                is WorkspaceTool.Ownership -> entry.parent
+                is WorkspaceTool.Modified -> entry.parent
+                else -> null
+            }
             tool = null
             perform {
                 val target = when (operation) {
@@ -297,15 +336,25 @@ internal fun FileWorkspaceScreen(
                     WorkspaceOperation.Extract -> File(path).parentFile?.let { parent -> File(parent, value) }?.path ?: value
                     else -> value
                 }
-                val result = storage.operate(identity, operation, path, target)
-                if (operation == WorkspaceOperation.Script) {
-                    tool = WorkspaceTool.Output(path, result)
-                } else {
+                try {
+                    val result = storage.operate(identity, operation, path, target)
+                    if (parent != null) {
+                        tool = parent
+                        val updated = storage.operate(identity, WorkspaceOperation.Properties, path)
+                        if (updated.exitCode == 0) tool = parent.copy(data = parseWorkspaceProperties(updated.output))
+                        else if (result.exitCode == 0) updated.requireSuccess()
+                    }
                     result.requireSuccess()
+                    if (operation == WorkspaceOperation.Checksum) tool = WorkspaceTool.Output(path, result)
+                } finally {
+                    refreshFiles++
                 }
-                refreshFiles++
             }
         })
+    }
+    if (current) installedApk?.let { label ->
+        AppearanceDialog(stringResource(R.string.workspace_apk_installed, label), { installedApk = null },
+            stringResource(R.string.close), { installedApk = null })
     }
     if (current && showQueue && pendingFiles.isEmpty()) AppearanceDialog(
         title = stringResource(R.string.workspace_module_queue),

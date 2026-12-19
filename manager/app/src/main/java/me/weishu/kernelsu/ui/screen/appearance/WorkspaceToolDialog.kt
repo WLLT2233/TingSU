@@ -19,10 +19,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,6 +34,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.files.WorkspaceBackend
@@ -39,38 +43,53 @@ import me.weishu.kernelsu.files.WorkspaceCommandResult
 import me.weishu.kernelsu.files.WorkspaceDeleteSummary
 import me.weishu.kernelsu.files.WorkspaceOperation
 import me.weishu.kernelsu.files.WorkspaceProperties
-import me.weishu.kernelsu.files.WorkspaceText
+import me.weishu.kernelsu.files.WorkspaceStorage
+import me.weishu.kernelsu.files.WorkspaceTextDocument
 import me.weishu.kernelsu.files.WorkspaceZipEntry
 import me.weishu.kernelsu.files.WORKSPACE_TEXT_LIMIT
+import me.weishu.kernelsu.files.WORKSPACE_SCRIPT_ARGUMENT_LIMIT
 import me.weishu.kernelsu.files.workspacePermissionBits
-import me.weishu.kernelsu.files.workspaceValidMode
+import me.weishu.kernelsu.files.workspaceScriptArguments
 import me.weishu.kernelsu.files.workspaceValidName
 import me.weishu.kernelsu.files.workspaceValidOwnership
 import java.io.File
 import java.util.Date
+import kotlinx.coroutines.CancellationException
 
 internal sealed interface WorkspaceTool {
     val path: String
-    data class Text(override val path: String, val backend: WorkspaceBackend, val preview: WorkspaceText, val editing: Boolean = false) : WorkspaceTool
+    data class Text(override val path: String, val backend: WorkspaceBackend, val document: WorkspaceTextDocument) : WorkspaceTool
     data class Zip(override val path: String, val backend: WorkspaceBackend, val entries: List<WorkspaceZipEntry>) : WorkspaceTool
-    data class Image(override val path: String, val bitmap: Bitmap) : WorkspaceTool
+    data class Image(override val path: String, val backend: WorkspaceBackend, val bitmap: Bitmap) : WorkspaceTool
     data class Properties(override val path: String, val backend: WorkspaceBackend, val data: WorkspaceProperties) : WorkspaceTool
     data class Permissions(override val path: String, val backend: WorkspaceBackend, val data: WorkspaceProperties) : WorkspaceTool
+    data class Ownership(val parent: Properties) : WorkspaceTool { override val path get() = parent.path }
+    data class Modified(val parent: Properties) : WorkspaceTool { override val path get() = parent.path }
+    data class OpenWith(override val path: String, val backend: WorkspaceBackend) : WorkspaceTool
+    data class Apk(val data: WorkspaceApkInfo, val backend: WorkspaceBackend) : WorkspaceTool { override val path get() = data.file.path }
     data class Change(override val path: String, val backend: WorkspaceBackend, val operation: WorkspaceOperation) : WorkspaceTool
-    data class Delete(override val path: String, val backend: WorkspaceBackend, val summary: WorkspaceDeleteSummary) : WorkspaceTool
+    data class Delete(val paths: List<String>, val backend: WorkspaceBackend, val finished: (List<String>) -> Unit) : WorkspaceTool {
+        override val path: String get() = paths.first()
+    }
+    data class Script(override val path: String, val backend: WorkspaceBackend) : WorkspaceTool
+    data class Terminal(override val path: String, val backend: WorkspaceBackend) : WorkspaceTool
     data class Transfer(override val path: String, val backend: WorkspaceBackend, val operation: WorkspaceOperation, val target: String) : WorkspaceTool
-    data class InstallPermission(override val path: String) : WorkspaceTool
-    data class Output(override val path: String, val result: WorkspaceCommandResult, val script: Boolean = true) : WorkspaceTool
+    data class Output(override val path: String, val result: WorkspaceCommandResult) : WorkspaceTool
 }
 
 @Composable
 internal fun WorkspaceToolDialog(
     tool: WorkspaceTool,
+    storage: WorkspaceStorage,
     dismiss: () -> Unit,
-    installPermission: () -> Unit,
     openTool: (WorkspaceTool) -> Unit,
-    saveText: (String, WorkspaceBackend, String) -> Unit,
-    request: (String, WorkspaceBackend, WorkspaceOperation) -> Unit,
+    saving: Boolean,
+    saveText: (WorkspaceTool.Text, Int, String) -> Unit,
+    edit: (String, WorkspaceBackend) -> Unit,
+    runScript: (WorkspaceScriptLaunch) -> Unit,
+    delete: (WorkspaceTool.Delete) -> Unit,
+    openWith: (WorkspaceTool.OpenWith, WorkspaceOpenChoice) -> Unit,
+    installApk: (WorkspaceTool.Apk, Boolean) -> Unit,
     change: (String, WorkspaceBackend, WorkspaceOperation, String) -> Unit,
 ) {
     val name = File(tool.path).name.ifEmpty { tool.path }
@@ -78,24 +97,7 @@ internal fun WorkspaceToolDialog(
     val cancel = stringResource(android.R.string.cancel)
     val save = stringResource(R.string.confirm)
     when (tool) {
-        is WorkspaceTool.Text -> {
-            if (tool.editing) {
-                val draft = rememberTextFieldState(tool.preview.content)
-                val valid = draft.text.toString().toByteArray(Charsets.UTF_8).size <= WORKSPACE_TEXT_LIMIT
-                AppearanceDialog(name, dismiss, save, { saveText(tool.path, tool.backend, draft.text.toString()) }, cancel, confirmEnabled = valid) {
-                    WorkspaceField(draft, stringResource(R.string.workspace_edit_text),
-                        Modifier.heightIn(min = 140.dp, max = 280.dp), TextFieldLineLimits.MultiLine())
-                }
-            } else AppearanceDialog(name, dismiss, close, dismiss) {
-                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    if (tool.preview.truncated) AppearanceCopy(stringResource(R.string.workspace_preview_truncated))
-                    SelectionContainer { AppearanceCopy(tool.preview.content.ifEmpty { stringResource(R.string.workspace_empty_file) }) }
-                }
-                AppearanceAction(stringResource(R.string.workspace_edit_text), {
-                    openTool(tool.copy(editing = true))
-                }, enabled = !tool.preview.truncated)
-            }
-        }
+        is WorkspaceTool.Text -> WorkspaceTextEditor(tool, saving, dismiss) { section, text -> saveText(tool, section, text) }
         is WorkspaceTool.Image -> AppearanceDialog(name, dismiss, close, dismiss) {
             Image(tool.bitmap.asImageBitmap(), contentDescription = name, Modifier.fillMaxWidth().heightIn(max = 400.dp))
         }
@@ -112,6 +114,12 @@ internal fun WorkspaceToolDialog(
         is WorkspaceTool.Properties -> {
             val date = Date(tool.data.modified * 1000L)
             val context = LocalContext.current
+            val totals by produceState<WorkspaceDeleteSummary?>(null, tool) {
+                if (tool.data.type == "directory" && tool.path != "/") {
+                    value = try { storage.deleteSummary(tool.backend, listOf(tool.path)) }
+                    catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                }
+            }
             AppearanceDialog(stringResource(R.string.workspace_properties), dismiss, close, dismiss) {
                 val permissions = workspacePermissionBits(tool.data.mode).symbolic() + " (" + tool.data.mode + ")"
                 SelectionContainer {
@@ -119,7 +127,12 @@ internal fun WorkspaceToolDialog(
                         WorkspaceProperty(R.string.workspace_name, name)
                         WorkspaceProperty(R.string.workspace_property_folder, File(tool.path).parent.orEmpty())
                         WorkspaceProperty(R.string.workspace_property_kind, tool.data.type)
-                        WorkspaceProperty(R.string.workspace_property_size, "${formatWorkspaceBytes(tool.data.bytes)} (${tool.data.bytes} B)")
+                        val bytes = totals?.bytes ?: tool.data.bytes
+                        WorkspaceProperty(R.string.workspace_property_size, "${formatWorkspaceBytes(bytes)} ($bytes B)")
+                        totals?.let {
+                            WorkspaceProperty(R.string.workspace_delete_files, it.files.toString())
+                            WorkspaceProperty(R.string.workspace_delete_folders, (it.directories - 1).coerceAtLeast(0).toString())
+                        }
                         WorkspaceProperty(R.string.workspace_property_modified,
                             DateFormat.getMediumDateFormat(context).format(date) + " " + DateFormat.getTimeFormat(context).format(date))
                         WorkspaceProperty(R.string.workspace_permissions, permissions)
@@ -130,22 +143,26 @@ internal fun WorkspaceToolDialog(
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppearanceAction(stringResource(R.string.workspace_permissions), { openTool(WorkspaceTool.Permissions(tool.path, tool.backend, tool.data)) })
                     AppearanceAction(stringResource(R.string.workspace_ownership), {
-                        openTool(WorkspaceTool.Change(tool.path, tool.backend, WorkspaceOperation.Ownership))
+                        openTool(WorkspaceTool.Ownership(tool))
                     }, enabled = tool.backend != WorkspaceBackend.Shared)
+                    AppearanceAction(stringResource(R.string.workspace_change_modified), { openTool(WorkspaceTool.Modified(tool)) })
                     if (tool.data.type.startsWith("regular")) {
-                        AppearanceAction(stringResource(R.string.workspace_checksum), { request(tool.path, tool.backend, WorkspaceOperation.Checksum) })
+                        AppearanceAction(stringResource(R.string.workspace_checksum), { change(tool.path, tool.backend, WorkspaceOperation.Checksum, "") })
                     }
                 }
             }
         }
         is WorkspaceTool.Permissions -> {
-            val modeField = rememberTextFieldState(tool.data.mode)
-            val mode = modeField.text.toString()
+            var mode by rememberSaveable(tool.path, tool.backend, tool.data.mode) { mutableStateOf(tool.data.mode) }
+            var files by rememberSaveable(tool.path) { mutableStateOf(false) }
+            var folders by rememberSaveable(tool.path) { mutableStateOf(false) }
             val bits = workspacePermissionBits(mode)
-            fun setMode(value: String) {
-                modeField.edit { replace(0, length, value) }
-            }
-            AppearanceDialog(stringResource(R.string.workspace_permissions), dismiss, save, { change(tool.path, tool.backend, WorkspaceOperation.Mode, mode) }, cancel, confirmEnabled = workspaceValidMode(mode)) {
+            fun setMode(value: String) { mode = value }
+            val goBack = { openTool(WorkspaceTool.Properties(tool.path, tool.backend, tool.data)) }
+            AppearanceDialog(stringResource(R.string.workspace_permissions), goBack, save, {
+                val scope = (if (files) "f" else "") + (if (folders) "d" else "")
+                change(tool.path, tool.backend, WorkspaceOperation.Mode, if (scope.isEmpty()) mode else "$mode:$scope")
+            }, cancel) {
                 PermissionHeader()
                 PermissionRow(stringResource(R.string.workspace_permission_owner), listOf(bits.ownerRead, bits.ownerWrite, bits.ownerExecute), { index, value -> setMode(bits.copy(ownerRead = if (index == 0) value else bits.ownerRead, ownerWrite = if (index == 1) value else bits.ownerWrite, ownerExecute = if (index == 2) value else bits.ownerExecute).mode()) })
                 PermissionRow(stringResource(R.string.workspace_permission_group), listOf(bits.groupRead, bits.groupWrite, bits.groupExecute), { index, value -> setMode(bits.copy(groupRead = if (index == 0) value else bits.groupRead, groupWrite = if (index == 1) value else bits.groupWrite, groupExecute = if (index == 2) value else bits.groupExecute).mode()) })
@@ -156,14 +173,31 @@ internal fun WorkspaceToolDialog(
                     PermissionOption(stringResource(R.string.workspace_set_gid), bits.setGid) { setMode(bits.copy(setGid = it).mode()) }
                     PermissionOption(stringResource(R.string.workspace_sticky), bits.sticky) { setMode(bits.copy(sticky = it).mode()) }
                 }
-                WorkspaceField(modeField, stringResource(R.string.workspace_octal_mode))
-                AppearanceCopy(bits.symbolic(), Modifier.padding(top = 8.dp), title = true)
+                Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Text("${bits.symbolic()} (${bits.mode()})", color = fileWorkspaceInk(), fontFamily = FontFamily.Monospace)
+                }
+                if (tool.data.type == "directory" && tool.path != "/") {
+                    PermissionOption(stringResource(R.string.workspace_permissions_child_files), files) { files = it }
+                    PermissionOption(stringResource(R.string.workspace_permissions_child_folders), folders) { folders = it }
+                }
                 AppearanceCopy(stringResource(R.string.workspace_permission_limits))
             }
         }
-        is WorkspaceTool.Delete -> AppearanceDialog(stringResource(R.string.file_picker_delete), dismiss, stringResource(R.string.confirm), { request(tool.path, tool.backend, WorkspaceOperation.Delete) }, cancel) {
-            AppearanceCopy(stringResource(R.string.workspace_delete_detail, name, formatWorkspaceBytes(tool.summary.bytes), tool.summary.files, tool.summary.directories))
-            AppearanceCopy(stringResource(R.string.workspace_delete_warning))
+        is WorkspaceTool.Ownership -> WorkspaceOwnerDialog(tool.parent, { openTool(tool.parent) }) { value ->
+            change(tool.path, tool.parent.backend, WorkspaceOperation.Ownership, value)
+        }
+        is WorkspaceTool.Modified -> WorkspaceModifiedDialog(tool.parent, { openTool(tool.parent) }) { value ->
+            change(tool.path, tool.parent.backend, WorkspaceOperation.Modified, value)
+        }
+        is WorkspaceTool.OpenWith -> WorkspaceOpenWithDialog(tool, dismiss) { openWith(tool, it) }
+        is WorkspaceTool.Apk -> WorkspaceApkDialog(tool, saving, dismiss) { root -> installApk(tool, root) }
+        is WorkspaceTool.Delete -> WorkspaceDeleteDialog(tool, storage, dismiss) { delete(tool) }
+        is WorkspaceTool.Script -> WorkspaceScriptDialog(tool, dismiss, edit, runScript)
+        is WorkspaceTool.Terminal -> AppearanceDialog(stringResource(R.string.workspace_terminal_here), dismiss,
+            stringResource(R.string.file_terminal_start), {
+                runScript(WorkspaceScriptLaunch(tool.path, tool.backend, emptyList(), busybox = false, shell = true))
+            }, cancel) {
+            AppearanceCopy(stringResource(R.string.workspace_terminal_here_notice, stringResource(tool.backend.label), tool.path))
         }
         is WorkspaceTool.Transfer -> {
             val label = stringResource(if (tool.operation == WorkspaceOperation.Copy) R.string.workspace_copy_to_other else R.string.workspace_move_to_other)
@@ -178,50 +212,103 @@ internal fun WorkspaceToolDialog(
         is WorkspaceTool.Change -> {
             var value by rememberSaveable(tool.path, tool.operation) { mutableStateOf(defaultChangeValue(tool.path, tool.operation)) }
             val creating = tool.operation == WorkspaceOperation.NewFile || tool.operation == WorkspaceOperation.NewFolder
-            val isScript = tool.operation == WorkspaceOperation.Script
             val ownership = tool.operation == WorkspaceOperation.Ownership
-            var runAsRoot by rememberSaveable(tool.path, tool.backend) { mutableStateOf(tool.backend == WorkspaceBackend.Root) }
-            var busybox by rememberSaveable(tool.path) { mutableStateOf(false) }
-            val identity = if (runAsRoot) WorkspaceBackend.Root else if (tool.backend == WorkspaceBackend.Bridge) WorkspaceBackend.Bridge else WorkspaceBackend.Shared
             val label = when (tool.operation) {
                 WorkspaceOperation.Rename -> R.string.file_picker_rename
                 WorkspaceOperation.NewFile, WorkspaceOperation.NewFolder -> R.string.workspace_create
                 WorkspaceOperation.Compress -> R.string.workspace_compress
                 WorkspaceOperation.Extract -> R.string.workspace_extract
                 WorkspaceOperation.Ownership -> R.string.workspace_ownership
-                WorkspaceOperation.Script -> R.string.workspace_run_script
                 else -> R.string.workspace_tools
             }
-            val valid = isScript || if (ownership) workspaceValidOwnership(value) else workspaceValidName(value)
-            val confirm = if (creating) stringResource(R.string.file_picker_new_folder) else if (isScript) stringResource(label) else save
+            val valid = if (ownership) workspaceValidOwnership(value) else workspaceValidName(value)
+            val confirm = if (creating) stringResource(R.string.file_picker_new_folder) else save
             AppearanceDialog(stringResource(label), dismiss, confirm, {
                 when {
                     creating -> change(tool.path, tool.backend, WorkspaceOperation.NewFolder, value)
-                    isScript -> change(tool.path, identity, WorkspaceOperation.Script, if (busybox && runAsRoot) "busybox" else "")
                     else -> change(tool.path, tool.backend, tool.operation, value)
                 }
             }, cancel, confirmEnabled = valid) {
-                if (isScript) {
-                    AppearanceCopy(stringResource(R.string.workspace_run_warning, stringResource(identity.label), tool.path))
-                    if (tool.backend == WorkspaceBackend.Root) {
-                        PermissionOption(stringResource(R.string.workspace_run_as_root), runAsRoot) { runAsRoot = it }
-                        if (runAsRoot) PermissionOption(stringResource(R.string.workspace_busybox), busybox) { busybox = it }
-                    }
-                    AppearanceCopy(stringResource(R.string.workspace_script_timeout))
-                    AppearanceAction(stringResource(R.string.workspace_edit_text), { request(tool.path, tool.backend, WorkspaceOperation.Script) })
-                } else {
-                    WorkspaceField(value, { value = it }, stringResource(if (ownership) R.string.workspace_uid_gid else R.string.workspace_name))
-                    if (creating) AppearanceAction(stringResource(R.string.workspace_new_file), {
-                        change(tool.path, tool.backend, WorkspaceOperation.NewFile, value)
-                    }, enabled = valid)
+                WorkspaceField(value, { value = it }, stringResource(if (ownership) R.string.workspace_uid_gid else R.string.workspace_name))
+                if (creating) AppearanceAction(stringResource(R.string.workspace_new_file), {
+                    change(tool.path, tool.backend, WorkspaceOperation.NewFile, value)
+                }, enabled = valid)
                 }
-            }
         }
-        is WorkspaceTool.InstallPermission -> AppearanceDialog(name, dismiss, stringResource(R.string.workspace_grant), installPermission, cancel) { AppearanceCopy(stringResource(R.string.workspace_install_permission)) }
         is WorkspaceTool.Output -> AppearanceDialog(name, dismiss, close, dismiss) {
             Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState())) {
-                if (tool.script) AppearanceCopy(stringResource(R.string.workspace_script_exit, tool.result.exitCode))
                 SelectionContainer { AppearanceCopy(tool.result.output) }
+            }
+        }
+    }
+}
+
+private data class WorkspaceDeletePreview(val summary: WorkspaceDeleteSummary?)
+
+@Composable
+private fun WorkspaceDeleteDialog(tool: WorkspaceTool.Delete, storage: WorkspaceStorage, dismiss: () -> Unit, delete: () -> Unit) {
+    val preview by produceState<WorkspaceDeletePreview?>(null, tool) {
+        val summary = try {
+            storage.deleteSummary(tool.backend, tool.paths)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        value = WorkspaceDeletePreview(summary)
+    }
+    AppearanceDialog(stringResource(R.string.file_picker_delete), dismiss, stringResource(R.string.file_picker_delete), delete,
+        cancelLabel = stringResource(android.R.string.cancel), confirmEnabled = preview != null) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (tool.paths.size == 1) AppearanceCopy(stringResource(R.string.workspace_delete_prompt, File(tool.path).name), title = true)
+            else {
+                AppearanceCopy(stringResource(R.string.workspace_batch_delete, tool.paths.size), title = true)
+                tool.paths.take(3).forEach { Text(it, color = fileWorkspaceInk(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                if (tool.paths.size > 3) AppearanceCopy(stringResource(R.string.workspace_delete_more, tool.paths.size - 3))
+            }
+            val state = preview
+            val summary = state?.summary
+            when {
+                summary != null -> {
+                    WorkspaceProperty(R.string.workspace_property_size, formatWorkspaceBytes(summary.bytes))
+                    WorkspaceProperty(R.string.workspace_delete_files, summary.files.toString())
+                    WorkspaceProperty(R.string.workspace_delete_folders, summary.directories.toString())
+                }
+                state == null -> AppearanceCopy(stringResource(R.string.workspace_delete_counting))
+                else -> AppearanceCopy(stringResource(R.string.workspace_delete_count_failed))
+            }
+            Text(stringResource(R.string.workspace_delete_warning), color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+@Composable
+private fun WorkspaceScriptDialog(tool: WorkspaceTool.Script, dismiss: () -> Unit,
+    edit: (String, WorkspaceBackend) -> Unit, run: (WorkspaceScriptLaunch) -> Unit) {
+    var options by rememberSaveable(tool.path) { mutableStateOf(false) }
+    var root by rememberSaveable(tool.path, tool.backend) { mutableStateOf(tool.backend == WorkspaceBackend.Root) }
+    var busybox by rememberSaveable(tool.path) { mutableStateOf(false) }
+    val identity = if (tool.backend == WorkspaceBackend.Root && !root) WorkspaceBackend.Shared else tool.backend
+    val field = rememberTextFieldState()
+    val args = field.text.toString()
+    val valid = args.length <= WORKSPACE_SCRIPT_ARGUMENT_LIMIT && '\u0000' !in args
+    AppearanceDialog(File(tool.path).name, dismiss, stringResource(R.string.workspace_run_now), {
+        run(WorkspaceScriptLaunch(tool.path, identity, workspaceScriptArguments(args), root && busybox))
+    }, cancelLabel = stringResource(android.R.string.cancel), confirmEnabled = valid) {
+        Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppearanceCopy(stringResource(R.string.workspace_run_warning, stringResource(identity.label), tool.path))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppearanceAction(stringResource(R.string.settings), { options = !options })
+                AppearanceAction(stringResource(R.string.workspace_edit_text), { edit(tool.path, tool.backend) })
+            }
+            if (options) {
+                if (tool.backend == WorkspaceBackend.Root) {
+                    PermissionOption(stringResource(R.string.workspace_run_as_root), root) { root = it }
+                    if (root) PermissionOption(stringResource(R.string.workspace_busybox), busybox) { busybox = it }
+                }
+                WorkspaceField(field, stringResource(R.string.workspace_script_arguments),
+                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 4))
+                AppearanceCopy(stringResource(if (valid) R.string.workspace_script_argument_hint else R.string.workspace_script_arguments_invalid))
             }
         }
     }
@@ -272,11 +359,4 @@ private fun defaultChangeValue(path: String, operation: WorkspaceOperation): Str
     WorkspaceOperation.Compress -> File(path).name + ".zip"
     WorkspaceOperation.Extract -> File(path).nameWithoutExtension
     else -> ""
-}
-
-private fun formatWorkspaceBytes(value: Long): String = when {
-    value < 1024L -> "$value B"
-    value < 1024L * 1024L -> "%.1f KB".format(value / 1024.0)
-    value < 1024L * 1024L * 1024L -> "%.1f MB".format(value / (1024.0 * 1024.0))
-    else -> "%.2f GB".format(value / (1024.0 * 1024.0 * 1024.0))
 }
