@@ -96,7 +96,7 @@ git merge upstream/main
 合入后更新 [上游版本记录](kernel/KERNELSU_BASE_VERSION)。版本名使用实际合入的上游提交运行 `git describe --tags --always` 取得，括号内的数字为上游提交数加 30000。
 
 - 版本格式为 `v1.0.0-21-<Git 默认短提交号>`。APK 版本名、文件名、发行标签和内核模块用同一版本。流水号继承旧版计数，不再在前面补零。测试版和正式版仍共用流水号；正式版的前三段按十进制进位。
-- Beta 测试版在 `main` 或 `dev` 手动运行 **Publish TingSu** 并选择 `test`。Beta 保留当前正式版的前三段，只递增流水号。从 Beta 26 起，管理器包名为 `ft.ting.su`，可与正式版 `ft.ting` 并存，应用数据不互通。使用 Root 管理功能时，应搭配此 Beta 对应且适合设备的内核或 LKM。经正式证书签名的 `TingSu_…-beta.apk` 从 GitHub 预发行页下载，不会替换「最新正式版」。推送 `test/` 标签仅构建 Actions 产物，不公开发布。
+- Beta 测试版在 `main` 或 `dev` 手动运行 **Publish TingSu** 并选择 `test`。Beta 保留当前正式版的前三段，只递增流水号。Beta 和正式版共用包名 `ft.ting`，同签名且新版本号更高时可覆盖安装；已发布的 Beta 26（`ft.ting.su`）是例外，切回原包名请手动下载，Beta 26 的独立应用数据不会迁移。使用 Root 管理功能时，应搭配适合设备的内核或 LKM。签名后的 `TingSu_…-beta.apk` 从 GitHub 预发行页下载，不会替换 GitHub 上的「最新正式版」。推送 `test/` 标签仅构建 Actions 产物，不公开发布。
 - Beta 的中英双语说明只写相对上一个公开发行的增量；不重复前几版的条目。不公开的构建、失败的任务和仅存在的标签不作为说明基线。正式版再汇总上一公开正式版之后的全部改动。
 - 正式版默认检查 Release，独立 Beta 包默认检查 Beta；可在「设置 → 应用更新渠道」切换。返回主页即可重新检查，下载和安装仍需手动确认。切换渠道不会自动降级，目标版本号更高时才会提示。
 - 正式版先拉取标签，用 `python scripts/tingsu_version.py` 得到新标签并推送，也可以在 `main` 手动运行 **Publish TingSu** 并选择 `stable`。发布前在 [docs/releases](docs/releases) 提交以版本和流水号命名的中英双语说明，例如 `v1.0.0-21.md`。以上一个公开正式版为基线，按功能、修复、兼容性和构建变化逐项记录本次累计变更。

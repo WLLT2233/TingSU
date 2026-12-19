@@ -26,6 +26,7 @@ val kernelSuBaseVersion = providers.fileContents(
 ).asText.get().trim()
 
 val isPrBuild = project.findProperty("IS_PR_BUILD")?.toString()?.toBoolean() ?: false
+val isBetaBuild = providers.gradleProperty("IS_BETA_BUILD").orNull.toBoolean()
 val defaultManagerPackageName = if (isPrBuild) "ft.ting.pr" else "ft.ting"
 val defaultManagerName = if (isPrBuild) "TingSu PR" else "TingSu"
 val managerPackageName = project.findProperty("KSU_PACKAGE_NAME")?.toString() ?: defaultManagerPackageName
@@ -164,6 +165,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "IS_PR_BUILD", isPrBuild.toString())
+        buildConfigField("boolean", "IS_BETA_BUILD", isBetaBuild.toString())
         buildConfigField("String", "KERNELSU_BASE_VERSION", "\"$kernelSuBaseVersion\"")
         resValue("string", "app_name", managerName)
 

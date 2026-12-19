@@ -77,12 +77,18 @@ class ManagerUpdateTest {
     }
 
     @Test
-    fun newerBetaInstallsAsItsOwnPackage() {
-        val version = "v1.0.0-26-abcdef12"
-        val tag = "test/$version"
-        val name = "TingSu_${version}_32834-beta.apk"
-        val url = "https://github.com/WLLT2233/TingSU/releases/download/$tag/$name"
-        val apk = requireNotNull(managerApkAsset(tag, name, url, 100, "sha256:${"a".repeat(64)}"))
-        assertEquals(ManagerUpdateChannel.BETA_PACKAGE, apk.packageName)
+    fun onlyPublishedBeta26UsesTheSeparatePackage() {
+        for ((version, expectedPackage) in listOf(
+            "v1.0.0-25-6f5380c2" to "ft.ting",
+            "v1.0.0-26-400c97a5" to "ft.ting.su",
+            "v1.0.0-26-abcdef12" to "ft.ting",
+            "v1.0.0-27-abcdef12" to "ft.ting",
+        )) {
+            val tag = "test/$version"
+            val name = "TingSu_${version}_32836-beta.apk"
+            val url = "https://github.com/WLLT2233/TingSU/releases/download/$tag/$name"
+            val apk = requireNotNull(managerApkAsset(tag, name, url, 100, "sha256:${"a".repeat(64)}"))
+            assertEquals(version, expectedPackage, apk.packageName)
+        }
     }
 }

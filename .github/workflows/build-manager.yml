@@ -40,7 +40,7 @@ jobs:
   generate-key:
     runs-on: ubuntu-latest
     outputs:
-      package_name: ${{ github.event_name == 'pull_request' && 'ft.ting.pr' || (inputs.beta || startsWith(github.ref, 'refs/tags/test/')) && 'ft.ting.su' || 'ft.ting' }}
+      package_name: ${{ github.event_name == 'pull_request' && 'ft.ting.pr' || 'ft.ting' }}
       expected_size: ${{ steps.extract.outputs.expected_size }}
       expected_hash: ${{ steps.extract.outputs.expected_hash }}
       keystore: ${{ steps.gen.outputs.keystore }}
@@ -238,6 +238,7 @@ jobs:
         env:
           TINGSU_VERSION_NAME: ${{ inputs.tingsu_version }}
           ORG_GRADLE_PROJECT_KSU_PACKAGE_NAME: ${{ needs.generate-key.outputs.package_name }}
+          ORG_GRADLE_PROJECT_IS_BETA_BUILD: ${{ inputs.beta || startsWith(github.ref, 'refs/tags/test/') }}
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             ./gradlew clean assembleRelease -PIS_PR_BUILD=true

@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.core.content.edit
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.topjohnwu.superuser.ShellUtils
+import me.weishu.kernelsu.BuildConfig
 import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.data.model.ManagerUpdateChannel
 import me.weishu.kernelsu.ksuApp
@@ -59,7 +60,7 @@ class SettingsRepositoryImpl : SettingsRepository {
     override var managerUpdateChannel: ManagerUpdateChannel
         get() = ManagerUpdateChannel.fromPreference(
             prefs.getString("manager_update_channel", null),
-            default = if (ksuApp.packageName == ManagerUpdateChannel.BETA_PACKAGE) ManagerUpdateChannel.Beta
+            default = if (BuildConfig.IS_BETA_BUILD) ManagerUpdateChannel.Beta
                 else ManagerUpdateChannel.Release,
         )
         set(value) = prefs.edit { putString("manager_update_channel", value.preferenceValue) }

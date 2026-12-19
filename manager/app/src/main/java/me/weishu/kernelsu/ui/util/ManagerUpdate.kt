@@ -17,6 +17,8 @@ import java.io.IOException
 private const val RELEASES = "https://github.com/WLLT2233/TingSU/releases"
 private const val API_RELEASES = "https://api.github.com/repos/WLLT2233/TingSU/releases"
 private const val BETA_PREFIX = "test/"
+// Only this published Beta shipped with a different Android application ID.
+private const val SEPARATE_PACKAGE_BETA = "test/v1.0.0-26-400c97a5"
 private val managerTag = Regex("""v[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*-[0-9a-f]{4,40}""")
 private val managerDigest = Regex("[0-9a-fA-F]{64}")
 
@@ -33,10 +35,7 @@ internal fun managerApkAsset(tag: String, name: String, url: String, size: Long,
     if (managerApkVersionCode(tag, name, channel) == null || url != "$RELEASES/download/$tag/$name") return null
     val hash = digest.removePrefix("sha256:")
     if (size <= 0 || !digest.startsWith("sha256:") || !managerDigest.matches(hash)) return null
-    val serial = tag.substringBeforeLast('-').substringAfterLast('-').toLongOrNull() ?: return null
-    val packageName = if (channel == ManagerUpdateChannel.Beta && serial >= 26) {
-        ManagerUpdateChannel.BETA_PACKAGE
-    } else ManagerUpdateChannel.RELEASE_PACKAGE
+    val packageName = if (tag == SEPARATE_PACKAGE_BETA) "ft.ting.su" else ManagerUpdateChannel.RELEASE_PACKAGE
     return ManagerApk(url, name, ExpectedFile(size, hash), packageName)
 }
 
