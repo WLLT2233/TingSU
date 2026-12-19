@@ -24,14 +24,17 @@ fun MarkdownContent(
     content: String,
     isMarkdown: Boolean,
     restrictedBaseUrl: String? = null,
+    scrollable: Boolean = true,
 ) {
     val uiMode = LocalUiMode.current
-    val scroll = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+    val body = Modifier.fillMaxWidth().let {
+        if (scrollable) it.verticalScroll(rememberScrollState()) else it
+    }
     NativeDocumentContent(
         content = content,
         baseUrl = restrictedBaseUrl,
         isMarkdown = isMarkdown,
-        modifier = if (uiMode == UiMode.Miuix) scroll.animateContentSize(tween(durationMillis = 300)) else scroll,
+        modifier = if (uiMode == UiMode.Miuix) body.animateContentSize(tween(durationMillis = 300)) else body,
     ) {
         Box(Modifier.fillMaxWidth().heightIn(min = 64.dp), contentAlignment = Alignment.Center) {
             when (LocalUiStyle.current) {

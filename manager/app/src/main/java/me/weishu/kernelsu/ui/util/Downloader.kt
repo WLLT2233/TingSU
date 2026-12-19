@@ -36,7 +36,8 @@ suspend fun download(
         .first { map ->
             val status = map[downloadId]?.status
             status == DownloadManager.Status.COMPLETED ||
-                status == DownloadManager.Status.FAILED
+                status == DownloadManager.Status.FAILED ||
+                status == DownloadManager.Status.PAUSED
         }[downloadId]
     if (finalState?.status == DownloadManager.Status.FAILED) {
         withContext(Dispatchers.Main) { onFailed(finalState) }

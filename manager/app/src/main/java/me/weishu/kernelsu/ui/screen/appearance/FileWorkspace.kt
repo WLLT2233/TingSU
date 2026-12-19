@@ -178,7 +178,7 @@ internal fun FileWorkspaceScreen(
                         FileWorkspaceAction.Open, FileWorkspaceAction.OpenWith -> {
                             val type = workspaceFileType(path)
                             when {
-                                type == WorkspaceFileType.Apk -> {
+                                action == FileWorkspaceAction.Open && type == WorkspaceFileType.Apk -> {
                                     if (!context.packageManager.canRequestPackageInstalls()) {
                                         tool = WorkspaceTool.InstallPermission(path)
                                     } else {
@@ -188,15 +188,18 @@ internal fun FileWorkspaceScreen(
                                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
                                     }
                                 }
-                                action == FileWorkspaceAction.Open && (type == WorkspaceFileType.Text || type == WorkspaceFileType.Script) ->
+                                action == FileWorkspaceAction.Open && type == WorkspaceFileType.Script ->
+                                    tool = WorkspaceTool.Change(path, backend, WorkspaceOperation.Script)
+                                action == FileWorkspaceAction.Open && type == WorkspaceFileType.Text ->
                                     tool = WorkspaceTool.Text(path, backend, storage.previewText(backend, path))
                                 action == FileWorkspaceAction.Open && type == WorkspaceFileType.Zip ->
-                                    tool = WorkspaceTool.Zip(path, storage.previewZip(backend, path))
+                                    tool = WorkspaceTool.Zip(path, backend, storage.previewZip(backend, path))
                                 action == FileWorkspaceAction.Open && type == WorkspaceFileType.Image ->
                                     tool = WorkspaceTool.Image(path, storage.previewImage(backend, path))
                                 else -> {
                                     val uri = storage.stage(backend, path)
                                     val mime = when (type) {
+                                        WorkspaceFileType.Apk -> "application/vnd.android.package-archive"
                                         WorkspaceFileType.Text, WorkspaceFileType.Script -> "text/plain"
                                         WorkspaceFileType.Zip -> "application/zip"
                                         else -> android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(File(path).extension.lowercase()) ?: "*/*"
@@ -281,8 +284,9 @@ internal fun FileWorkspaceScreen(
                     tool = WorkspaceTool.Text(path, identity, preview, editing = !preview.truncated)
                 } else {
                     val result = storage.operate(identity, operation, path)
-                    if (operation == WorkspaceOperation.Checksum) tool = WorkspaceTool.Output(path, result)
-                    else { result.requireSuccess(); refreshFiles++ }
+                    result.requireSuccess()
+                    if (operation == WorkspaceOperation.Checksum) tool = WorkspaceTool.Output(path, result, script = false)
+                    else refreshFiles++
                 }
             }
         }, change = { path, identity, operation, value ->

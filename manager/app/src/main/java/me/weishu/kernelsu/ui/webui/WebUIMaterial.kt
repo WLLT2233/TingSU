@@ -125,7 +125,7 @@ fun HandleWebUIEventMaterial(
             }
         }
 
-        is WebUIEvent.ShowFileChooser -> {
+        is WebUIEvent.ShowPlatformFileAction -> {
             LaunchedEffect(event) {
                 try {
                     fileLauncher.launch(event.intent)

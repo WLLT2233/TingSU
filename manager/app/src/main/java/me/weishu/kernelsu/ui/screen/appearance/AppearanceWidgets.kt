@@ -146,13 +146,14 @@ internal fun AppearanceDialog(
     onConfirm: () -> Unit,
     cancelLabel: String? = null,
     confirmEnabled: Boolean = true,
+    onCancel: () -> Unit = onDismiss,
     content: (@Composable () -> Unit)? = null,
 ) {
     val body: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 content?.invoke()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End)) {
-                    if (cancelLabel != null) AppearanceAction(cancelLabel, onDismiss)
+                    if (cancelLabel != null) AppearanceAction(cancelLabel, onCancel)
                     AppearanceAction(confirmLabel, onConfirm, enabled = confirmEnabled)
                 }
             }
@@ -162,7 +163,7 @@ internal fun AppearanceDialog(
             val panel: @Composable () -> Unit = {
                 content?.invoke()
                 DialogButtonBar(
-                    negative = cancelLabel?.let { DialogButtonBarAction(it, onClick = onDismiss) },
+                    negative = cancelLabel?.let { DialogButtonBarAction(it, onClick = onCancel) },
                     positive = DialogButtonBarAction(confirmLabel, enabled = confirmEnabled, onClick = onConfirm),
                 )
             }
@@ -175,7 +176,7 @@ internal fun AppearanceDialog(
         UiStyle.Miuix -> WindowDialog(show = true, title = title, onDismissRequest = onDismiss) { body() }
         UiStyle.Material -> AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = content,
             confirmButton = { AppearanceAction(confirmLabel, onConfirm, enabled = confirmEnabled) },
-            dismissButton = cancelLabel?.let { { AppearanceAction(it, onDismiss) } },
+            dismissButton = cancelLabel?.let { { AppearanceAction(it, onCancel) } },
         )
     }
 }

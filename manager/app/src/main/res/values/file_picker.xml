@@ -6,7 +6,15 @@
     <string name="file_picker_hint">Choose a folder to browse here, or select a file using the system picker.</string>
     <string name="file_picker_directory">Folder</string>
     <string name="file_picker_loading">Reading folder…</string>
-    <string name="file_picker_unreadable">This folder is unavailable. Choose another folder or use the system picker.</string>
+    <string name="file_picker_unreadable">This folder is unavailable. Go up or choose another storage volume.</string>
+    <string name="file_picker_web_upload">Choose a file to share with this module</string>
+    <string name="workspace_octal_mode">Octal permissions (e.g. 0777)</string>
+    <string name="workspace_script_timeout">Runs from the script’s folder. Output appears when it finishes, with a 120-second time limit.</string>
+    <string name="workspace_swap_panes">Swap panes</string>
+    <string name="workspace_property_folder">Folder</string>
+    <string name="workspace_property_kind">Type</string>
+    <string name="workspace_property_size">Size</string>
+    <string name="workspace_property_modified">Modified</string>
     <string name="file_picker_empty">No matching files or folders.</string>
     <string name="file_workspace_title">File manager</string>
     <string name="file_workspace_browse">Browse files</string>

@@ -53,46 +53,50 @@ fun ConfirmDialogMaterial(
     showDialog: MutableState<Boolean>
 ) {
     if (showDialog.value) {
-        ExpressiveDialog(
-            onDismissRequest = {
-                dismiss()
-                showDialog.value = false
-            },
-            title = { Text(visuals.title) },
-            text = visuals.content?.let { content ->
+        val close = {
+            dismiss()
+            showDialog.value = false
+        }
+        ConfirmDialogMaterialContent(
+            title = visuals.title,
+            confirmLabel = visuals.confirm ?: stringResource(android.R.string.ok),
+            secondaryLabel = visuals.dismiss ?: stringResource(android.R.string.cancel),
+            onConfirm = { confirm(); showDialog.value = false },
+            onDismiss = close,
+            content = visuals.content?.let { content ->
                 {
                     when {
                         // Registry content (and any HTML, which only comes from the registry) is rendered locked down.
-                    visuals.isRestricted || visuals.isHtml -> MarkdownContent(
-                        content = content,
-                        isMarkdown = !visuals.isHtml,
-                        restrictedBaseUrl = RegistryUrls.DEFAULT_BASE_URL,
-                    )
-                    visuals.isMarkdown -> MarkdownContent(content = content, isMarkdown = true)
-                    else -> Text(text = content)
+                        visuals.isRestricted || visuals.isHtml -> MarkdownContent(
+                            content = content,
+                            isMarkdown = !visuals.isHtml,
+                            restrictedBaseUrl = RegistryUrls.DEFAULT_BASE_URL,
+                        )
+                        visuals.isMarkdown -> MarkdownContent(content = content, isMarkdown = true)
+                        else -> Text(text = content)
                     }
                 }
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirm()
-                        showDialog.value = false
-                    }
-                ) {
-                    Text(visuals.confirm ?: stringResource(id = android.R.string.ok))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        dismiss()
-                        showDialog.value = false
-                    }
-                ) {
-                    Text(visuals.dismiss ?: stringResource(id = android.R.string.cancel))
-                }
-            }
         )
     }
+}
+
+@Composable
+internal fun ConfirmDialogMaterialContent(
+    title: String,
+    confirmLabel: String,
+    secondaryLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    onSecondary: () -> Unit = onDismiss,
+    confirmEnabled: Boolean = true,
+    content: (@Composable () -> Unit)? = null,
+) {
+    ExpressiveDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = content,
+        confirmButton = { TextButton(onClick = onConfirm, enabled = confirmEnabled) { Text(confirmLabel) } },
+        dismissButton = { TextButton(onClick = onSecondary) { Text(secondaryLabel) } },
+    )
 }

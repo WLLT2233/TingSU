@@ -23,17 +23,22 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.LocalUiMode
 import me.weishu.kernelsu.ui.UiMode
+import me.weishu.kernelsu.ui.component.SharedStorageFilePicker
+import me.weishu.kernelsu.ui.component.webFileAccepts
 
 @Composable
 fun rememberFileLauncher(webUIState: WebUIState): ActivityResultLauncher<Intent> {
@@ -60,6 +65,16 @@ fun WebUIScreen(webUIState: WebUIState) {
     val imeInsets = WindowInsets.ime
     val innerPadding = if (webUIState.isInsetsEnabled) imeInsets.asPaddingValues() else drawingInsets.asPaddingValues()
     val fileLauncher = rememberFileLauncher(webUIState)
+    val event = webUIState.uiEvent
+    if (event is WebUIEvent.ShowFileChooser) key(event) {
+        SharedStorageFilePicker(
+            title = stringResource(R.string.file_picker_web_upload),
+            multiple = event.multiple,
+            accepts = { name, mime -> webFileAccepts(event.acceptTypes, name, mime) },
+        ) { files ->
+            if (webUIState.uiEvent === event) webUIState.onFileChooserResult(files?.toTypedArray())
+        }
+    }
 
     LaunchedEffect(density, layoutDirection, deviceInsets, webUIState.isInsetsEnabled) {
         if (!webUIState.isInsetsEnabled) {

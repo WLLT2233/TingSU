@@ -23,11 +23,16 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.registry.DownloadVerificationException
 import me.weishu.kernelsu.data.registry.ExpectedFile
 import me.weishu.kernelsu.data.registry.RegistryDownloadStore
 import me.weishu.kernelsu.data.registry.RegistryUrls
+import me.weishu.kernelsu.data.registry.downloadResumable
+import me.weishu.kernelsu.data.registry.downloadWithValidator
+import me.weishu.kernelsu.data.registry.resumeKey
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.ksuApp
 import me.weishu.kernelsu.ui.MainActivity
@@ -36,13 +41,16 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.net.URLConnection
 import java.util.concurrent.ConcurrentHashMap
 
 enum class DownloadCompletionAction {
     INSTALL_MODULE,
     OPEN_FILE,
-    MANAGER_UPDATE,
+    MANAGER_UPDATE;
+
+    val canPause get() = this != OPEN_FILE
 }
 
 internal fun resolveDownloadMimeType(fileName: String, providedMimeType: String?): String =
@@ -74,10 +82,13 @@ class DownloadService : Service() {
 
         private const val COMPLETION_NOTIFICATION_ID_BASE = 100000
         private const val REGISTRY_DOWNLOAD_MAX_AGE_MS = 24L * 60 * 60 * 1000
+        private val downloadLocks = List(16) { Mutex() }
+        private fun downloadLock(key: String): Mutex = downloadLocks[(key.hashCode() and Int.MAX_VALUE) % downloadLocks.size]
     }
 
     private val activeJobs = ConcurrentHashMap<Int, Job>()
     private val activeCalls = ConcurrentHashMap<Int, Call>()
+    private val pauseRequests = ConcurrentHashMap.newKeySet<Int>()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var notificationManager: NotificationManager
 
@@ -103,7 +114,9 @@ class DownloadService : Service() {
                     ?: DownloadCompletionAction.INSTALL_MODULE
                 if (downloadId == -1) return START_NOT_STICKY
 
-                val notification = buildProgressNotification(downloadId, fileName, 0)
+                val notification = buildProgressNotification(
+                    downloadId, fileName, 0, canPause = completionAction.canPause,
+                )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     startForeground(
                         downloadId, notification,
@@ -121,7 +134,10 @@ class DownloadService : Service() {
 
             ACTION_CANCEL -> {
                 val downloadId = intent.getIntExtra(EXTRA_DOWNLOAD_ID, -1)
-                if (downloadId != -1) {
+                if (downloadId in activeJobs.keys) {
+                    if (DownloadManager.downloads.value[downloadId]?.completionAction?.canPause == true) {
+                        pauseRequests.add(downloadId)
+                    }
                     activeJobs[downloadId]?.cancel()
                     activeCalls[downloadId]?.cancel()
                 }
@@ -178,66 +194,96 @@ class DownloadService : Service() {
             val verifiedRoot = if (managerUpdate) managerUpdateRoot(this@DownloadService) else registryStoreRoot()
             try {
                 if (managerUpdate && expected == null) throw IOException("Manager update requires verification")
-                val uri = if (expected != null) {
-                    // Already stored under its final name: delete it if cancelled before completion.
-                    downloadVerified(id, url, fileName, expected, verifiedRoot).also { pendingUri = it }
-                } else {
-                    val call = ksuApp.okhttpClient.newCall(Request.Builder().url(url).apply {
-                        cookie?.takeIf { it.isNotEmpty() }?.let { addHeader("Cookie", it) }
-                        userAgent?.takeIf { it.isNotEmpty() }?.let { addHeader("User-Agent", it) }
-                    }.build())
-                    activeCalls[id] = call
+                fun saveToDownloads(source: InputStream, total: Long, reportProgress: Boolean): Uri {
                     ensureActive()
-                    val published = call.execute()
-                        .use { resp ->
-                        if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
-                        val body = resp.body
-                        val total = body.contentLength()
-
-                        ensureActive()
-                        val values = ContentValues().apply {
-                            put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                            put(MediaStore.Downloads.MIME_TYPE, resolveDownloadMimeType(fileName, mimeType))
-                            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-                            put(MediaStore.Downloads.IS_PENDING, 1)
-                        }
-                        val downloadUri = contentResolver.insert(
-                            MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
-                            values
-                        ) ?: throw IOException("Failed to create download")
-                        pendingUri = downloadUri
-                        displayName = downloadUri.getFileName(this@DownloadService) ?: fileName
-
-                        val output = contentResolver.openOutputStream(downloadUri)
-                            ?: throw IOException("Failed to open download")
-                        output.use { fos ->
-                            val buf = ByteArray(8 * 1024)
-                            var soFar = 0L
-                            val progress = ProgressReporter(id, displayName, total)
-                            val source = body.byteStream()
-
-                            while (true) {
-                                ensureActive()
-                                val read = source.read(buf)
-                                if (read == -1) break
-                                fos.write(buf, 0, read)
-                                soFar += read
-                                progress.report(soFar)
-                            }
-                            fos.flush()
-                        }
-                        downloadUri
+                    val metadata = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                        put(MediaStore.Downloads.MIME_TYPE, resolveDownloadMimeType(fileName, mimeType))
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                        put(MediaStore.Downloads.IS_PENDING, 1)
                     }
-
+                    val downloadUri = contentResolver.insert(
+                        MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), metadata,
+                    ) ?: throw IOException("Failed to create download")
+                    pendingUri = downloadUri
+                    displayName = downloadUri.getFileName(this@DownloadService) ?: fileName
+                    val output = contentResolver.openOutputStream(downloadUri)
+                        ?: throw IOException("Failed to open download")
+                    output.use { fos ->
+                        val buf = ByteArray(8 * 1024)
+                        var soFar = 0L
+                        val progress = ProgressReporter(id, displayName, total)
+                        while (true) {
+                            ensureActive()
+                            val read = source.read(buf)
+                            if (read == -1) break
+                            fos.write(buf, 0, read)
+                            soFar += read
+                            if (reportProgress) progress.report(soFar)
+                        }
+                        fos.flush()
+                    }
                     ensureActive()
                     val values = ContentValues().apply {
                         put(MediaStore.Downloads.IS_PENDING, 0)
                     }
-                    if (contentResolver.update(published, values, null, null) != 1) {
+                    if (contentResolver.update(downloadUri, values, null, null) != 1) {
                         throw IOException("Failed to publish download")
                     }
-                    displayName = published.getFileName(this@DownloadService) ?: displayName
-                    published
+                    displayName = downloadUri.getFileName(this@DownloadService) ?: displayName
+                    return downloadUri
+                }
+                val uri = if (expected != null) {
+                    // Also validates size/hash before either value is used as a directory name.
+                    val dirName = RegistryDownloadStore.dirNameFor(expected)
+                    require(RegistryDownloadStore.expectedFromDirName(dirName) != null)
+                    val target = File(File(verifiedRoot, dirName), RegistryDownloadStore.sanitizeFileName(fileName))
+                    downloadLock(target.path).withLock {
+                        downloadVerified(id, url, fileName, expected, verifiedRoot, target, completionAction.canPause)
+                            .also { if (!completionAction.canPause) pendingUri = it }
+                    }
+                } else {
+                    fun open(client: OkHttpClient, offset: Long = 0, etag: String? = null) =
+                        client.newCall(Request.Builder().url(url).apply {
+                            cookie?.takeIf { it.isNotEmpty() }?.let { header("Cookie", it) }
+                            userAgent?.takeIf { it.isNotEmpty() }?.let { header("User-Agent", it) }
+                            if (completionAction.canPause) header("Accept-Encoding", "identity")
+                            if (offset > 0 && etag != null) {
+                                header("Range", "bytes=$offset-")
+                                header("If-Range", etag)
+                            }
+                        }.build()).let { call ->
+                            activeCalls[id] = call
+                            ensureActive()
+                            call.execute()
+                        }
+                    if (completionAction == DownloadCompletionAction.INSTALL_MODULE) {
+                        val key = resumeKey(listOf(url, fileName, cookie.orEmpty(), userAgent.orEmpty())
+                            .joinToString("") { "${it.length}:$it" })
+                        downloadLock(key).withLock {
+                            val root = File(cacheDir, "module-downloads")
+                            RegistryDownloadStore.cleanup(root, REGISTRY_DOWNLOAD_MAX_AGE_MS)
+                            val target = File(File(root, key), "module.zip")
+                            val client = ksuApp.okhttpClient.newBuilder().cache(null).build()
+                            val progress = ProgressReporter(id, fileName, canPause = true)
+                            val downloaded = downloadWithValidator(
+                                target, { offset, etag -> open(client, offset, etag) }, progress::report,
+                            ) { ensureActive() }
+                            try {
+                                downloaded.inputStream().use { saveToDownloads(it, downloaded.length(), reportProgress = false) }
+                            } finally {
+                                downloaded.delete()
+                                downloaded.parentFile?.delete()
+                            }
+                        }
+                    } else {
+                        open(ksuApp.okhttpClient).use { response ->
+                            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                            response.body.byteStream().use {
+                                saveToDownloads(it, response.body.contentLength(), reportProgress = true)
+                            }
+                        }
+                    }
                 }
                 ensureActive()
                 pendingUri = null
@@ -269,11 +315,15 @@ class DownloadService : Service() {
         }
         activeJobs[id] = job
         job.invokeOnCompletion { cause ->
+            val paused = pauseRequests.remove(id)
             if (cause is CancellationException &&
                 DownloadManager.downloads.value[id]?.status != DownloadManager.Status.COMPLETED
             ) {
-                DownloadManager.markFailed(id, "Cancelled")
                 notificationManager.cancel(id)
+                if (paused) {
+                    DownloadManager.markPaused(id)
+                    notificationManager.notify(COMPLETION_NOTIFICATION_ID_BASE + id, buildPausedNotification(fileName))
+                } else DownloadManager.markFailed(id, "Cancelled")
             }
             activeCalls.remove(id)?.cancel()
             activeJobs.remove(id)
@@ -282,15 +332,22 @@ class DownloadService : Service() {
         job.start()
     }
 
-    private inner class ProgressReporter(private val id: Int, private val displayName: String, private val total: Long) {
+    private inner class ProgressReporter(
+        private val id: Int,
+        private val displayName: String,
+        private val total: Long = -1,
+        private val canPause: Boolean = false,
+    ) {
         private var lastNotifiedProgress = -1
 
-        fun report(soFar: Long) {
+        fun report(soFar: Long) = report(soFar, total)
+
+        fun report(soFar: Long, total: Long) {
             if (total <= 0) return
             val percent = ((soFar * 100L) / total).toInt().coerceIn(0, 100)
             DownloadManager.updateProgress(id, percent)
-            if (percent - lastNotifiedProgress >= 2 || percent == 100) {
-                notificationManager.notify(id, buildProgressNotification(id, displayName, percent))
+            if (percent < lastNotifiedProgress || percent - lastNotifiedProgress >= 2 || percent == 100) {
+                notificationManager.notify(id, buildProgressNotification(id, displayName, percent, canPause))
                 lastNotifiedProgress = percent
             }
         }
@@ -299,11 +356,12 @@ class DownloadService : Service() {
     private fun registryStoreRoot(): File = File(filesDir, RegistryDownloadStore.DIR_NAME)
 
     /**
-     * Registry release ZIP: only GitHub Release URLs (and their CDN redirect targets), streamed
-     * into app-private storage while size + SHA-256 are checked. A mismatching file is deleted
-     * and never published; the flash step re-verifies the stored bytes before installing.
+     * Registry ZIPs and manager APKs both require verified GitHub release bytes.
+     * Resumable updates retain a private partial file until it can be verified.
      */
-    private fun CoroutineScope.downloadVerified(id: Int, url: String, fileName: String, expected: ExpectedFile, root: File): Uri {
+    private fun CoroutineScope.downloadVerified(
+        id: Int, url: String, fileName: String, expected: ExpectedFile, root: File, target: File, resumable: Boolean,
+    ): Uri {
         if (!RegistryUrls.isAllowedReleaseDownloadUrl(url)) {
             throw DownloadVerificationException(
                 DownloadVerificationException.Reason.URL_NOT_ALLOWED,
@@ -315,12 +373,23 @@ class DownloadService : Service() {
         } catch (error: SecurityException) {
             Log.w("DownloadService", "Could not clean up old registry downloads", error)
         }
-        val call = registryClient().newCall(Request.Builder().url(url).build())
-        activeCalls[id] = call
-        ensureActive()
-        val file = call.execute().use { resp ->
+        val client = registryClient().let { if (resumable) it.newBuilder().cache(null).build() else it }
+        val progress = ProgressReporter(id, fileName, expected.size, canPause = resumable)
+        fun open(offset: Long) = client.newCall(Request.Builder().url(url).apply {
+            if (resumable) {
+                header("Accept-Encoding", "identity")
+                if (offset > 0) header("Range", "bytes=$offset-")
+            }
+        }.build()).let { call ->
+            activeCalls[id] = call
+            ensureActive()
+            call.execute()
+        }
+        if (resumable) {
+            return Uri.fromFile(downloadResumable(target, expected, ::open, progress::report) { ensureActive() })
+        }
+        val file = open(0).use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
-            val progress = ProgressReporter(id, fileName, expected.size)
             RegistryDownloadStore.download(
                 input = resp.body.byteStream(),
                 root = root,
@@ -348,7 +417,8 @@ class DownloadService : Service() {
     private fun buildProgressNotification(
         id: Int,
         fileName: String,
-        progress: Int
+        progress: Int,
+        canPause: Boolean = false,
     ) = NotificationCompat.Builder(this, CHANNEL_ID)
         .setContentTitle(getString(R.string.download_progress_title, fileName))
         .setContentText("$progress%")
@@ -358,7 +428,7 @@ class DownloadService : Service() {
         .setSilent(true)
         .addAction(
             android.R.drawable.ic_menu_close_clear_cancel,
-            getString(R.string.download_cancel),
+            getString(if (canPause) R.string.home_manager_pause_download else R.string.download_cancel),
             createCancelPendingIntent(id)
         )
         .build()
@@ -437,6 +507,13 @@ class DownloadService : Service() {
             }
         )
         .setSmallIcon(android.R.drawable.stat_notify_error)
+        .setAutoCancel(true)
+        .build()
+
+    private fun buildPausedNotification(fileName: String) = NotificationCompat.Builder(this, CHANNEL_ID)
+        .setContentTitle(getString(R.string.home_manager_pause_download))
+        .setContentText(getString(R.string.download_paused_hint, fileName))
+        .setSmallIcon(android.R.drawable.stat_sys_download)
         .setAutoCancel(true)
         .build()
 

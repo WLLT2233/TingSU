@@ -22,6 +22,10 @@
     <string name="home_manager_download_apk">Download APK</string>
     <string name="home_manager_download_progress">Downloading update: %1$d%%</string>
     <string name="home_manager_retry_download">Retry download</string>
+    <string name="home_manager_resume_download">Resume download</string>
+    <string name="home_manager_pause_download">Pause</string>
+    <string name="download_paused_hint">%1$s is paused. Return to its download page to continue.</string>
+    <string name="home_manager_download_paused">Download interrupted. You can continue from the saved progress.</string>
     <string name="home_manager_download_failed">Could not download or verify the update. Try again or use the release page.</string>
     <string name="home_manager_download_ready">APK downloaded. Tap Install update, then confirm in Android.</string>
     <string name="home_manager_install_apk">Install update</string>

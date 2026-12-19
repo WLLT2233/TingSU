@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -54,6 +55,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -80,6 +82,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -264,6 +267,18 @@ internal fun WorkspaceBrowser(
         else { leftForward = history.dropLast(1); leftBack = leftBack + currentPath }
         navigate(target, rightPane, false)
     }
+    fun swapPanes() {
+        val formerLeft = left
+        val formerBack = leftBack
+        val formerForward = leftForward
+        left = right
+        leftBack = rightBack
+        leftForward = rightForward
+        right = formerLeft
+        rightBack = formerBack
+        rightForward = formerForward
+        activeRight = !activeRight
+    }
     fun grantShared() {
         runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:${context.packageName}".toUri())) }
             .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }.onFailure { actionError = context.getString(R.string.workspace_shared_grant) } }
@@ -307,9 +322,8 @@ internal fun WorkspaceBrowser(
         AppearanceIconButton(Icons.Rounded.MoreVert, stringResource(R.string.workspace_more)) { topMenu = true }
     }
     val browser: @Composable (PaddingValues) -> Unit = { insets ->
-        Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
-            .padding(start = 12.dp, end = 12.dp, bottom = bottomPadding)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).padding(bottom = bottomPadding)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(Modifier.clip(RoundedCornerShape(20.dp)).background(colors.subtle)
                     .clickable(enabled = !staging, role = Role.Button) { chooseAccess = true }
@@ -318,6 +332,8 @@ internal fun WorkspaceBrowser(
                     Icon(Icons.Rounded.Storage, null, Modifier.size(16.dp), tint = ink)
                     WorkspaceTextLabel(stringResource(backend.label), color = ink, size = 13.sp)
                 }
+                WorkspaceTextLabel(active, Modifier.weight(1f).padding(horizontal = 8.dp),
+                    color = ink, size = 13.sp, maxLines = 2, emphasized = true)
                 if (staging) CircularProgressIndicator(Modifier.size(20.dp), color = colors.accent, strokeWidth = 2.dp)
                 else AppearanceAction(stringResource(R.string.workspace_queue_count, queued), onQueue)
             }
@@ -327,7 +343,7 @@ internal fun WorkspaceBrowser(
                         formatWorkspaceBytes(summary.bytes),
                         formatWorkspaceBytes((summary.totalBytes - summary.availableBytes).coerceAtLeast(0L)),
                         formatWorkspaceBytes(summary.totalBytes)),
-                    Modifier.padding(horizontal = 4.dp, vertical = 5.dp),
+                    Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     color = colors.muted, size = 12.sp, maxLines = 2,
                 )
             }
@@ -346,9 +362,10 @@ internal fun WorkspaceBrowser(
                     AppearanceAction(stringResource(R.string.close), { clipboard = null }, !staging)
                 }
             }
-            Row(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp)) {
                 WorkspacePane(Modifier.weight(1f), storage, backend, left, boundary(left), !activeRight, revision + refreshFiles, ink, locations,
                     { activeRight = false }, { navigate(it, false) }, selecting, selection, ::selectFiles, grant(backend)) { path, action -> paneAction(path, action, right) }
+                Box(Modifier.width(1.dp).fillMaxHeight().background(colors.subtle))
                 WorkspacePane(Modifier.weight(1f), storage, backend, right, boundary(right), activeRight, revision + refreshFiles, ink, locations,
                     { activeRight = true }, { navigate(it, true) }, selecting, selection, ::selectFiles, grant(backend)) { path, action -> paneAction(path, action, left) }
             }
@@ -357,7 +374,7 @@ internal fun WorkspaceBrowser(
                 AppearanceIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.workspace_history_back)) { goBack(activeRight) }
                 AppearanceIconButton(Icons.AutoMirrored.Rounded.ArrowForward, stringResource(R.string.workspace_history_forward)) { goForward(activeRight) }
                 AppearanceIconButton(Icons.Rounded.Add, stringResource(R.string.workspace_new_file)) { trigger(FileWorkspaceAction.NewFile, active) }
-                AppearanceIconButton(Icons.Rounded.CheckCircle, stringResource(R.string.workspace_select_files)) { if (!staging) selecting = true }
+                AppearanceIconButton(Icons.Rounded.SwapHoriz, stringResource(R.string.workspace_swap_panes)) { if (!staging) swapPanes() }
                 AppearanceIconButton(Icons.Rounded.ArrowUpward, stringResource(R.string.workspace_parent)) { parent?.let { navigate(it, activeRight) } }
               }
             }
@@ -396,6 +413,7 @@ internal fun WorkspaceBrowser(
         AppearanceChoice(stringResource(R.string.workspace_add_bookmark), onClick = { storage.addBookmark(active); topMenu = false; revision++ })
         AppearanceChoice(stringResource(R.string.workspace_bookmarks), summary = stringResource(R.string.workspace_bookmarks_summary), onClick = { topMenu = false; showBookmarks = true })
         AppearanceChoice(stringResource(R.string.workspace_refresh), onClick = { topMenu = false; revision++ })
+        AppearanceChoice(stringResource(R.string.workspace_select_files), onClick = { topMenu = false; if (!staging) selecting = true })
         AppearanceChoice(stringResource(R.string.file_terminal), onClick = { topMenu = false; navigator.push(Route.Terminal) })
     }
     if (current && showSearch && backend == WorkspaceBackend.Shared) {
@@ -523,8 +541,7 @@ private fun WorkspacePane(
     val parent = workspaceParent(path, boundary)
     val colors = workspaceColors()
     val accent = colors.accent
-    WorkspaceSurface(modifier.fillMaxHeight()) {
-      Column {
+    Column(modifier.fillMaxHeight()) {
         Row(Modifier.fillMaxWidth().background(if (active) colors.selection else colors.subtle).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             WorkspaceTextLabel(path, Modifier.weight(1f).clickable(role = Role.Button) {
                 onFocus(); address = path; chooseLocation = true
@@ -599,7 +616,6 @@ private fun WorkspacePane(
                 }
             } } }
         }
-      }
     }
     val target = workspaceAbsolutePath(address)
     if (chooseLocation) AppearanceDialog(stringResource(R.string.workspace_locations), { chooseLocation = false }, stringResource(R.string.workspace_go), { target?.let { chooseLocation = false; onPath(it) } }, cancelLabel = stringResource(android.R.string.cancel), confirmEnabled = target != null) {
@@ -618,35 +634,68 @@ private fun WorkspacePane(
     chosenFile?.let { file ->
         val type = workspaceFileType(file)
         AppearanceDialog(File(file).name, { chosenFile = null }, stringResource(R.string.close), { chosenFile = null }) {
-            Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState())) {
             fun select(action: FileWorkspaceAction) { chosenFile = null; onFile(file, action) }
-            if (!chosenDirectory) {
-                AppearanceChoice(stringResource(if (type == WorkspaceFileType.Apk) R.string.workspace_install_apk else R.string.workspace_open_file), onClick = { select(FileWorkspaceAction.Open) })
-                AppearanceChoice(stringResource(R.string.workspace_open_with), onClick = { select(FileWorkspaceAction.OpenWith) })
-                if (type == WorkspaceFileType.Zip) AppearanceChoice(stringResource(R.string.file_workspace_add_zip), onClick = { select(FileWorkspaceAction.Queue) })
-                if (type == WorkspaceFileType.Script) AppearanceChoice(stringResource(R.string.workspace_run_script), onClick = { select(FileWorkspaceAction.Run) })
+            val actions = buildList {
+                fun addAction(label: Int, icon: ImageVector, action: FileWorkspaceAction) = add(WorkspaceMenuEntry(label, icon) { select(action) })
+                addAction(R.string.workspace_copy_to_other, Icons.Rounded.ContentCopy, FileWorkspaceAction.CopyToOther)
+                addAction(R.string.workspace_move_to_other, Icons.AutoMirrored.Rounded.DriveFileMove, FileWorkspaceAction.MoveToOther)
+                addAction(R.string.file_picker_delete, Icons.Rounded.Delete, FileWorkspaceAction.Delete)
+                addAction(R.string.file_picker_rename, Icons.Rounded.Edit, FileWorkspaceAction.Rename)
+                add(WorkspaceMenuEntry(R.string.workspace_tools, Icons.Rounded.Build) { chosenFile = null; toolsFor = file })
+                addAction(R.string.workspace_compress, Icons.Rounded.FolderZip, FileWorkspaceAction.Compress)
+                addAction(R.string.workspace_properties, Icons.Rounded.Description, FileWorkspaceAction.Properties)
+                if (!chosenDirectory) {
+                    addAction(R.string.workspace_share, Icons.Rounded.Share, FileWorkspaceAction.Share)
+                    addAction(R.string.workspace_open_with, Icons.Rounded.Description, FileWorkspaceAction.OpenWith)
+                }
+                addAction(R.string.workspace_add_bookmark, Icons.Rounded.BookmarkAdd, FileWorkspaceAction.Bookmark)
+                addAction(R.string.workspace_select_files, Icons.Rounded.CheckCircle, FileWorkspaceAction.Select)
             }
-            AppearanceChoice(stringResource(R.string.workspace_copy_to_other), leading = { Icon(Icons.Rounded.ContentCopy, null) }, onClick = { select(FileWorkspaceAction.CopyToOther) })
-            AppearanceChoice(stringResource(R.string.workspace_move_to_other), leading = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, null) }, onClick = { select(FileWorkspaceAction.MoveToOther) })
-            AppearanceChoice(stringResource(R.string.workspace_copy), onClick = { select(FileWorkspaceAction.Copy) })
-            AppearanceChoice(stringResource(R.string.workspace_cut), onClick = { select(FileWorkspaceAction.Cut) })
-            AppearanceChoice(stringResource(R.string.workspace_select_files), onClick = { select(FileWorkspaceAction.Select) })
-            AppearanceChoice(stringResource(R.string.file_picker_delete), leading = { Icon(Icons.Rounded.Delete, null) }, onClick = { select(FileWorkspaceAction.Delete) })
-            AppearanceChoice(stringResource(R.string.file_picker_rename), leading = { Icon(Icons.Rounded.Edit, null) }, onClick = { select(FileWorkspaceAction.Rename) })
-            AppearanceChoice(stringResource(R.string.workspace_tools), leading = { Icon(Icons.Rounded.Build, null) }, onClick = { chosenFile = null; toolsFor = file })
-            AppearanceChoice(stringResource(R.string.workspace_compress), leading = { Icon(Icons.Rounded.FolderZip, null) }, onClick = { select(FileWorkspaceAction.Compress) })
-            AppearanceChoice(stringResource(R.string.workspace_properties), leading = { Icon(Icons.Rounded.Description, null) }, onClick = { select(FileWorkspaceAction.Properties) })
-            if (!chosenDirectory) AppearanceChoice(stringResource(R.string.workspace_share), leading = { Icon(Icons.Rounded.Share, null) }, onClick = { select(FileWorkspaceAction.Share) })
-            AppearanceChoice(stringResource(R.string.workspace_add_bookmark), leading = { Icon(Icons.Rounded.BookmarkAdd, null) }, onClick = { select(FileWorkspaceAction.Bookmark) })
-            }
+            WorkspaceActionGrid(actions)
         }
     }
     toolsFor?.let { file ->
         val type = workspaceFileType(file)
         AppearanceDialog(stringResource(R.string.workspace_tools), { toolsFor = null }, stringResource(R.string.close), { toolsFor = null }) {
-            AppearanceChoice(stringResource(R.string.workspace_compress), leading = { Icon(Icons.Rounded.FolderZip, null) }, onClick = { toolsFor = null; onFile(file, FileWorkspaceAction.Compress) })
-            if (type == WorkspaceFileType.Zip) AppearanceChoice(stringResource(R.string.workspace_extract), leading = { Icon(Icons.Rounded.Unarchive, null) }, onClick = { toolsFor = null; onFile(file, FileWorkspaceAction.Extract) })
-            if (!chosenDirectory) AppearanceChoice(stringResource(R.string.workspace_checksum), leading = { Icon(Icons.Rounded.Calculate, null) }, onClick = { toolsFor = null; onFile(file, FileWorkspaceAction.Checksum) })
+            val actions = buildList {
+                fun addAction(label: Int, icon: ImageVector, action: FileWorkspaceAction) =
+                    add(WorkspaceMenuEntry(label, icon) { toolsFor = null; onFile(file, action) })
+                addAction(R.string.workspace_copy, Icons.Rounded.ContentCopy, FileWorkspaceAction.Copy)
+                addAction(R.string.workspace_cut, Icons.AutoMirrored.Rounded.DriveFileMove, FileWorkspaceAction.Cut)
+                if (!chosenDirectory) {
+                    addAction(R.string.workspace_checksum, Icons.Rounded.Calculate, FileWorkspaceAction.Checksum)
+                    if (type == WorkspaceFileType.Zip) {
+                        addAction(R.string.workspace_extract, Icons.Rounded.Unarchive, FileWorkspaceAction.Extract)
+                        addAction(R.string.file_workspace_add_zip, Icons.Rounded.FolderZip, FileWorkspaceAction.Queue)
+                    }
+                    if (type == WorkspaceFileType.Script) addAction(R.string.workspace_run_script, Icons.Rounded.Build, FileWorkspaceAction.Run)
+                    if (type == WorkspaceFileType.Apk) addAction(R.string.workspace_install_apk, Icons.Rounded.Archive, FileWorkspaceAction.Open)
+                }
+            }
+            WorkspaceActionGrid(actions)
+        }
+    }
+}
+
+private data class WorkspaceMenuEntry(val label: Int, val icon: ImageVector, val onClick: () -> Unit)
+
+@Composable
+private fun WorkspaceActionGrid(entries: List<WorkspaceMenuEntry>) {
+    val colors = workspaceColors()
+    val ink = fileWorkspaceInk()
+    Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState())) {
+        entries.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { entry ->
+                    Row(Modifier.weight(1f).heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClick = entry.onClick).padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(entry.icon, null, Modifier.size(19.dp), tint = colors.accent)
+                        WorkspaceTextLabel(stringResource(entry.label), color = ink, size = 13.sp, maxLines = 2)
+                    }
+                }
+                if (pair.size == 1) Box(Modifier.weight(1f))
+            }
         }
     }
 }

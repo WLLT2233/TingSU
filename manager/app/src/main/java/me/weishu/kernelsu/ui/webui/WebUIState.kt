@@ -20,7 +20,8 @@ sealed class WebUIEvent {
     data class ShowAlert(val message: String, val result: JsResult) : WebUIEvent()
     data class ShowConfirm(val message: String, val result: JsResult) : WebUIEvent()
     data class ShowPrompt(val message: String, val defaultValue: String, val result: JsPromptResult) : WebUIEvent()
-    data class ShowFileChooser(val intent: Intent) : WebUIEvent()
+    data class ShowFileChooser(val acceptTypes: List<String>, val multiple: Boolean) : WebUIEvent()
+    data class ShowPlatformFileAction(val intent: Intent) : WebUIEvent()
 }
 
 class WebUIState {

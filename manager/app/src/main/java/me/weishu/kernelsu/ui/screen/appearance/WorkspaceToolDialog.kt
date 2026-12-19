@@ -52,7 +52,7 @@ import java.util.Date
 internal sealed interface WorkspaceTool {
     val path: String
     data class Text(override val path: String, val backend: WorkspaceBackend, val preview: WorkspaceText, val editing: Boolean = false) : WorkspaceTool
-    data class Zip(override val path: String, val entries: List<WorkspaceZipEntry>) : WorkspaceTool
+    data class Zip(override val path: String, val backend: WorkspaceBackend, val entries: List<WorkspaceZipEntry>) : WorkspaceTool
     data class Image(override val path: String, val bitmap: Bitmap) : WorkspaceTool
     data class Properties(override val path: String, val backend: WorkspaceBackend, val data: WorkspaceProperties) : WorkspaceTool
     data class Permissions(override val path: String, val backend: WorkspaceBackend, val data: WorkspaceProperties) : WorkspaceTool
@@ -60,7 +60,7 @@ internal sealed interface WorkspaceTool {
     data class Delete(override val path: String, val backend: WorkspaceBackend, val summary: WorkspaceDeleteSummary) : WorkspaceTool
     data class Transfer(override val path: String, val backend: WorkspaceBackend, val operation: WorkspaceOperation, val target: String) : WorkspaceTool
     data class InstallPermission(override val path: String) : WorkspaceTool
-    data class Output(override val path: String, val result: WorkspaceCommandResult) : WorkspaceTool
+    data class Output(override val path: String, val result: WorkspaceCommandResult, val script: Boolean = true) : WorkspaceTool
 }
 
 @Composable
@@ -105,6 +105,9 @@ internal fun WorkspaceToolDialog(
                 if (tool.entries.size > 2_000) item { AppearanceCopy(stringResource(R.string.workspace_preview_truncated)) }
                 items(tool.entries.take(2_000)) { entry -> AppearanceCopy(if (entry.directory || entry.size < 0) entry.name else entry.name + "  -  " + entry.size + " B") }
             }
+            AppearanceAction(stringResource(R.string.workspace_extract), {
+                openTool(WorkspaceTool.Change(tool.path, tool.backend, WorkspaceOperation.Extract))
+            })
         }
         is WorkspaceTool.Properties -> {
             val date = Date(tool.data.modified * 1000L)
@@ -112,11 +115,18 @@ internal fun WorkspaceToolDialog(
             AppearanceDialog(stringResource(R.string.workspace_properties), dismiss, close, dismiss) {
                 val permissions = workspacePermissionBits(tool.data.mode).symbolic() + " (" + tool.data.mode + ")"
                 SelectionContainer {
-                    AppearanceCopy(stringResource(R.string.workspace_property_detail, name, File(tool.path).parent.orEmpty(),
-                        formatWorkspaceBytes(tool.data.bytes), DateFormat.getMediumDateFormat(context).format(date) + " " +
-                            DateFormat.getTimeFormat(context).format(date), permissions, tool.data.uid, tool.data.gid))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        WorkspaceProperty(R.string.workspace_name, name)
+                        WorkspaceProperty(R.string.workspace_property_folder, File(tool.path).parent.orEmpty())
+                        WorkspaceProperty(R.string.workspace_property_kind, tool.data.type)
+                        WorkspaceProperty(R.string.workspace_property_size, "${formatWorkspaceBytes(tool.data.bytes)} (${tool.data.bytes} B)")
+                        WorkspaceProperty(R.string.workspace_property_modified,
+                            DateFormat.getMediumDateFormat(context).format(date) + " " + DateFormat.getTimeFormat(context).format(date))
+                        WorkspaceProperty(R.string.workspace_permissions, permissions)
+                        WorkspaceProperty(R.string.workspace_permission_owner, tool.data.uid)
+                        WorkspaceProperty(R.string.workspace_permission_group, tool.data.gid)
+                    }
                 }
-                AppearanceCopy(stringResource(R.string.workspace_property_type, tool.data.type))
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppearanceAction(stringResource(R.string.workspace_permissions), { openTool(WorkspaceTool.Permissions(tool.path, tool.backend, tool.data)) })
                     AppearanceAction(stringResource(R.string.workspace_ownership), {
@@ -129,20 +139,25 @@ internal fun WorkspaceToolDialog(
             }
         }
         is WorkspaceTool.Permissions -> {
-            var mode by rememberSaveable(tool.path) { mutableStateOf(tool.data.mode) }
+            val modeField = rememberTextFieldState(tool.data.mode)
+            val mode = modeField.text.toString()
             val bits = workspacePermissionBits(mode)
+            fun setMode(value: String) {
+                modeField.edit { replace(0, length, value) }
+            }
             AppearanceDialog(stringResource(R.string.workspace_permissions), dismiss, save, { change(tool.path, tool.backend, WorkspaceOperation.Mode, mode) }, cancel, confirmEnabled = workspaceValidMode(mode)) {
                 PermissionHeader()
-                PermissionRow(stringResource(R.string.workspace_permission_owner), listOf(bits.ownerRead, bits.ownerWrite, bits.ownerExecute), { index, value -> mode = bits.copy(ownerRead = if (index == 0) value else bits.ownerRead, ownerWrite = if (index == 1) value else bits.ownerWrite, ownerExecute = if (index == 2) value else bits.ownerExecute).mode() })
-                PermissionRow(stringResource(R.string.workspace_permission_group), listOf(bits.groupRead, bits.groupWrite, bits.groupExecute), { index, value -> mode = bits.copy(groupRead = if (index == 0) value else bits.groupRead, groupWrite = if (index == 1) value else bits.groupWrite, groupExecute = if (index == 2) value else bits.groupExecute).mode() })
-                PermissionRow(stringResource(R.string.workspace_permission_other), listOf(bits.otherRead, bits.otherWrite, bits.otherExecute), { index, value -> mode = bits.copy(otherRead = if (index == 0) value else bits.otherRead, otherWrite = if (index == 1) value else bits.otherWrite, otherExecute = if (index == 2) value else bits.otherExecute).mode() })
+                PermissionRow(stringResource(R.string.workspace_permission_owner), listOf(bits.ownerRead, bits.ownerWrite, bits.ownerExecute), { index, value -> setMode(bits.copy(ownerRead = if (index == 0) value else bits.ownerRead, ownerWrite = if (index == 1) value else bits.ownerWrite, ownerExecute = if (index == 2) value else bits.ownerExecute).mode()) })
+                PermissionRow(stringResource(R.string.workspace_permission_group), listOf(bits.groupRead, bits.groupWrite, bits.groupExecute), { index, value -> setMode(bits.copy(groupRead = if (index == 0) value else bits.groupRead, groupWrite = if (index == 1) value else bits.groupWrite, groupExecute = if (index == 2) value else bits.groupExecute).mode()) })
+                PermissionRow(stringResource(R.string.workspace_permission_other), listOf(bits.otherRead, bits.otherWrite, bits.otherExecute), { index, value -> setMode(bits.copy(otherRead = if (index == 0) value else bits.otherRead, otherWrite = if (index == 1) value else bits.otherWrite, otherExecute = if (index == 2) value else bits.otherExecute).mode()) })
                 AppearanceCopy(stringResource(R.string.workspace_special_permissions), Modifier.padding(top = 6.dp))
                 FlowRow {
-                    PermissionOption(stringResource(R.string.workspace_set_uid), bits.setUid) { mode = bits.copy(setUid = it).mode() }
-                    PermissionOption(stringResource(R.string.workspace_set_gid), bits.setGid) { mode = bits.copy(setGid = it).mode() }
-                    PermissionOption(stringResource(R.string.workspace_sticky), bits.sticky) { mode = bits.copy(sticky = it).mode() }
+                    PermissionOption(stringResource(R.string.workspace_set_uid), bits.setUid) { setMode(bits.copy(setUid = it).mode()) }
+                    PermissionOption(stringResource(R.string.workspace_set_gid), bits.setGid) { setMode(bits.copy(setGid = it).mode()) }
+                    PermissionOption(stringResource(R.string.workspace_sticky), bits.sticky) { setMode(bits.copy(sticky = it).mode()) }
                 }
-                AppearanceCopy(bits.symbolic() + " (" + mode + ")", Modifier.padding(top = 8.dp), title = true)
+                WorkspaceField(modeField, stringResource(R.string.workspace_octal_mode))
+                AppearanceCopy(bits.symbolic(), Modifier.padding(top = 8.dp), title = true)
                 AppearanceCopy(stringResource(R.string.workspace_permission_limits))
             }
         }
@@ -165,7 +180,7 @@ internal fun WorkspaceToolDialog(
             val creating = tool.operation == WorkspaceOperation.NewFile || tool.operation == WorkspaceOperation.NewFolder
             val isScript = tool.operation == WorkspaceOperation.Script
             val ownership = tool.operation == WorkspaceOperation.Ownership
-            var runAsRoot by rememberSaveable(tool.path) { mutableStateOf(false) }
+            var runAsRoot by rememberSaveable(tool.path, tool.backend) { mutableStateOf(tool.backend == WorkspaceBackend.Root) }
             var busybox by rememberSaveable(tool.path) { mutableStateOf(false) }
             val identity = if (runAsRoot) WorkspaceBackend.Root else if (tool.backend == WorkspaceBackend.Bridge) WorkspaceBackend.Bridge else WorkspaceBackend.Shared
             val label = when (tool.operation) {
@@ -192,6 +207,7 @@ internal fun WorkspaceToolDialog(
                         PermissionOption(stringResource(R.string.workspace_run_as_root), runAsRoot) { runAsRoot = it }
                         if (runAsRoot) PermissionOption(stringResource(R.string.workspace_busybox), busybox) { busybox = it }
                     }
+                    AppearanceCopy(stringResource(R.string.workspace_script_timeout))
                     AppearanceAction(stringResource(R.string.workspace_edit_text), { request(tool.path, tool.backend, WorkspaceOperation.Script) })
                 } else {
                     WorkspaceField(value, { value = it }, stringResource(if (ownership) R.string.workspace_uid_gid else R.string.workspace_name))
@@ -202,7 +218,20 @@ internal fun WorkspaceToolDialog(
             }
         }
         is WorkspaceTool.InstallPermission -> AppearanceDialog(name, dismiss, stringResource(R.string.workspace_grant), installPermission, cancel) { AppearanceCopy(stringResource(R.string.workspace_install_permission)) }
-        is WorkspaceTool.Output -> AppearanceDialog(name, dismiss, close, dismiss) { Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState())) { AppearanceCopy(stringResource(R.string.workspace_script_exit, tool.result.exitCode)); SelectionContainer { AppearanceCopy(tool.result.output) } } }
+        is WorkspaceTool.Output -> AppearanceDialog(name, dismiss, close, dismiss) {
+            Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState())) {
+                if (tool.script) AppearanceCopy(stringResource(R.string.workspace_script_exit, tool.result.exitCode))
+                SelectionContainer { AppearanceCopy(tool.result.output) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkspaceProperty(label: Int, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AppearanceCopy(stringResource(label), Modifier.weight(0.4f))
+        AppearanceCopy(value, Modifier.weight(0.6f))
     }
 }
 

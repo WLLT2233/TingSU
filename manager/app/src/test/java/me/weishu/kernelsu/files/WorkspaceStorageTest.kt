@@ -31,6 +31,18 @@ class WorkspaceStorageTest {
         assertEquals(WorkspaceFileType.Script, workspaceFileType(path))
     }
 
+    @Test fun supportsOctal777AndPassesScriptPathAndWorkingDirectorySeparately() {
+        assertEquals("0777", workspaceModeArgument("777"))
+        assertEquals("0777", workspaceModeArgument("0777"))
+        assertEquals("rwxrwxrwx", workspacePermissionBits("0777").symbolic())
+        assertThrows(IllegalArgumentException::class.java) { workspaceModeArgument("0888") }
+        val script = "/storage/Download/with spaces/it's a script.sh"
+        val args = WorkspaceOperation.Script.command(script, "")
+        assertEquals(listOf(script, "/storage/Download/with spaces"), args.takeLast(2))
+        assertFalse(args[2].contains(script))
+        assertTrue(args[2].contains("/system/bin/sh"))
+    }
+
     @Test fun textPreviewIsBoundedAndReportsTruncation() {
         val longer = ByteArray(WORKSPACE_TEXT_LIMIT + 1) { 'a'.code.toByte() }
         val text = readWorkspaceText(longer.inputStream())

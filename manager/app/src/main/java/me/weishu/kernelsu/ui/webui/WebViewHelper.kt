@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
@@ -235,11 +234,15 @@ internal suspend fun prepareWebView(
                     webUIState.filePathCallback?.onReceiveValue(null)
                     webUIState.filePathCallback = filePathCallback
 
-                    val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply { type = "*/*" }
-                    if (fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
-                        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    webUIState.uiEvent = if (fileChooserParams != null &&
+                        (fileChooserParams.isCaptureEnabled || fileChooserParams.mode == FileChooserParams.MODE_SAVE)) {
+                        WebUIEvent.ShowPlatformFileAction(fileChooserParams.createIntent())
+                    } else {
+                        WebUIEvent.ShowFileChooser(
+                            fileChooserParams?.acceptTypes?.toList().orEmpty(),
+                            fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE,
+                        )
                     }
-                    webUIState.uiEvent = WebUIEvent.ShowFileChooser(intent)
                     return true
                 }
             }

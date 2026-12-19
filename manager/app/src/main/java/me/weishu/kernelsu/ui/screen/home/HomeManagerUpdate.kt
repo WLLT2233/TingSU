@@ -3,14 +3,10 @@ package me.weishu.kernelsu.ui.screen.home
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -20,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -31,13 +26,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.BuildConfig
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.registry.resumableDownloadPart
 import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
+import me.weishu.kernelsu.ui.component.dialog.ConfirmDialogContent
 import me.weishu.kernelsu.ui.component.markdown.MarkdownContent
-import me.weishu.kernelsu.ui.screen.appearance.AppearanceAction
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceCopy
-import me.weishu.kernelsu.ui.screen.appearance.AppearanceDialog
-import me.weishu.kernelsu.ui.screen.appearance.AppearancePanel
 import me.weishu.kernelsu.ui.util.APK_MIME_TYPE
 import me.weishu.kernelsu.ui.util.DownloadCompletionAction
 import me.weishu.kernelsu.ui.util.DownloadManager
@@ -67,13 +61,17 @@ private fun ManagerUpdateDialog(version: LatestVersionInfo, beta: Boolean, openU
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
     val pending = task?.status == DownloadManager.Status.PENDING
     val running = pending || task?.status == DownloadManager.Status.DOWNLOADING
-    val ready = !running && apk != null && managerUpdateFile(context, apk).let { it.isFile && it.length() == apk.expected.size }
+    val target = apk?.let { managerUpdateFile(context, it) }
+    val ready = !running && apk != null && target != null && target.isFile && target.length() == apk.expected.size
+    val canResume = !running && !ready && apk != null && target != null &&
+        resumableDownloadPart(target).length() in 1L..apk.expected.size
     val failed = task?.status == DownloadManager.Status.FAILED && !ready
     val confirm = when {
         apk == null -> R.string.home_view_manager_release
         installing -> R.string.home_manager_preparing_install
         running -> R.string.home_manager_downloading
         ready -> R.string.home_manager_install_apk
+        canResume -> R.string.home_manager_resume_download
         failed -> R.string.home_manager_retry_download
         else -> R.string.home_manager_download_apk
     }
@@ -83,16 +81,18 @@ private fun ManagerUpdateDialog(version: LatestVersionInfo, beta: Boolean, openU
         UiStyle.Material -> MaterialTheme.colorScheme.primary
     }
 
-    AppearanceDialog(
+    val openRelease = { openUrl(version.downloadUrl) }
+    ConfirmDialogContent(
         title = stringResource(if (beta) R.string.home_manager_beta_update_label else R.string.home_manager_update_label),
         onDismiss = close,
-        cancelLabel = stringResource(R.string.close),
+        secondaryLabel = stringResource(if (apk == null) R.string.close else R.string.home_manager_release_page),
+        onSecondary = if (apk == null) close else openRelease,
         confirmLabel = stringResource(confirm),
         confirmEnabled = !running && !installing,
         onConfirm = {
             error = null
             when {
-                apk == null -> openUrl(version.downloadUrl)
+                apk == null -> openRelease()
                 ready -> if (!installing) {
                     installing = true
                     scope.launch {
@@ -116,22 +116,16 @@ private fun ManagerUpdateDialog(version: LatestVersionInfo, beta: Boolean, openU
             }
         },
         content = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AppearancePanel(Modifier.fillMaxWidth()) {
-                    Row(
-                        Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Filled.SystemUpdate, contentDescription = null, modifier = Modifier.size(22.dp), tint = accent)
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            AppearanceCopy(version.versionName, title = true)
-                            AppearanceCopy(stringResource(R.string.home_manager_current_version, BuildConfig.VERSION_NAME))
-                            if (apk != null) {
-                                val apkSize = Formatter.formatShortFileSize(context, apk.expected.size)
-                                AppearanceCopy(stringResource(R.string.home_manager_apk_size, apkSize))
-                            }
-                        }
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AppearanceCopy(version.versionName, title = true)
+                    AppearanceCopy(stringResource(R.string.home_manager_current_version, BuildConfig.VERSION_NAME))
+                    if (apk != null) {
+                        val apkSize = Formatter.formatShortFileSize(context, apk.expected.size)
+                        AppearanceCopy(stringResource(R.string.home_manager_apk_size, apkSize))
                     }
                 }
                 if (separateApp) AppearanceCopy(stringResource(R.string.home_manager_separate_package))
@@ -141,7 +135,7 @@ private fun ManagerUpdateDialog(version: LatestVersionInfo, beta: Boolean, openU
                         AppearanceCopy(stringResource(R.string.home_manager_download_pending))
                         LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent, trackColor = track)
                     } else {
-                        val progress = (task?.progress ?: 0).coerceIn(0, 100)
+                        val progress = task.progress.coerceIn(0, 100)
                         AppearanceCopy(stringResource(R.string.home_manager_download_progress, progress))
                         LinearProgressIndicator(
                             progress = { progress / 100f },
@@ -153,6 +147,7 @@ private fun ManagerUpdateDialog(version: LatestVersionInfo, beta: Boolean, openU
                 } else {
                     val message = error ?: when {
                         apk == null -> R.string.home_manager_manual_download
+                        canResume -> R.string.home_manager_download_paused
                         failed -> R.string.home_manager_download_failed
                         ready -> R.string.home_manager_download_ready
                         else -> null
@@ -162,13 +157,8 @@ private fun ManagerUpdateDialog(version: LatestVersionInfo, beta: Boolean, openU
                 if (version.changelog.isNotBlank()) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         AppearanceCopy(stringResource(R.string.home_manager_release_notes), title = true)
-                        Column(Modifier.heightIn(max = 200.dp)) {
-                            MarkdownContent(version.changelog, isMarkdown = true)
-                        }
+                        MarkdownContent(version.changelog, isMarkdown = true, scrollable = false)
                     }
-                }
-                if (apk != null) {
-                    AppearanceAction(stringResource(R.string.home_manager_release_page), { openUrl(version.downloadUrl) })
                 }
             }
         },

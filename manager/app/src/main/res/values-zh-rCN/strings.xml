@@ -24,6 +24,10 @@
     <string name="home_manager_download_apk">下载 APK</string>
     <string name="home_manager_download_progress">正在下载更新：%1$d%%</string>
     <string name="home_manager_retry_download">重新下载</string>
+    <string name="home_manager_resume_download">继续下载</string>
+    <string name="home_manager_pause_download">暂停下载</string>
+    <string name="download_paused_hint">%1$s 已暂停，返回原下载页面可继续。</string>
+    <string name="home_manager_download_paused">下载中断，已保存进度，可继续下载。</string>
     <string name="home_manager_download_failed">下载或校验失败，请重试或前往发布页。</string>
     <string name="home_manager_download_ready">APK 已下载。点击「安装更新」，然后在 Android 安装界面确认。</string>
     <string name="home_manager_install_apk">安装更新</string>

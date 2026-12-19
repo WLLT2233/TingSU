@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 object DownloadManager {
 
-    enum class Status { PENDING, DOWNLOADING, COMPLETED, FAILED }
+    enum class Status { PENDING, DOWNLOADING, COMPLETED, FAILED, PAUSED }
 
     data class DownloadState(
         val id: Int,
@@ -92,7 +92,7 @@ object DownloadManager {
                 val now = _downloads.value[existing.id]
                 if (now?.status == Status.COMPLETED && now.resultUri != null) {
                     completionCallbacks.remove(existing.id)?.let { cb -> mainHandler.post { cb(now.resultUri) } }
-                } else if (now == null || now.status == Status.FAILED) {
+                } else if (now == null || now.status == Status.FAILED || now.status == Status.PAUSED) {
                     completionCallbacks.remove(existing.id)
                 }
             }
@@ -171,6 +171,14 @@ object DownloadManager {
         _downloads.update { map ->
             val state = map[id] ?: return@update map
             map + (id to state.copy(status = Status.FAILED, error = error, verificationFailure = verificationFailure))
+        }
+        completionCallbacks.remove(id)
+    }
+
+    internal fun markPaused(id: Int) {
+        _downloads.update { map ->
+            val state = map[id] ?: return@update map
+            map + (id to state.copy(status = Status.PAUSED))
         }
         completionCallbacks.remove(id)
     }

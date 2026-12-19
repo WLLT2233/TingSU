@@ -24,9 +24,39 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.parcelize.Parcelize
 import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
+import me.weishu.kernelsu.ui.screen.appearance.AppearanceDialog
 import kotlin.coroutines.resume
 
 private const val TAG = "DialogComponent"
+
+/** The same dialog surfaces used by module confirmations, with a live body and actions. */
+@Composable
+internal fun ConfirmDialogContent(
+    title: String,
+    confirmLabel: String,
+    secondaryLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    onSecondary: () -> Unit,
+    confirmEnabled: Boolean,
+    content: @Composable () -> Unit,
+) {
+    when (LocalUiStyle.current) {
+        UiStyle.Coui -> AppearanceDialog(
+            title = title, onDismiss = onDismiss, confirmLabel = confirmLabel, onConfirm = onConfirm,
+            cancelLabel = secondaryLabel, onCancel = onSecondary, confirmEnabled = confirmEnabled, content = content,
+        )
+        UiStyle.Miuix -> GlassConfirmDialogContent(
+            title = title, show = true, confirmLabel = confirmLabel, secondaryLabel = secondaryLabel,
+            onConfirm = onConfirm, onDismiss = onDismiss, onSecondary = onSecondary, confirmEnabled = confirmEnabled,
+            content = content,
+        )
+        UiStyle.Material -> ConfirmDialogMaterialContent(
+            title = title, confirmLabel = confirmLabel, secondaryLabel = secondaryLabel, onConfirm = onConfirm,
+            onDismiss = onDismiss, onSecondary = onSecondary, confirmEnabled = confirmEnabled, content = content,
+        )
+    }
+}
 
 interface ConfirmDialogVisuals : Parcelable {
     val title: String

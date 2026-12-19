@@ -5,6 +5,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ImportFileTypeTest {
+    @Test fun webUploadsUseMimeTypesAndExtensions() {
+        assertTrue(webFileAccepts(listOf("image/*,.zip"), "pictures.ZIP", "application/zip"))
+        assertTrue(webFileAccepts(listOf("image/*"), "image.png", "image/png"))
+        assertFalse(webFileAccepts(listOf("image/*,.zip"), "settings.txt", "text/plain"))
+        assertTrue(webFileAccepts(emptyList(), "module data", ""))
+    }
     @Test
     fun zipPickerAcceptsZipAliasesButNotOtherBinaryFiles() {
         assertTrue(ImportFileType.Zip.accepts("module.ZIP", "application/octet-stream"))

@@ -36,6 +36,11 @@ internal fun workspaceValidName(value: String): Boolean =
 
 internal fun workspaceValidMode(value: String): Boolean = Regex("[0-7]{3,4}").matches(value)
 
+internal fun workspaceModeArgument(value: String): String {
+    require(workspaceValidMode(value)) { "Invalid octal mode" }
+    return value.padStart(4, '0')
+}
+
 internal fun workspaceBatchPaths(paths: List<String>): List<String> {
     require(paths.all { it != "/" && it == workspaceAbsolutePath(it) })
     val unique = paths.distinct()
@@ -51,8 +56,14 @@ internal enum class WorkspaceOperation {
         return when (this) {
             Properties -> listOf("/system/bin/stat", "-c", "%a|%u|%g|%s|%Y|%F", path)
             Mode -> {
-                require(workspaceValidMode(value)) { "Invalid octal mode" }
-                listOf("/system/bin/sh", "-c", "[ ! -L \"$2\" ] && exec /system/bin/chmod \"$1\" \"$2\"", "chmod", value, path)
+                val mode = workspaceModeArgument(value)
+                listOf("/system/bin/sh", "-c",
+                    "[ ! -L \"$2\" ] || { echo 'Cannot change permissions on a symbolic link' >&2; exit 1; }; " +
+                        "/system/bin/chmod \"$1\" \"$2\" || exit; " +
+                        "actual=$(/system/bin/stat -c %a \"$2\") || exit; " +
+                        "[ \"\$((0\$actual))\" -eq \"\$(($1))\" ] || " +
+                        "{ printf 'Requested %s, but storage kept %s. This filesystem may fix Unix permissions.\\n' \"$1\" \"\$actual\" >&2; exit 1; }",
+                    "chmod", mode, path)
             }
             Ownership -> {
                 require(workspaceValidOwnership(value)) { "Invalid UID or GID" }
@@ -98,9 +109,13 @@ internal enum class WorkspaceOperation {
                 require(workspaceFileType(path) == WorkspaceFileType.Script) { "Select a .sh script" }
                 require(value.isEmpty() || value == "busybox")
                 val shell = if (value == "busybox") "/data/adb/ksu/bin/busybox sh" else "/system/bin/sh"
+                val checkInterpreter = if (value == "busybox") {
+                    "[ -x /data/adb/ksu/bin/busybox ] || { echo 'TingSU BusyBox is not installed' >&2; exit 127; }; "
+                } else ""
                 listOf("/system/bin/sh", "-c",
-                    "[ -f \"$1\" ] && cd \"$2\" && exec /system/bin/timeout -k 2 30 $shell \"$1\"",
-                    "script", path, requireNotNull(File(path).parent))
+                    "[ -f \"$1\" ] && [ -r \"$1\" ] || { echo 'Cannot read this script with the selected identity' >&2; exit 1; }; " +
+                        "cd \"$2\" || exit; " + checkInterpreter + "exec /system/bin/toybox timeout -k 2 120 $shell \"$1\"",
+                    "script", path, path.substringBeforeLast('/').ifEmpty { "/" })
             }
             Checksum -> listOf("/system/bin/sh", "-c", "if command -v sha256sum >/dev/null 2>&1; then sha256sum \"$1\"; else toybox sha256sum \"$1\"; fi", "sha256sum", path)
         }

@@ -257,44 +257,69 @@ internal fun GlassConfirmDialog(
     confirm: () -> Unit,
     dismiss: () -> Unit,
 ) {
+    GlassConfirmDialogContent(
+        title = visuals.title,
+        show = show,
+        onConfirm = confirm,
+        onDismiss = dismiss,
+        confirmLabel = visuals.confirm ?: stringResource(android.R.string.ok),
+        secondaryLabel = visuals.dismiss ?: stringResource(android.R.string.cancel),
+        content = visuals.content?.let { text ->
+            {
+                when {
+                    visuals.isRestricted || visuals.isHtml -> MarkdownContent(
+                        content = text,
+                        isMarkdown = !visuals.isHtml,
+                        restrictedBaseUrl = RegistryUrls.DEFAULT_BASE_URL,
+                    )
+                    visuals.isMarkdown -> MarkdownContent(content = text, isMarkdown = true)
+                    else -> Text(text)
+                }
+            }
+        },
+    )
+}
+
+@Composable
+internal fun GlassConfirmDialogContent(
+    title: String,
+    show: Boolean,
+    confirmLabel: String,
+    secondaryLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    onSecondary: () -> Unit = onDismiss,
+    confirmEnabled: Boolean = true,
+    content: (@Composable () -> Unit)? = null,
+) {
     val cancelFocus = remember { FocusRequester() }
     val confirmFocus = remember { FocusRequester() }
     ModalGlassDialog(
         show = show,
         initialFocus = cancelFocus,
-        lastFocus = confirmFocus,
+        lastFocus = if (confirmEnabled) confirmFocus else cancelFocus,
         modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
-        title = visuals.title,
-        onDismissRequest = dismiss,
+        title = title,
+        onDismissRequest = onDismiss,
         content = {
             Layout(
                 content = {
-                    visuals.content?.let { content ->
-                        when {
-                            // Registry content (and any HTML, which only comes from the registry) is rendered locked down.
-                        visuals.isRestricted || visuals.isHtml -> MarkdownContent(
-                            content = content,
-                            isMarkdown = !visuals.isHtml,
-                            restrictedBaseUrl = RegistryUrls.DEFAULT_BASE_URL,
-                        )
-                        visuals.isMarkdown -> MarkdownContent(content = content, isMarkdown = true)
-                        else -> Text(text = content)
-                        }
-                    }
+                    content?.let { Box { it() } }
                     Row(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.padding(top = 12.dp)
                     ) {
                         GlassDialogButton(
-                            onClick = dismiss,
+                            onClick = onSecondary,
                             modifier = Modifier.weight(1f).dialogActionFocus(cancelFocus)
-                        ) { Text(visuals.dismiss ?: stringResource(android.R.string.cancel)) }
+                        ) { Text(secondaryLabel) }
                         Spacer(Modifier.width(20.dp))
                         GlassDialogButton(
-                            onClick = confirm,
-                            modifier = Modifier.weight(1f).dialogActionFocus(confirmFocus),
+                            onClick = onConfirm,
+                            enabled = confirmEnabled,
+                            modifier = Modifier.weight(1f).dialogActionFocus(confirmFocus, enabled = confirmEnabled),
                             role = GlassDialogButtonRole.Primary,
-                        ) { Text(visuals.confirm ?: stringResource(android.R.string.ok)) }
+                        ) { Text(confirmLabel) }
                     }
                 }
             ) { measurables, constraints ->
@@ -305,7 +330,8 @@ internal fun GlassConfirmDialog(
                     }
                 } else {
                     val button = measurables[1].measure(constraints)
-                    val lazyList = measurables[0].measure(constraints.copy(maxHeight = constraints.maxHeight - button.height))
+                    val maxBodyHeight = (constraints.maxHeight - button.height).coerceAtLeast(0)
+                    val lazyList = measurables[0].measure(constraints.copy(minHeight = 0, maxHeight = maxBodyHeight))
                     layout(constraints.maxWidth, lazyList.height + button.height) {
                         lazyList.place(0, 0)
                         button.place(0, lazyList.height)

@@ -6,7 +6,15 @@
     <string name="file_picker_hint">授权一个文件夹后可直接在这里浏览，也可以使用系统文件选择器。</string>
     <string name="file_picker_directory">文件夹</string>
     <string name="file_picker_loading">正在读取文件夹…</string>
-    <string name="file_picker_unreadable">无法读取此文件夹，请重新选择文件夹或使用系统文件选择器。</string>
+    <string name="file_picker_web_upload">选择要交给此模块的文件</string>
+    <string name="workspace_octal_mode">八进制权限（例如 0777）</string>
+    <string name="workspace_script_timeout">从脚本所在目录执行，结束后显示输出，最长运行 120 秒。</string>
+    <string name="workspace_swap_panes">交换双栏</string>
+    <string name="workspace_property_folder">目录</string>
+    <string name="workspace_property_kind">类型</string>
+    <string name="workspace_property_size">大小</string>
+    <string name="workspace_property_modified">修改时间</string>
+    <string name="file_picker_unreadable">无法读取此文件夹，请返回上一级或切换存储卷。</string>
     <string name="file_picker_empty">没有符合条件的文件或文件夹。</string>
     <string name="file_workspace_title">文件管理器</string>
     <string name="file_workspace_browse">浏览文件</string>
