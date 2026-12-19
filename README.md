@@ -17,10 +17,12 @@ TingSu 是基于 [KernelSU](https://github.com/tiann/KernelSU) 的 Android Root 
 ## 主要功能
 
 1. **Root 与模块管理**：管理超级用户授权、应用配置、模块和元模块，支持在确认队列中核对 ZIP 后批量安装。
-2. **三套管理器界面**：Miuix、COUI 和 Material，支持横屏导航、宽屏双列模块列表和实时外观预览。
+2. **三套管理器界面**：Miuix、COUI 17 和 Material 3 Expressive，支持折叠式标题、横屏导航、宽屏双列模块列表和实时外观预览。双栏文件管理器随主题切换工具栏和控件。
 3. **外观与主题库**：提供六套主页预设和自定义画布。在「设置 → 外观 → 主页」选中「自定义」后点「编辑布局」，拖动组件可移动，拖任一角可调整大小。组件不吸附到格子；保存后不会显示编辑框，横竖屏分别记忆。支持壁纸、字体和 `.tingsutheme` 主题包。
 4. **内置扩展**：可按需启用 NyaZygisk 和 Sui，也可通过 TingBridge 为兼容应用提供 Shizuku API。
-5. **双栏文件管理器**：主导航常驻「文件」，无需 Root。两栏独立导航，可输入路径。默认通过「所有文件访问」浏览共享存储，可手动选用 Root 或 Shizuku。支持预览 TXT、SH 和 ZIP 条目，查看属性、修改权限，以及经确认执行脚本或打开系统 APK 安装页。
+5. **双栏文件管理器**：主导航常驻「文件」，无需 Root。左右栏各有路径和前进、后退历史，支持书签、排序、隐藏文件、目录内筛选和共享存储子目录搜索。可多选复制、剪切、粘贴和删除，也能直接传到另一栏。内置图片预览、文本编辑、ZIP 浏览／压缩／解压、SHA-256 校验、权限和所有者查看与修改；APK 安装及脚本执行需要手动确认。
+
+在「文件」左上角可以切换共享存储、Root 和 Shizuku。共享存储需在 Android 设置中授予「所有文件访问」；Root 和 Shizuku 不会自动授予，能访问哪些目录仍取决于实际身份和设备。粘贴、重命名不会主动覆盖同名目标，永久删除前会提示确认。
 
 ## 兼容性
 
@@ -54,7 +56,7 @@ TingSu 是基于 [KernelSU](https://github.com/tiann/KernelSU) 的 Android Root 
 ### TingBridge、NyaZygisk 和 Sui
 
 - **TingBridge** 在主页右上角切换到独立的 Shizuku 页。设备主用户可通过已授权的 Root、无线调试或电脑 USB ADB 启动。兼容应用支持单次或持续授权；Root 与 ADB 分开记录授权，切回 SU 页面时服务继续运行。
-- **内置 NyaZygisk** 默认关闭。在「设置 → 内置扩展」启用，重启后查看注入状态。检测会区分开关配置、独立提供者、监控进程和实际注入状态。
+- **内置 NyaZygisk** 默认关闭。在「设置」的「内核扩展」分组打开「内置扩展」启用，重启后查看注入状态。检测会区分开关配置、独立提供者、监控进程和实际注入状态。
 - **内置 Sui** 默认关闭，需要可用的 Zygisk 提供者。启用并重启后，在同一页确认桥接状态。调用 `Sui.init()` 的应用可使用内置 Shizuku API 后端；依赖官方 Shizuku 包名的客户端仍需对应的官方服务。
 
 普通文件浏览只需在 Android 设置中授权一次「所有文件访问」，之后不再调用系统目录选择器。该权限不等于 Root；受保护路径是否可读，取决于已授权的 Root 或 Shizuku 服务的实际身份。
@@ -94,9 +96,9 @@ git merge upstream/main
 合入后更新 [上游版本记录](kernel/KERNELSU_BASE_VERSION)。版本名使用实际合入的上游提交运行 `git describe --tags --always` 取得，括号内的数字为上游提交数加 30000。
 
 - 版本格式为 `v1.0.0-21-<Git 默认短提交号>`。APK 版本名、文件名、发行标签和内核模块用同一版本。流水号继承旧版计数，不再在前面补零。测试版和正式版仍共用流水号；正式版的前三段按十进制进位。
-- Beta 测试版在 `main` 或 `dev` 手动运行 **Publish TingSu** 并选择 `test`。Beta 保留当前正式版的前三段，只递增流水号。经正式证书签名的 `TingSu_…-beta.apk` 从 GitHub 预发行页下载，不会替换「最新正式版」。推送 `test/` 标签仅构建 Actions 产物，不公开发布。
+- Beta 测试版在 `main` 或 `dev` 手动运行 **Publish TingSu** 并选择 `test`。Beta 保留当前正式版的前三段，只递增流水号。从 Beta 26 起，管理器包名为 `ft.ting.su`，可与正式版 `ft.ting` 并存，应用数据不互通。使用 Root 管理功能时，应搭配此 Beta 对应且适合设备的内核或 LKM。经正式证书签名的 `TingSu_…-beta.apk` 从 GitHub 预发行页下载，不会替换「最新正式版」。推送 `test/` 标签仅构建 Actions 产物，不公开发布。
 - Beta 的中英双语说明只写相对上一个公开发行的增量；不重复前几版的条目。不公开的构建、失败的任务和仅存在的标签不作为说明基线。正式版再汇总上一公开正式版之后的全部改动。
-- 管理器默认只提示 Release 更新；在「设置 → 应用更新渠道」改为 Beta 后只提示测试版。返回主页即可重新检查，依旧需要手动下载。切换渠道不会自动降级，正式版版本号高于当前 Beta 时才会提示升级。
+- 正式版默认检查 Release，独立 Beta 包默认检查 Beta；可在「设置 → 应用更新渠道」切换。返回主页即可重新检查，下载和安装仍需手动确认。切换渠道不会自动降级，目标版本号更高时才会提示。
 - 正式版先拉取标签，用 `python scripts/tingsu_version.py` 得到新标签并推送，也可以在 `main` 手动运行 **Publish TingSu** 并选择 `stable`。发布前在 [docs/releases](docs/releases) 提交以版本和流水号命名的中英双语说明，例如 `v1.0.0-21.md`。以上一个公开正式版为基线，按功能、修复、兼容性和构建变化逐项记录本次累计变更。
 - Actions 使用 `KEYSTORE`、`KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD` 签名，完成内嵌产物与上传文件的校验后才公开 Release。
 
@@ -107,7 +109,7 @@ git merge upstream/main
 - [Shizuku](https://github.com/RikkaApps/Shizuku) 和 [Shizuku-API](https://github.com/RikkaApps/Shizuku-API) 提供 TingBridge 的服务端和客户端协议。[Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next) 提供无线 ADB 配对和传输代码。服务端和 ADB 衍生代码遵循 [Apache 2.0](manager/app/src/main/assets/licenses/shizuku.txt)。
 - [Sui](https://github.com/XiaoTong6666/Sui) 和 [Shizuku-API](https://github.com/RikkaApps/Shizuku-API) 提供内置 Sui 的 Shizuku API 后端（分别为 GPL-3.0 与 MIT，见 [sui.txt](manager/app/src/main/assets/licenses/sui.txt) 与 [shizuku-api.txt](manager/app/src/main/assets/licenses/shizuku-api.txt)）；[RikkaApps/Sui](https://github.com/RikkaApps/Sui) 为 Shizuku 生态的参考。
 - [NyaZygisk](https://github.com/HSSkyBoy/NyaZygisk) 提供内置 Zygisk 实现，许可证为 GPL-3.0，见 [nyazygisk.txt](manager/app/src/main/assets/licenses/nyazygisk.txt)。其内置的 LSPlt、Dobby、riscv64-inline-hook、bhook 与 YukiPLT 依赖保留各自许可。
-- [SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova) 提供背景裁切、换肤过渡、壁纸调色和模块 Banner 参考。
+- [SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova) 提供 Material 3 Expressive 页面骨架、Miuix 首页布局、背景裁切、换肤过渡、壁纸调色和模块 Banner 参考。
 - [LoliAPI](https://www.loliapi.com/docs/acg/) 提供在线壁纸图片。
 - [MMRL](https://github.com/MMRLApp/MMRL) 的标签组件是模块下载体积标签的强调色参考，[仓库格式](https://github.com/MMRLApp/MMRL/blob/master/docs/REPO-JSON.md)也是模块生态的参考。TingSu 的在线模块仓库目前使用 KernelSU 的 Registry API。
 - [7kimisu](https://github.com/hartgerinktarcila-design/7kimisu) 提供多 KMI 构建和打包参考。

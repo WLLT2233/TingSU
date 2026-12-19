@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
+import me.weishu.kernelsu.ui.util.shouldShowSplitPane
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,7 +40,7 @@ fun HomePagerMiuix(bottomInnerPadding: Dp, pageTitle: String, modeButton: @Compo
         containerColor = appPageColor(),
         topBar = {
             GlassTopAppBar(
-                expandable = false,
+                expandable = !landscape && !shouldShowSplitPane(),
                 titleAlpha = LocalRailTitleAlpha.current,
                 centerObstructionStart = LocalRailCenterObstructionStart.current(),
                 contentModifier = Modifier.miuixPageTopBarInsets(),
@@ -47,7 +48,7 @@ fun HomePagerMiuix(bottomInnerPadding: Dp, pageTitle: String, modeButton: @Compo
                 backdrop = LocalWallpaperBackdrop.current ?: backdrop,
                 backgroundAlpha = wallpaperGlassTopAlpha(),
                 progressiveBlur = true,
-                title = if (landscape) pageTitle else "",
+                title = pageTitle,
                 actions = { modeButton(); RebootListPopupMiuix() },
                 scrollBehavior = scrollBehavior,
             )
@@ -59,7 +60,7 @@ fun HomePagerMiuix(bottomInnerPadding: Dp, pageTitle: String, modeButton: @Compo
             val viewportHeight = maxHeight - innerPadding.calculateTopPadding() - innerPadding.calculateBottomPadding()
             LazyColumn(
                 modifier = Modifier.fillMaxSize().focusRestorer().scrollEndHaptic().overScrollTopAppBar(scrollBehavior)
-                    .nestedScroll(scrollBehavior.nestedScrollConnection).padding(horizontal = 12.dp),
+                    .nestedScroll(scrollBehavior.nestedScrollConnection).padding(horizontal = 16.dp),
                 contentPadding = innerPadding,
                 overscrollEffect = null,
             ) {

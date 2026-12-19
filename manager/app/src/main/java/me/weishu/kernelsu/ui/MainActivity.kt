@@ -1,5 +1,7 @@
 package me.weishu.kernelsu.ui
 
+import io.github.suqi8.coui.kmp.basic.FloatingNavigationBarScrim
+
 import me.weishu.kernelsu.ui.component.bottombar.NavigationRailCoui
 import me.weishu.kernelsu.ui.component.bottombar.LandscapeNavigation
 import me.weishu.kernelsu.ui.component.bottombar.LandscapeNavPosition
@@ -596,6 +598,9 @@ fun MainScreen(
                             BottomBarDestination.Setting -> if (contentReady || isCurrentPage) SettingPager(navController, bottomInnerPadding, isCurrentPage)
                         }
                     }
+                }
+                if (uiStyle == UiStyle.Coui && enableFloatingBottomBar && !useNavigationRail && !landscape) {
+                    FloatingNavigationBarScrim(Modifier.align(Alignment.BottomCenter))
                 }
             }
         }

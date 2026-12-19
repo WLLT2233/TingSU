@@ -54,7 +54,7 @@ Standalone `ksud` builds also cover Linux musl and macOS on ARM64 and x86_64, an
 ### TingBridge, NyaZygisk, and Sui
 
 - **TingBridge** has its own Shizuku dashboard, accessed from the icon at the top of Home. The device owner can start it with granted root access, wireless debugging, or USB ADB. Compatible apps can request one-time or persistent access. Root and ADB keep separate grants, and switching back to SU leaves the service running.
-- **Built-in NyaZygisk** is off by default. Enable it under Settings → Built-in extensions and reboot, then check the injection status. The display distinguishes configuration, an external provider, the monitor process, and confirmed injection.
+- **Built-in NyaZygisk** is off by default. In Settings, open **Built-in extensions** in the **Kernel extensions** group. Then enable it and reboot to check the injection status. The display distinguishes configuration, an external provider, the monitor process, and confirmed injection.
 - **Built-in Sui** is off by default and requires a working Zygisk provider. Enable it and reboot, then check the bridge status on the same page. Apps that call `Sui.init()` can use the built-in backend; apps that rely on the official Shizuku package name still require that service.
 
 For ordinary browsing, grant All files access once in Android Settings. This grants access to shared storage, not root access. Access to protected paths depends on the actual Root or Shizuku identity and its permissions.

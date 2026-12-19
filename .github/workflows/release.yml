@@ -78,6 +78,7 @@ jobs:
     with:
       tingsu_version: ${{ needs.version.outputs.name }}
       artifact_only: ${{ needs.version.outputs.artifact_only == 'true' }}
+      beta: ${{ needs.version.outputs.prerelease == 'true' }}
     secrets: inherit
   release:
     if: needs.version.outputs.artifact_only != 'true'

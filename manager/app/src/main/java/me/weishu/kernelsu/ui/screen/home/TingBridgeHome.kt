@@ -46,7 +46,6 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceToggle
 import me.weishu.kernelsu.ui.screen.appearance.currentAppearance
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
-import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 
 private enum class BridgeDialog { Start, Wireless, Usb }
@@ -107,7 +106,7 @@ internal fun TingBridgeHome(state: HomeUiState, actions: HomeActions) {
         else -> stringResource(R.string.tingbridge_start_hint)
     }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(spacing)) {
-        DashboardTitle(!isLandscapeWindow(), prefs.homeTitleImage, stringResource(R.string.home_shizuku))
+        DashboardTitle(false, prefs.homeTitleImage)
         HomeStatusHero(
             state,
             updates = homeUpdateNotices(state, actions, prefs.hideNotices, includeKernel = false),

@@ -27,17 +27,15 @@ import androidx.compose.material3.Slider
 import io.github.suqi8.coui.kmp.basic.BasicComponent as CouiComponent
 import io.github.suqi8.coui.kmp.basic.Card as CouiCard
 import io.github.suqi8.coui.kmp.basic.Slider as CouiSlider
-import io.github.suqi8.coui.kmp.basic.Switch as CouiSwitch
 import io.github.suqi8.coui.kmp.basic.Text as CouiText
 import io.github.suqi8.coui.kmp.basic.TextButton as CouiButton
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.window.WindowDialog as CouiDialog
-import io.github.suqi8.coui.kmp.layout.ListDialogItem
-import io.github.suqi8.coui.kmp.window.WindowSingleChoiceDialog
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import io.github.suqi8.coui.kmp.layout.DialogButtonBar
+import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
+import io.github.suqi8.coui.kmp.overlay.OverlayDialog
+import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference
+import io.github.suqi8.coui.kmp.preference.SwitchPreference as CouiSwitchPreference
 import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
 import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
@@ -110,8 +108,8 @@ internal fun AppearanceChoice(
 internal fun AppearanceToggle(title: String, checked: Boolean, onChange: (Boolean) -> Unit,
     summary: String? = null, enabled: Boolean = true) {
     when (LocalUiStyle.current) {
-        UiStyle.Coui -> CouiComponent(title = title, summary = summary, enabled = enabled, onClick = { onChange(!checked) },
-            endActions = { CouiSwitch(checked, onChange, enabled = enabled) })
+        UiStyle.Coui -> CouiSwitchPreference(checked = checked, onCheckedChange = onChange,
+            title = title, summary = summary, enabled = enabled)
         UiStyle.Miuix -> SwitchPreference(title = title, summary = summary, checked = checked, onCheckedChange = onChange, enabled = enabled)
         UiStyle.Material -> ListItem(
             modifier = Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
@@ -160,7 +158,20 @@ internal fun AppearanceDialog(
             }
     }
     when (LocalUiStyle.current) {
-        UiStyle.Coui -> CouiDialog(show = true, title = title, onDismissRequest = onDismiss) { body() }
+        UiStyle.Coui -> {
+            val panel: @Composable () -> Unit = {
+                content?.invoke()
+                DialogButtonBar(
+                    negative = cancelLabel?.let { DialogButtonBarAction(it, onClick = onDismiss) },
+                    positive = DialogButtonBarAction(confirmLabel, enabled = confirmEnabled, onClick = onConfirm),
+                )
+            }
+            if (LocalCouiPageOverlay.current) {
+                OverlayDialog(show = true, title = title, onDismissRequest = onDismiss) { panel() }
+            } else {
+                CouiDialog(show = true, title = title, onDismissRequest = onDismiss) { panel() }
+            }
+        }
         UiStyle.Miuix -> WindowDialog(show = true, title = title, onDismissRequest = onDismiss) { body() }
         UiStyle.Material -> AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = content,
             confirmButton = { AppearanceAction(confirmLabel, onConfirm, enabled = confirmEnabled) },
@@ -192,12 +203,8 @@ internal fun CouiChoicePreference(
     onSelect: (Int) -> Unit,
     enabled: Boolean = true,
 ) {
-    var show by rememberSaveable { mutableStateOf(false) }
-    CouiComponent(title = title, summary = summary, enabled = enabled, onClick = { show = true },
-        endActions = { CouiText(items.getOrNull(selectedIndex).orEmpty(), style = COUITheme.textStyles.bodyS) })
-    WindowSingleChoiceDialog(
-        show = show, title = title, items = items.map { ListDialogItem(it) }, selectedIndex = selectedIndex,
-        onDismissRequest = { show = false },
-        onSelectedIndexChange = { show = false; onSelect(it) },
+    OverlayDropdownPreference(
+        title = title, summary = summary, items = items, selectedIndex = selectedIndex,
+        enabled = enabled, onSelectedIndexChange = onSelect,
     )
 }

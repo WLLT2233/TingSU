@@ -16,6 +16,7 @@ class BuiltinDisplayTest {
         assertEquals(ZygiskDisplay.Unverified, injected.copy(monitorRunning = false).display())
         assertEquals(ZygiskDisplay.Stopping, injected.copy(enabled = false, active = false).display())
         assertEquals(ZygiskDisplay.External, zygisk.copy(standaloneProvider = "nyazygisk").display())
+        assertEquals(ZygiskDisplay.Starting, zygisk.copy(standaloneProvider = "").display())
     }
 
     @Test fun suiDistinguishesPendingConflictsAndVerifiedBridge() {
@@ -28,6 +29,7 @@ class BuiltinDisplayTest {
         assertEquals(SuiDisplay.Running, sui.copy(bridgeVerified = true).display())
         assertEquals(SuiDisplay.Error, sui.copy(conflicts = listOf("sui"), bridgeVerified = true).display())
         assertEquals(SuiDisplay.Pending, sui.copy(state = "enabled_pending_reboot").display())
+        assertEquals(SuiDisplay.Pending, sui.copy(rebootRequired = true, bridgeVerified = true).display())
         assertEquals(SuiDisplay.NotInstalled, sui.copy(enabled = false, state = "disabled", installed = false).display())
     }
 }

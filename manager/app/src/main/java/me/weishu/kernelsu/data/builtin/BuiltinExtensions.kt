@@ -32,7 +32,7 @@ data class SuiStatus(
 internal enum class ZygiskDisplay { External, Off, Stopping, Starting, Running, Unverified }
 
 internal fun ZygiskStatus.display(): ZygiskDisplay = when {
-    standaloneProvider != null -> ZygiskDisplay.External
+    !standaloneProvider.isNullOrBlank() -> ZygiskDisplay.External
     !enabled -> if (monitorRunning) ZygiskDisplay.Stopping else ZygiskDisplay.Off
     active && monitorRunning && zygotes.values.any { it == "injected" } -> ZygiskDisplay.Running
     monitorRunning -> ZygiskDisplay.Starting
@@ -43,10 +43,10 @@ internal enum class SuiDisplay { Running, Unverified, Pending, Disabled, NotInst
 
 internal fun SuiStatus.display(): SuiDisplay = when {
     conflicts.isNotEmpty() || state == "error" || state == "unavailable" -> SuiDisplay.Error
+    enabled && (rebootRequired || state == "enabled_pending_reboot") -> SuiDisplay.Pending
     enabled && installed && bridgeVerified -> SuiDisplay.Running
     state == "enabled" || state == "enabled_external_unverified" ->
         SuiDisplay.Unverified
-    state == "enabled_pending_reboot" -> SuiDisplay.Pending
     state == "disabled" -> if (installed) SuiDisplay.Disabled else SuiDisplay.NotInstalled
     else -> SuiDisplay.Unverified
 }
@@ -85,7 +85,7 @@ object BuiltinExtensions {
             monitorRunning = json.getBoolean("monitor_running"),
             version = json.optString("version"),
             zygotes = zygotes,
-            standaloneProvider = if (json.isNull("standalone_provider")) null else json.getString("standalone_provider"),
+            standaloneProvider = (json.opt("standalone_provider") as? String)?.trim()?.takeIf { it.isNotEmpty() },
             externalProviders = stringArray(json, "external_providers"),
         )
     }

@@ -116,7 +116,7 @@ private fun BuiltinExtensionsContent() {
                 title = stringResource(R.string.builtin_zygisk),
                 summary = zygiskSummary,
                 checked = zygiskStatus?.enabled == true,
-                enabled = !busy && !querying && zygiskStatus != null && zygiskStatus.standaloneProvider == null,
+                enabled = !busy && !querying && zygiskStatus != null && zygiskStatus.display() != ZygiskDisplay.External,
                 onChange = { runAction { BuiltinExtensions.setZygisk(it) } },
             )
         }

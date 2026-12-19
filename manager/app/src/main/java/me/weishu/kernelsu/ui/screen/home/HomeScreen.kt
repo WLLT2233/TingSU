@@ -90,7 +90,7 @@ fun HomePager(
         val dashboard: @Composable (Dp) -> Unit = {
             when (serviceMode) {
                 HomeServiceMode.Bridge -> TingBridgeHome(uiState, actions)
-                HomeServiceMode.Su -> HomeDashboard(uiState, actions, Modifier.padding(top = 8.dp))
+                HomeServiceMode.Su -> HomeDashboard(uiState, actions, Modifier.padding(top = 8.dp), showTitle = false)
             }
         }
         modeState.SaveableStateProvider(serviceMode.name) {

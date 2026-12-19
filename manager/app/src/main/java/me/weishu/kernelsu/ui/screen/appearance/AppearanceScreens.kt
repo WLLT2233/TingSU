@@ -28,7 +28,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -52,8 +51,8 @@ import me.weishu.kernelsu.ui.component.ImportFileType
 import me.weishu.kernelsu.ui.component.rememberFloatingSingleFilePicker
 import io.github.suqi8.coui.kmp.basic.Icon as CouiIcon
 import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
-import io.github.suqi8.coui.kmp.basic.Scaffold as CouiScaffold
-import io.github.suqi8.coui.kmp.basic.SmallTopAppBar as CouiTopAppBar
+import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
+import me.weishu.kernelsu.ui.component.material.expressiveTopAppBarColors
 import io.github.suqi8.coui.kmp.basic.TextField as CouiTextField
 import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.UiStyle
@@ -286,15 +285,14 @@ internal fun AppearancePage(
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
     val navigator = LocalNavigator.current
+    val goBack: () -> Unit = onBack ?: { navigator.pop() }
     val backButton = @Composable {
-        AppearanceIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.appearance_back)) {
-            if (onBack != null) onBack() else navigator.pop()
-        }
+        AppearanceIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.appearance_back), goBack)
     }
     val page = @Composable { padding: androidx.compose.foundation.layout.PaddingValues ->
         AppearanceAdaptiveLayout(Modifier.fillMaxSize().padding(padding), widePreview) { inline ->
             LazyColumn(
-                Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                Modifier.fillMaxSize().couiPageScroll().padding(horizontal = 16.dp),
                 contentPadding = PaddingValues(vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -304,11 +302,9 @@ internal fun AppearancePage(
         }
     }
     when (LocalUiStyle.current) {
-        UiStyle.Coui -> CouiScaffold(
-            containerColor = appPageColor(),
-            contentWindowInsets = WindowInsets.safeDrawing,
-            topBar = { CouiTopAppBar(title = appearanceLabel(title), color = wallpaperBarColor(appBackgroundColor()),
-                navigationIcon = backButton, actions = actions) },
+        UiStyle.Coui -> CouiPage(
+            title = appearanceLabel(title), includeBottomInsets = true, onBack = goBack,
+            actions = actions, overlays = overlay,
             content = page,
         )
         UiStyle.Miuix -> MiuixScaffold(
@@ -318,14 +314,14 @@ internal fun AppearancePage(
             topBar = { GlassTopAppBar(title = appearanceLabel(title), navigationIcon = backButton, actions = actions, expandable = false) },
             content = page,
         )
-        UiStyle.Material -> Scaffold(
-            containerColor = appPageColor(),
-            topBar = { TopAppBar(title = { Text(appearanceLabel(title)) }, navigationIcon = backButton, actions = actions) },
+        UiStyle.Material -> ExpressiveScaffold(
+            topBar = { TopAppBar(title = { Text(appearanceLabel(title)) }, navigationIcon = backButton,
+                actions = actions, colors = expressiveTopAppBarColors()) },
             contentWindowInsets = WindowInsets.safeDrawing,
             content = page,
         )
     }
-    overlay()
+    if (LocalUiStyle.current != UiStyle.Coui) overlay()
 }
 
 @Composable

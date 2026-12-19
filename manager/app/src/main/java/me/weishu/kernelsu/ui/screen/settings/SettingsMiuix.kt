@@ -2,10 +2,6 @@ package me.weishu.kernelsu.ui.screen.settings
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,11 +23,12 @@ import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.LocalUiStyle
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePanel
-import me.weishu.kernelsu.ui.screen.appearance.AppearanceChoice
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceToggle
 import me.weishu.kernelsu.ui.screen.appearance.CouiChoicePreference
-import io.github.suqi8.coui.kmp.basic.SmallTopAppBar as CouiTopAppBar
-import io.github.suqi8.coui.kmp.basic.Scaffold as CouiScaffold
+import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
+import io.github.suqi8.coui.kmp.preference.PreferenceCategory
+import me.weishu.kernelsu.ui.screen.appearance.CouiPage
+import me.weishu.kernelsu.ui.screen.appearance.couiPageScroll
 import me.weishu.kernelsu.ui.component.KsuIsValid
 import me.weishu.kernelsu.ui.component.bottombar.LocalRailCenterObstructionStart
 import me.weishu.kernelsu.ui.component.bottombar.LocalRailTitleAlpha
@@ -48,9 +45,8 @@ import me.weishu.kernelsu.ui.util.shouldShowSplitPane
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import me.weishu.kernelsu.ui.screen.appearance.appPageColor
-import me.weishu.kernelsu.ui.screen.appearance.appBackgroundColor
-import me.weishu.kernelsu.ui.screen.appearance.wallpaperBarColor
 import me.weishu.kernelsu.ui.screen.appearance.LocalWallpaperBackdrop
 import me.weishu.kernelsu.ui.screen.appearance.wallpaperGlassTopAlpha
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -76,6 +72,16 @@ fun SettingPagerMiuix(
     val loadingDialog = rememberLoadingDialog()
     val showUninstallDialog = rememberSaveable { mutableStateOf(false) }
     val showSendLogDialog = rememberSaveable { mutableStateOf(false) }
+    val overlays: @Composable () -> Unit = {
+        if (uiState.isLkmMode) {
+            UninstallDialog(show = showUninstallDialog.value, onDismissRequest = { showUninstallDialog.value = false })
+        }
+        SendLogDialog(
+            show = showSendLogDialog.value,
+            onDismissRequest = { showSendLogDialog.value = false },
+            loadingDialog = loadingDialog,
+        )
+    }
 
     val body: @Composable (PaddingValues) -> Unit = { innerPadding ->
         Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
@@ -83,7 +89,7 @@ fun SettingPagerMiuix(
                 modifier = Modifier
                     .focusRestorer()
                     .fillMaxHeight()
-                    .then(if (isCoui) Modifier else Modifier.scrollEndHaptic()
+                    .then(if (isCoui) Modifier.couiPageScroll() else Modifier.scrollEndHaptic()
                         .overScrollTopAppBar(scrollBehavior)
                         .nestedScroll(scrollBehavior.nestedScrollConnection))
                     .padding(horizontal = if (isCoui) 16.dp else 12.dp),
@@ -288,6 +294,16 @@ fun SettingPagerMiuix(
                         }
                     }
 
+                    val extensions = stringResource(R.string.settings_kernel_extensions)
+                    if (isCoui) PreferenceCategory(title = extensions) else SmallTitle(text = extensions)
+                    AppearancePanel(Modifier.fillMaxWidth()) {
+                        SettingsNavigation(
+                            title = stringResource(R.string.builtin_title),
+                            summary = stringResource(R.string.settings_kernel_extensions_summary),
+                            onClick = actions.onOpenBuiltinExtensions,
+                        )
+                    }
+
                     if (uiState.isLkmMode) {
                         AppearancePanel(
                             modifier = Modifier
@@ -299,10 +315,6 @@ fun SettingPagerMiuix(
                                 title = uninstall,
                                 enabled = !uiState.isLateLoadMode,
                                 onClick = { showUninstallDialog.value = true },
-                            )
-                            UninstallDialog(
-                                show = showUninstallDialog.value,
-                                onDismissRequest = { showUninstallDialog.value = false }
                             )
                         }
                     }
@@ -316,13 +328,6 @@ fun SettingPagerMiuix(
                             title = stringResource(id = R.string.send_log),
                             onClick = { showSendLogDialog.value = true },
                         )
-                        SendLogDialog(
-                            show = showSendLogDialog.value,
-                            onDismissRequest = { showSendLogDialog.value = false },
-                            loadingDialog = loadingDialog
-                        )
-                        SettingsNavigation(title = stringResource(R.string.file_workspace_title), onClick = actions.onOpenFiles)
-                        SettingsNavigation(title = stringResource(R.string.builtin_title), onClick = actions.onOpenBuiltinExtensions)
                         val about = appearanceLabel(R.string.about)
                         SettingsNavigation(
                             title = about,
@@ -335,10 +340,9 @@ fun SettingPagerMiuix(
         }
     }
     if (isCoui) {
-        CouiScaffold(
-            containerColor = appPageColor(),
-            topBar = { CouiTopAppBar(title = appearanceLabel(R.string.settings), color = wallpaperBarColor(appBackgroundColor())) },
-            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        CouiPage(
+            title = appearanceLabel(R.string.settings),
+            overlays = overlays,
             content = body,
         )
     } else {
@@ -360,8 +364,10 @@ fun SettingPagerMiuix(
             },
             popupHost = {},
             contentWindowInsets = miuixPageHorizontalInsets(),
-            content = body,
-        )
+        ) { padding ->
+            body(padding)
+            overlays()
+        }
     }
 }
 
@@ -381,7 +387,7 @@ private fun SettingsNavigation(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    if (LocalUiStyle.current == UiStyle.Coui) AppearanceChoice(title, summary, enabled = enabled, onClick = onClick)
+    if (LocalUiStyle.current == UiStyle.Coui) CouiArrowPreference(title, summary = summary, enabled = enabled, onClick = onClick)
     else ArrowPreference(title = title, summary = summary, enabled = enabled, onClick = onClick)
 }
 

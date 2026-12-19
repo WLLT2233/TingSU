@@ -21,14 +21,23 @@ private val managerTag = Regex("""v[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*-[0-9a-f]{4
 private val managerDigest = Regex("[0-9a-fA-F]{64}")
 
 @ConsistentCopyVisibility
-data class ManagerApk internal constructor(val url: String, val fileName: String, val expected: ExpectedFile)
+data class ManagerApk internal constructor(
+    val url: String,
+    val fileName: String,
+    val expected: ExpectedFile,
+    val packageName: String,
+)
 
 internal fun managerApkAsset(tag: String, name: String, url: String, size: Long, digest: String): ManagerApk? {
     val channel = if (tag.startsWith(BETA_PREFIX)) ManagerUpdateChannel.Beta else ManagerUpdateChannel.Release
     if (managerApkVersionCode(tag, name, channel) == null || url != "$RELEASES/download/$tag/$name") return null
     val hash = digest.removePrefix("sha256:")
     if (size <= 0 || !digest.startsWith("sha256:") || !managerDigest.matches(hash)) return null
-    return ManagerApk(url, name, ExpectedFile(size, hash))
+    val serial = tag.substringBeforeLast('-').substringAfterLast('-').toLongOrNull() ?: return null
+    val packageName = if (channel == ManagerUpdateChannel.Beta && serial >= 26) {
+        ManagerUpdateChannel.BETA_PACKAGE
+    } else ManagerUpdateChannel.RELEASE_PACKAGE
+    return ManagerApk(url, name, ExpectedFile(size, hash), packageName)
 }
 
 internal fun managerApkVersionCode(

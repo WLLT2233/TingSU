@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.DisplaySettings
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LayersClear
@@ -343,6 +344,19 @@ fun SettingPagerMaterial(
                 )
             }
 
+            SegmentedColumn(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                title = stringResource(R.string.settings_kernel_extensions),
+                content = listOf({
+                    SegmentedListItem(
+                        onClick = actions.onOpenBuiltinExtensions,
+                        leadingContent = { Icon(Icons.Filled.Extension, contentDescription = null) },
+                        headlineContent = { Text(stringResource(R.string.builtin_title)) },
+                        supportingContent = { Text(stringResource(R.string.settings_kernel_extensions_summary)) },
+                    )
+                }),
+            )
+
             if (uiState.isLkmMode) {
                 SegmentedColumn(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
@@ -373,18 +387,6 @@ fun SettingPagerMaterial(
                                     stringResource(id = R.string.send_log)
                                 )
                             },
-                        )
-                    },
-                    {
-                        SegmentedListItem(
-                            onClick = actions.onOpenFiles,
-                            headlineContent = { Text(stringResource(R.string.file_workspace_title)) },
-                        )
-                    },
-                    {
-                        SegmentedListItem(
-                            onClick = actions.onOpenBuiltinExtensions,
-                            headlineContent = { Text(stringResource(R.string.builtin_title)) },
                         )
                     },
                     {

@@ -18,8 +18,12 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
 import me.weishu.kernelsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopup
@@ -28,20 +32,25 @@ import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopup
 fun HomePagerMaterial(bottomInnerPadding: Dp, pageTitle: String, modeButton: @Composable () -> Unit, dashboard: @Composable (Dp) -> Unit) {
     val insets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     val landscape = isLandscapeWindow()
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     ExpressiveScaffold(
         topBar = {
-            TopAppBar(
-                title = { if (landscape) Text(pageTitle) },
-                actions = { modeButton(); RebootListPopup() },
-                colors = expressiveTopAppBarColors(),
-                windowInsets = insets,
-            )
+            if (landscape) {
+                TopAppBar(title = { Text(pageTitle) }, actions = { modeButton(); RebootListPopup() },
+                    colors = expressiveTopAppBarColors(), windowInsets = insets)
+            } else {
+                // SukiSU Nova's MD3 Expressive collapsing homepage, with TingSU's mode action.
+                LargeFlexibleTopAppBar(title = { Text(pageTitle) }, actions = { modeButton(); RebootListPopup() },
+                    scrollBehavior = scroll, colors = expressiveTopAppBarColors(), windowInsets = insets)
+            }
         },
         contentWindowInsets = insets,
     ) { innerPadding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
             val viewportHeight = maxHeight
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+            Column(Modifier.fillMaxSize()
+                .then(if (landscape) Modifier else Modifier.nestedScroll(scroll.nestedScrollConnection))
+                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 dashboard(viewportHeight)
                 Spacer(Modifier.height(bottomInnerPadding + 12.dp))
             }

@@ -254,6 +254,7 @@ dependencies {
 
     implementation(libs.miuix.ui)
     implementation(libs.coui.ui)
+    implementation(libs.coui.preference)
     implementation(libs.coui.blur)
     implementation(libs.miuix.icons.symbol)
     implementation(libs.miuix.nav)

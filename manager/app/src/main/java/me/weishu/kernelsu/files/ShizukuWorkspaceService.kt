@@ -4,8 +4,24 @@ import android.content.Context
 import android.os.Binder
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.system.Os
+import android.system.OsConstants
 import androidx.annotation.Keep
 import java.io.File
+
+internal fun openWorkspaceOutput(path: String, create: Boolean): ParcelFileDescriptor {
+    require(path == workspaceAbsolutePath(path))
+    val base = OsConstants.O_WRONLY or OsConstants.O_NOFOLLOW or OsConstants.O_NONBLOCK
+    val flags = if (create) base or OsConstants.O_CREAT or OsConstants.O_EXCL else base
+    val fd = Os.open(path, flags, 0x180)
+    return try {
+        check(OsConstants.S_ISREG(Os.fstat(fd).st_mode)) { "Not a regular file" }
+        if (!create) Os.ftruncate(fd, 0)
+        ParcelFileDescriptor.dup(fd)
+    } finally {
+        Os.close(fd)
+    }
+}
 
 @Keep // Instantiated from the manager APK by Shizuku, not by Android's ServiceManager.
 class ShizukuWorkspaceService(context: Context) : IWorkspaceFiles.Stub() {
@@ -19,7 +35,7 @@ class ShizukuWorkspaceService(context: Context) : IWorkspaceFiles.Stub() {
         checkCaller()
         require(offset >= 0)
         return listWorkspaceDirectory(File(path)).drop(offset).take(WORKSPACE_PAGE_SIZE)
-            .map { (if (it.directory) "D" else "F") + it.name }.toTypedArray()
+            .map { (if (it.directory) "D" else "F") + ":" + it.bytes + ":" + it.modified + ":" + it.name }.toTypedArray()
     }
 
     override fun openFile(path: String): ParcelFileDescriptor {
@@ -37,6 +53,11 @@ class ShizukuWorkspaceService(context: Context) : IWorkspaceFiles.Stub() {
             putInt("code", result.exitCode)
             putString("output", result.output)
         }
+    }
+
+    override fun openOutput(path: String, create: Boolean): ParcelFileDescriptor {
+        checkCaller()
+        return openWorkspaceOutput(path, create)
     }
 
     override fun destroy() {

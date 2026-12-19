@@ -1,13 +1,16 @@
 package me.weishu.kernelsu.files
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 
 class WorkspaceStorageTest {
     @get:Rule val temp = TemporaryFolder()
@@ -50,9 +53,42 @@ class WorkspaceStorageTest {
         temp.newFolder("a folder")
         temp.newFile("z space.txt")
         assertEquals(
-            listOf(WorkspaceEntry("a folder", true), WorkspaceEntry("b", true),
-                WorkspaceEntry("a.zip", false), WorkspaceEntry("z space.txt", false)),
-            listWorkspaceDirectory(temp.root),
+            listOf("a folder", "b", "a.zip", "z space.txt"),
+            listWorkspaceDirectory(temp.root).map { it.name },
         )
+    }
+
+    @Test fun preservesPermissionBitsAndRejectsInvalidOwnership() {
+        val bits = workspacePermissionBits("7640")
+        assertEquals("7640", bits.mode())
+        assertEquals("rwSr-S--T", bits.symbolic())
+        assertTrue(workspaceValidOwnership("0:2000"))
+        assertFalse(workspaceValidOwnership("0:-1"))
+        assertFalse(workspaceValidOwnership("0:2147483648"))
+    }
+
+    @Test fun batchDoesNotOperateOnChildAndParentSeparately() {
+        assertEquals(listOf("/storage/DCIM", "/storage/DCIM2"),
+            workspaceBatchPaths(listOf("/storage/DCIM/a.jpg", "/storage/DCIM", "/storage/DCIM2", "/storage/DCIM")))
+        assertThrows(IllegalArgumentException::class.java) { workspaceBatchPaths(listOf("/")) }
+    }
+
+    @Test fun rejectsUnsafeArchiveEntryNames() {
+        assertEquals(listOf("photos", "2026"), workspaceZipParts("photos/2026/"))
+        for (name in listOf("../outside", "/outside", "inside/../outside", "C:/outside", "inside\\outside", "a//b")) {
+            assertThrows(IOException::class.java) { workspaceZipParts(name) }
+        }
+    }
+
+    @Test fun searchesNestedNamesAndDoesNotVisitHiddenFoldersByDefault() = runBlocking {
+        val child = temp.newFolder("Photos")
+        val hidden = temp.newFolder(".private")
+        val photo = File(child, "Holiday.JPG").apply { createNewFile() }
+        File(hidden, "Holiday.jpg").createNewFile()
+        val normal = searchWorkspaceDirectory(temp.root.toPath(), "holiday", hidden = false)
+        assertEquals(listOf(photo.path), normal.hits.map { it.path })
+        val limited = searchWorkspaceDirectory(temp.root.toPath(), "holiday", hidden = true, maxHits = 1)
+        assertEquals(1, limited.hits.size)
+        assertTrue(limited.limited)
     }
 }

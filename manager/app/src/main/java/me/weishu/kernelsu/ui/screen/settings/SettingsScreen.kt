@@ -62,7 +62,6 @@ fun SettingPager(
         onSetAutoJailbreak = viewModel::setAutoJailbreak,
         onSetUseSoftReboot = viewModel::setUseSoftReboot,
         onOpenAbout = { navigator.push(Route.About) },
-        onOpenFiles = { navigator.push(Route.FileWorkspace()) },
         onOpenBuiltinExtensions = { navigator.push(Route.BuiltinExtensions) },
     )
 

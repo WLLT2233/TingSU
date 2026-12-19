@@ -21,7 +21,7 @@ ndk = "30.0.16248370"
 libsu = "6.0.0"
 apksign = "1.5"
 miuix = "0.9.5-rc06"
-coui = "2.1.0"
+coui = "2.3.0"
 okhttp = "5.5.1"
 hiddenapibypass = "6.2"
 appiconloader = "1.5.0"
@@ -86,6 +86,7 @@ lsposed-cxx = { module = "org.lsposed.libcxx:libcxx", version.ref = "ndk" }
 
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui-android", version.ref = "miuix" }
 coui-ui = { module = "io.github.suqi8.coui.kmp:coui-ui-android", version.ref = "coui" }
+coui-preference = { module = "io.github.suqi8.coui.kmp:coui-preference-android", version.ref = "coui" }
 coui-blur = { module = "io.github.suqi8.coui.kmp:coui-blur-android", version.ref = "coui" }
 miuix-icons-symbol = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol-android", version.ref = "miuix" }
 miuix-nav = { module = "top.yukonga.miuix.kmp:miuix-nav-android", version.ref = "miuix" }

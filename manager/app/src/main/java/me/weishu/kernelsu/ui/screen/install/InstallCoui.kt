@@ -20,6 +20,7 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearancePanel
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceToggle
 import me.weishu.kernelsu.ui.screen.appearance.CouiChoicePreference
 import me.weishu.kernelsu.ui.screen.appearance.CouiPage
+import me.weishu.kernelsu.ui.screen.appearance.couiPageScroll
 import me.weishu.kernelsu.ui.screen.appearance.appearanceLabel
 import me.weishu.kernelsu.ui.util.LkmSelection
 
@@ -33,7 +34,7 @@ internal fun InstallScreenCoui(state: InstallUiState, actions: InstallScreenActi
     CouiPage(appearanceLabel(R.string.install), onBack = actions.onBack) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).navigationBarsPadding()
-                .verticalScroll(rememberScrollState()).padding(16.dp),
+                .couiPageScroll().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AppearancePanel(Modifier.fillMaxWidth()) {

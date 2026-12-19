@@ -57,7 +57,11 @@ class SettingsRepositoryImpl : SettingsRepository {
         set(value) = prefs.edit { putBoolean("check_update", value) }
 
     override var managerUpdateChannel: ManagerUpdateChannel
-        get() = ManagerUpdateChannel.fromPreference(prefs.getString("manager_update_channel", null))
+        get() = ManagerUpdateChannel.fromPreference(
+            prefs.getString("manager_update_channel", null),
+            default = if (ksuApp.packageName == ManagerUpdateChannel.BETA_PACKAGE) ManagerUpdateChannel.Beta
+                else ManagerUpdateChannel.Release,
+        )
         set(value) = prefs.edit { putString("manager_update_channel", value.preferenceValue) }
 
     override var checkModuleUpdate: Boolean

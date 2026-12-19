@@ -51,6 +51,7 @@ import me.weishu.kernelsu.files.WorkspaceFileType
 import me.weishu.kernelsu.files.WorkspaceOperation
 import me.weishu.kernelsu.files.parseWorkspaceProperties
 import me.weishu.kernelsu.files.workspaceFileType
+import me.weishu.kernelsu.files.workspaceBatchPaths
 import java.io.File
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.MAX_INCOMING_FILES
@@ -153,8 +154,12 @@ internal fun FileWorkspaceScreen(
         refreshFiles = refreshFiles,
         onFile = { path, action ->
             if (!staging) when (action) {
-                FileWorkspaceAction.Rename, FileWorkspaceAction.NewFolder, FileWorkspaceAction.Run ->
-                    tool = WorkspaceTool.Change(path, backend, action)
+                FileWorkspaceAction.Rename -> tool = WorkspaceTool.Change(path, backend, WorkspaceOperation.Rename)
+                FileWorkspaceAction.NewFile -> tool = WorkspaceTool.Change(path, backend, WorkspaceOperation.NewFile)
+                FileWorkspaceAction.NewFolder -> tool = WorkspaceTool.Change(path, backend, WorkspaceOperation.NewFolder)
+                FileWorkspaceAction.Run -> tool = WorkspaceTool.Change(path, backend, WorkspaceOperation.Script)
+                FileWorkspaceAction.Compress -> tool = WorkspaceTool.Change(path, backend, WorkspaceOperation.Compress)
+                FileWorkspaceAction.Extract -> tool = WorkspaceTool.Change(path, backend, WorkspaceOperation.Extract)
                 else -> perform {
                     when (action) {
                         FileWorkspaceAction.Properties -> {
@@ -184,9 +189,11 @@ internal fun FileWorkspaceScreen(
                                     }
                                 }
                                 action == FileWorkspaceAction.Open && (type == WorkspaceFileType.Text || type == WorkspaceFileType.Script) ->
-                                    tool = WorkspaceTool.Text(path, storage.previewText(backend, path))
+                                    tool = WorkspaceTool.Text(path, backend, storage.previewText(backend, path))
                                 action == FileWorkspaceAction.Open && type == WorkspaceFileType.Zip ->
                                     tool = WorkspaceTool.Zip(path, storage.previewZip(backend, path))
+                                action == FileWorkspaceAction.Open && type == WorkspaceFileType.Image ->
+                                    tool = WorkspaceTool.Image(path, storage.previewImage(backend, path))
                                 else -> {
                                     val uri = storage.stage(backend, path)
                                     val mime = when (type) {
@@ -200,8 +207,59 @@ internal fun FileWorkspaceScreen(
                                 }
                             }
                         }
+                        FileWorkspaceAction.Delete -> {
+                            tool = WorkspaceTool.Delete(path, backend, storage.deleteSummary(backend, path))
+                        }
+                        FileWorkspaceAction.Share -> {
+                            val uri = storage.stage(backend, path)
+                            val share = Intent(Intent.ACTION_SEND).setType("*/*").putExtra(Intent.EXTRA_STREAM, uri)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            context.startActivity(Intent.createChooser(share, null))
+                        }
+                        FileWorkspaceAction.Bookmark -> {
+                            val properties = storage.operate(backend, WorkspaceOperation.Properties, path).requireSuccess()
+                            storage.addBookmark(path, directory = parseWorkspaceProperties(properties).type == "directory")
+                            refreshFiles++
+                        }
+                        FileWorkspaceAction.Checksum -> {
+                            val result = storage.operate(backend, WorkspaceOperation.Checksum, path)
+                            tool = WorkspaceTool.Output(path, result)
+                        }
+                        FileWorkspaceAction.CopyToOther, FileWorkspaceAction.MoveToOther,
+                        FileWorkspaceAction.Copy, FileWorkspaceAction.Cut, FileWorkspaceAction.Select,
+                        FileWorkspaceAction.NewFile, FileWorkspaceAction.NewFolder,
+                        FileWorkspaceAction.Rename, FileWorkspaceAction.Run,
+                        FileWorkspaceAction.Compress, FileWorkspaceAction.Extract -> Unit
                     }
                 }
+            }
+        },
+        onTransfer = { path, operation, target ->
+            if (!staging) tool = WorkspaceTool.Transfer(path, backend, operation, target)
+        },
+        onBatch = { paths, operation, target, finished ->
+            val identity = backend
+            perform {
+                val roots = workspaceBatchPaths(paths)
+                val failed = mutableListOf<String>()
+                var firstError: String? = null
+                try {
+                    for (path in roots) {
+                        try {
+                            storage.operate(identity, operation, path, target).requireSuccess()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            failed += path
+                            if (firstError == null) firstError = if (e is WorkspaceAccessError) context.getString(e.label)
+                                else e.localizedMessage ?: context.getString(R.string.workspace_file_error)
+                        }
+                    }
+                } finally {
+                    refreshFiles++
+                }
+                finished(failed)
+                firstError?.let { stageError = context.getString(R.string.workspace_batch_failed, roots.size - failed.size, failed.size, it) }
             }
         },
     )
@@ -209,10 +267,33 @@ internal fun FileWorkspaceScreen(
         WorkspaceToolDialog(entry, dismiss = { tool = null }, installPermission = {
             tool = null
             perform { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())) }
+        }, openTool = { tool = it }, saveText = { path, identity, content ->
+            perform {
+                storage.saveText(identity, path, content)
+                tool = WorkspaceTool.Text(path, identity, storage.previewText(identity, path))
+                refreshFiles++
+            }
+        }, request = { path, identity, operation ->
+            tool = null
+            perform {
+                if (operation == WorkspaceOperation.Script) {
+                    val preview = storage.previewText(identity, path)
+                    tool = WorkspaceTool.Text(path, identity, preview, editing = !preview.truncated)
+                } else {
+                    val result = storage.operate(identity, operation, path)
+                    if (operation == WorkspaceOperation.Checksum) tool = WorkspaceTool.Output(path, result)
+                    else { result.requireSuccess(); refreshFiles++ }
+                }
+            }
         }, change = { path, identity, operation, value ->
             tool = null
             perform {
-                val result = storage.operate(identity, operation, path, value)
+                val target = when (operation) {
+                    WorkspaceOperation.Compress -> File(path).parentFile?.let { parent -> File(parent, if (value.endsWith(".zip", true)) value else value + ".zip") }?.path ?: value
+                    WorkspaceOperation.Extract -> File(path).parentFile?.let { parent -> File(parent, value) }?.path ?: value
+                    else -> value
+                }
+                val result = storage.operate(identity, operation, path, target)
                 if (operation == WorkspaceOperation.Script) {
                     tool = WorkspaceTool.Output(path, result)
                 } else {
