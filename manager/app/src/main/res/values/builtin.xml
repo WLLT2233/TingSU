@@ -2,7 +2,20 @@
 <resources>
     <string name="builtin_title">Built-in extensions</string>
     <string name="settings_builtin_extensions_summary">Manage built-in NyaZygisk and Sui</string>
-    <string name="builtin_zygisk">Built-in Zygisk</string>
+    <string name="builtin_zygisk">NyaZygisk</string>
+    <string name="builtin_zygisk_enabled">Enable built-in NyaZygisk</string>
+    <string name="builtin_zygisk_retry">Retry startup</string>
+    <string name="builtin_zygisk_runtime">Runtime status</string>
+    <string name="builtin_zygisk_version">Version: %1$s</string>
+    <string name="builtin_zygisk_monitor">Monitor: %1$s</string>
+    <string name="builtin_zygisk_abi">%1$s-bit: %2$s</string>
+    <string name="builtin_zygisk_injected">Zygote injected</string>
+    <string name="builtin_zygisk_not_injected">Zygote not injected</string>
+    <string name="builtin_zygisk_unknown">Unknown</string>
+    <string name="builtin_zygisk_modules">Detected modules</string>
+    <string name="builtin_zygisk_modules_hint">These modules were reported by the NyaZygisk daemon. This does not confirm they are running in their target apps.</string>
+    <string name="builtin_zygisk_modules_empty">No enabled modules reported</string>
+    <string name="builtin_zygisk_modules_unavailable">No live module report yet.</string>
     <string name="builtin_sui">Built-in Sui</string>
     <string name="builtin_working">Working…</string>
     <string name="builtin_loading">Reading status…</string>
@@ -18,6 +31,7 @@
     <string name="builtin_sui_disabled">Disabled</string>
     <string name="builtin_sui_running">Sui %1$s is running</string>
     <string name="builtin_sui_pending">Enabled; reboot to load Sui into the system process</string>
+    <string name="builtin_sui_update_pending">Reboot to update the installed Sui payload.</string>
     <string name="builtin_sui_unavailable">Unavailable: %1$s</string>
     <string name="builtin_sui_repair">Repair payload</string>
     <string name="builtin_sui_zygisk">Zygisk: %1$s · Sui daemons: %2$s</string>

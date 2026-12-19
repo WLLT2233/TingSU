@@ -6,16 +6,19 @@ import org.junit.Test
 class BuiltinDisplayTest {
     private val zygisk = ZygiskStatus(
         enabled = true, active = true, monitorRunning = true, version = "1", zygotes = emptyMap(),
-        standaloneProvider = null, externalProviders = emptyList(),
+        standaloneProvider = null, externalProviders = emptyList(), runtimeReady = false,
     )
 
     @Test fun monitorIsNotProofOfInjection() {
         assertEquals(ZygiskDisplay.Starting, zygisk.display())
-        val injected = zygisk.copy(zygotes = mapOf("zygote_64_status" to "injected"))
+        val reported = zygisk.copy(zygotes = mapOf("zygote_64_status" to "injected"))
+        assertEquals(ZygiskDisplay.Starting, reported.display())
+        val injected = reported.copy(runtimeReady = true)
         assertEquals(ZygiskDisplay.Running, injected.display())
         assertEquals(ZygiskDisplay.Unverified, injected.copy(monitorRunning = false).display())
         assertEquals(ZygiskDisplay.Stopping, injected.copy(enabled = false, active = false).display())
         assertEquals(ZygiskDisplay.External, zygisk.copy(standaloneProvider = "nyazygisk").display())
+        assertEquals(ZygiskDisplay.External, zygisk.copy(externalProviders = listOf("rezygisk")).display())
         assertEquals(ZygiskDisplay.Starting, zygisk.copy(standaloneProvider = "").display())
     }
 

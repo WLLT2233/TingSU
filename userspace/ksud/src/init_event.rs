@@ -124,11 +124,11 @@ pub fn on_post_fs_data() -> Result<()> {
         warn!("init features failed: {e}");
     }
 
-    // Built-in extensions own their boot stages instead of living in /data/adb/modules.
-    crate::builtin_zygisk::on_post_fs_data();
+    // Publish the Sui module before the NyaZygisk daemon can enumerate modules.
     if let Err(e) = crate::sui::post_fs_data(safe_mode) {
         warn!("Sui post-fs-data failed: {e:#}");
     }
+    crate::builtin_zygisk::on_post_fs_data();
 
     // execute metamodule post-fs-data script first (priority)
     if let Err(e) = metamodule::exec_stage_script("post-fs-data", wait) {
@@ -228,6 +228,9 @@ pub fn on_boot_completed() {
 
     crate::preinit::on_boot_completed();
 
+    if let Err(e) = crate::builtin_zygisk::ensure_armed() {
+        warn!("Built-in Zygisk boot-completed recovery failed: {e:#}");
+    }
     if let Err(e) = crate::builtin_zygisk::cleanup_disabled() {
         warn!("Built-in Zygisk cleanup failed: {e:#}");
     }

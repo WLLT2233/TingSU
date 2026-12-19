@@ -92,6 +92,10 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
+    data object NyaZygisk : Route
+
+    @Parcelize
+    @Serializable
     data object Terminal : Route
 
     @Parcelize

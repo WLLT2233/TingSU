@@ -9,10 +9,12 @@ data class ZygiskStatus(
     val enabled: Boolean,
     val active: Boolean,
     val monitorRunning: Boolean,
+    val runtimeReady: Boolean,
     val version: String,
     val zygotes: Map<String, String>,
     val standaloneProvider: String?,
     val externalProviders: List<String>,
+    val modulesByAbi: Map<String, List<String>> = emptyMap(),
 )
 
 data class SuiStatus(
@@ -32,9 +34,9 @@ data class SuiStatus(
 internal enum class ZygiskDisplay { External, Off, Stopping, Starting, Running, Unverified }
 
 internal fun ZygiskStatus.display(): ZygiskDisplay = when {
-    !standaloneProvider.isNullOrBlank() -> ZygiskDisplay.External
+    externalProviders.isNotEmpty() || !standaloneProvider.isNullOrBlank() -> ZygiskDisplay.External
     !enabled -> if (monitorRunning) ZygiskDisplay.Stopping else ZygiskDisplay.Off
-    active && monitorRunning && zygotes.values.any { it == "injected" } -> ZygiskDisplay.Running
+    active && monitorRunning && runtimeReady -> ZygiskDisplay.Running
     monitorRunning -> ZygiskDisplay.Starting
     else -> ZygiskDisplay.Unverified
 }
@@ -79,19 +81,35 @@ object BuiltinExtensions {
                 zygotes[item.optString("key")] = item.optString("state")
             }
         }
+        val modules = buildMap {
+            val reports = json.optJSONObject("modules_by_abi")
+            for (abi in listOf("64", "32")) {
+                val array = reports?.optJSONArray(abi) ?: continue
+                put(abi, (0 until array.length()).mapNotNull { index ->
+                    array.optJSONObject(index)?.optString("name")?.takeIf(String::isNotBlank)
+                }.distinct().sorted())
+            }
+        }
         ZygiskStatus(
             enabled = json.getBoolean("enabled"),
             active = json.getBoolean("active"),
             monitorRunning = json.getBoolean("monitor_running"),
+            runtimeReady = json.optBoolean("runtime_ready"),
             version = json.optString("version"),
             zygotes = zygotes,
             standaloneProvider = (json.opt("standalone_provider") as? String)?.trim()?.takeIf { it.isNotEmpty() },
             externalProviders = stringArray(json, "external_providers"),
+            modulesByAbi = modules,
         )
     }
 
     suspend fun setZygisk(enabled: Boolean) = withContext(Dispatchers.IO) {
         run(if (enabled) "zygisk on" else "zygisk off")
+        Unit
+    }
+
+    suspend fun rearmZygisk() = withContext(Dispatchers.IO) {
+        run("zygisk rearm")
         Unit
     }
 

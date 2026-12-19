@@ -105,11 +105,11 @@ git merge upstream/main
 ## 鸣谢与许可
 
 - [KernelSU](https://github.com/tiann/KernelSU) 提供内核、用户空间和管理器的上游基础。
-- [FinaSU](https://github.com/LyraVoid/FinaSU) 提供主页布局、标题图片、字体自定义和本地构建参考。
+- [FinaSU](https://github.com/LyraVoid/FinaSU) 提供内置 Sui 的安装、权限注册和守护流程，以及主页布局、字体自定义和本地构建参考。
 - [Shizuku](https://github.com/RikkaApps/Shizuku) 和 [Shizuku-API](https://github.com/RikkaApps/Shizuku-API) 提供 TingBridge 的服务端和客户端协议。[Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next) 提供无线 ADB 配对和传输代码。服务端和 ADB 衍生代码遵循 [Apache 2.0](manager/app/src/main/assets/licenses/shizuku.txt)。
 - [Sui](https://github.com/XiaoTong6666/Sui) 和 [Shizuku-API](https://github.com/RikkaApps/Shizuku-API) 提供内置 Sui 的 Shizuku API 后端（分别为 GPL-3.0 与 MIT，见 [sui.txt](manager/app/src/main/assets/licenses/sui.txt) 与 [shizuku-api.txt](manager/app/src/main/assets/licenses/shizuku-api.txt)）；[RikkaApps/Sui](https://github.com/RikkaApps/Sui) 为 Shizuku 生态的参考。
 - [NyaZygisk](https://github.com/HSSkyBoy/NyaZygisk) 提供内置 Zygisk 实现，许可证为 GPL-3.0，见 [nyazygisk.txt](manager/app/src/main/assets/licenses/nyazygisk.txt)。其内置的 LSPlt、Dobby、riscv64-inline-hook、bhook 与 YukiPLT 依赖保留各自许可。
-- [SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova) 提供 Material 3 Expressive 页面骨架、Miuix 首页布局、背景裁切、换肤过渡、壁纸调色和模块 Banner 参考。
+- [SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova) 提供内置 Zygisk 运行状态检测，以及 Material 3 Expressive、Miuix 首页布局、壁纸调色和模块 Banner 参考。
 - [LoliAPI](https://www.loliapi.com/docs/acg/) 提供在线壁纸图片。
 - [MMRL](https://github.com/MMRLApp/MMRL) 的标签组件是模块下载体积标签的强调色参考，[仓库格式](https://github.com/MMRLApp/MMRL/blob/master/docs/REPO-JSON.md)也是模块生态的参考。TingSu 的在线模块仓库目前使用 KernelSU 的 Registry API。
 - [7kimisu](https://github.com/hartgerinktarcila-design/7kimisu) 提供多 KMI 构建和打包参考。

@@ -63,11 +63,7 @@ pub fn external_providers() -> Vec<String> {
         let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
             continue;
         };
-        if PROVIDER_IDS.contains(&name.as_str())
-            || module_prop_id(&path)
-                .as_deref()
-                .is_some_and(|id| PROVIDER_IDS.contains(&id))
-        {
+        if is_provider_id(&name) || module_prop_id(&path).is_some_and(|id| is_provider_id(&id)) {
             found.push(name);
         }
     }
@@ -75,28 +71,34 @@ pub fn external_providers() -> Vec<String> {
     found
 }
 
-/// The standalone NyaZygisk module, if it is installed and active.
-fn standalone_nyazygisk() -> Option<String> {
-    external_providers()
-        .into_iter()
-        .find(|name| name == "zygisksu" || name == "nyazygisk")
+// Same directory/declared-ID matching as SukiSU-Nova.
+fn is_provider_id(id: &str) -> bool {
+    PROVIDER_IDS
+        .iter()
+        .any(|known| known.eq_ignore_ascii_case(id))
 }
 
 fn builtin_active() -> bool {
-    is_enabled() && standalone_nyazygisk().is_none()
+    is_enabled() && external_providers().is_empty()
 }
 
 pub fn enable() -> Result<()> {
-    crate::utils::ensure_file_exists(BUILTIN_ZYGISK_FLAG)?;
-    info!("Built-in Zygisk has been enabled");
-    stage()?;
-    apply_sepolicy();
-    prepare_work_dir()?;
-    // Attach to a running system immediately; the next boot starts it in post-fs-data.
-    if let Err(e) = run_stage("late-load") {
-        warn!("Starting built-in Zygisk on the running system failed: {e:#}");
+    let providers = external_providers();
+    if !providers.is_empty() {
+        bail!(
+            "Standalone Zygisk provider enabled: {}",
+            providers.join(", ")
+        );
     }
-    Ok(())
+    if crate::utils::is_safe_mode() {
+        bail!("Built-in Zygisk cannot start in safe mode");
+    }
+    stage()?;
+    apply_sepolicy()?;
+    prepare_work_dir()?;
+    crate::utils::ensure_file_exists(BUILTIN_ZYGISK_FLAG)?;
+    // Keep the preference for the next boot even if this attempt fails.
+    run_stage("late-load").context("Zygisk is enabled for the next boot; startup failed now")
 }
 
 pub fn disable() -> Result<()> {
@@ -121,7 +123,7 @@ pub fn cleanup_disabled() -> Result<()> {
             return Ok(());
         }
         fs::remove_dir_all(staged).with_context(|| "Remove disabled built-in Zygisk")?;
-        if standalone_nyazygisk().is_none() {
+        if external_providers().is_empty() {
             let _ = fs::remove_dir_all(BUILTIN_ZYGISK_WORK_DIR);
         }
         info!("Removed disabled built-in Zygisk files");
@@ -200,25 +202,17 @@ fn prepare_work_dir() -> Result<()> {
 }
 
 /// Apply the embedded NyaZygisk SELinux rules.
-pub fn apply_sepolicy() {
-    let Ok(files) = crate::assets::nyazygisk_payload() else {
-        warn!("No embedded NyaZygisk payload for this architecture");
-        return;
-    };
-    let Some((_, data)) = files.into_iter().find(|(name, _)| name == "sepolicy.rule") else {
-        return;
-    };
+pub fn apply_sepolicy() -> Result<()> {
+    let (_, data) = crate::assets::nyazygisk_payload()?
+        .into_iter()
+        .find(|(name, _)| name == "sepolicy.rule")
+        .context("The NyaZygisk payload has no sepolicy.rule")?;
     let rules: String = String::from_utf8_lossy(&data)
         .lines()
         .filter(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))
         .collect::<Vec<_>>()
         .join("\n");
-    if rules.trim().is_empty() {
-        return;
-    }
-    if let Err(e) = crate::sepolicy::live_patch(&rules) {
-        warn!("Failed to apply built-in Zygisk sepolicy: {e}");
-    }
+    crate::sepolicy::live_patch(&rules).context("Apply built-in Zygisk sepolicy")
 }
 
 fn stage_binary() -> Option<PathBuf> {
@@ -235,6 +229,11 @@ fn stage_binary() -> Option<PathBuf> {
 }
 
 fn run_stage(stage: &str) -> Result<()> {
+    if monitor_reachable() && !monitor_running() {
+        bail!(
+            "A different NyaZygisk monitor still owns the control socket; reboot before switching providers"
+        );
+    }
     let Some(binary) = stage_binary() else {
         bail!("Built-in Zygisk binaries are not staged");
     };
@@ -247,6 +246,8 @@ fn run_stage(stage: &str) -> Result<()> {
     let mut command = Command::new(&binary);
     command
         .args(["stage", stage])
+        // ksud already dispatches each module stage; NyaZygisk must not repeat it.
+        .env("KSU", "true")
         .current_dir(BUILTIN_ZYGISK_DIR)
         .stdin(Stdio::null());
     if let Some(file) = log {
@@ -267,7 +268,18 @@ fn run_stage(stage: &str) -> Result<()> {
         .status()
         .with_context(|| format!("Run NyaZygisk stage {stage}"))?;
     if !status.success() {
-        warn!("NyaZygisk stage {stage} exited with {status}");
+        bail!(
+            "NyaZygisk stage {stage} exited with {status}; see {} and logcat",
+            log_path.display()
+        );
+    }
+    // Like SukiSU-Nova, check the live control socket rather than the socket file.
+    // Newer NyaZygisk versions can return success after waiting for a missing monitor.
+    if matches!(stage, "post-fs-data" | "late-load") && !monitor_reachable() {
+        bail!(
+            "NyaZygisk monitor did not answer after {stage}; see {} and logcat",
+            log_path.display()
+        );
     }
     Ok(())
 }
@@ -285,7 +297,7 @@ pub fn on_post_fs_data() {
     }
     if let Err(e) = (|| -> Result<()> {
         stage()?;
-        apply_sepolicy();
+        apply_sepolicy()?;
         prepare_work_dir()?;
         run_stage("post-fs-data")
     })() {
@@ -293,12 +305,19 @@ pub fn on_post_fs_data() {
     }
 }
 
-/// Called after modules are mounted; arms a zygote that is already running.
+/// Called after modules are mounted. During a regular boot, the monitor handles
+/// zygote startup itself; defer recovery of an already-running zygote until boot
+/// completion so it cannot race the normal boot path.
 pub fn on_post_mount() {
     if !builtin_active() {
         return;
     }
-    if let Err(e) = run_stage("post-mount") {
+    let result = if crate::utils::getprop("sys.boot_completed").as_deref() == Some("1") {
+        ensure_armed()
+    } else {
+        ensure_monitor()
+    };
+    if let Err(e) = result {
         warn!("Built-in Zygisk post-mount failed: {e:#}");
     }
 }
@@ -308,14 +327,34 @@ pub fn on_services() {
     if !builtin_active() {
         return;
     }
-    if let Err(e) = run_stage("service") {
+    if let Err(e) = ensure_monitor().and_then(|()| run_stage("service")) {
         warn!("Built-in Zygisk service stage failed: {e:#}");
+    }
+}
+
+// SukiSU-Nova rechecks the control socket at later boot stages, in case the
+// monitor failed to start during post-fs-data or exited before zygote started.
+fn ensure_monitor() -> Result<()> {
+    if monitor_running() && monitor_reachable() {
+        return Ok(());
+    }
+    run_stage("post-fs-data")
+}
+
+pub fn ensure_armed() -> Result<()> {
+    if !builtin_active() || crate::utils::is_safe_mode() || crate::utils::has_magisk() {
+        return Ok(());
+    }
+    if provider_status().injection_state == "injected" {
+        Ok(())
+    } else {
+        run_stage("late-load")
     }
 }
 
 /// Restart the NyaZygisk monitor on a running system.
 pub fn rearm() -> Result<()> {
-    if !builtin_active() {
+    if !builtin_active() || crate::utils::is_safe_mode() {
         bail!("Built-in Zygisk is not active");
     }
     run_stage("late-load")
@@ -379,19 +418,48 @@ fn monitor_running() -> bool {
     })
 }
 
+fn monitor_reachable() -> bool {
+    std::os::unix::net::UnixDatagram::unbound()
+        .and_then(|socket| socket.connect(Path::new(BUILTIN_ZYGISK_WORK_DIR).join("init_monitor")))
+        .is_ok()
+}
+
 fn daemon_processes() -> Vec<(i32, String)> {
     matching_processes("zygiskd")
         .into_iter()
-        .filter(|(pid, _)| monitor_command(*pid) == Some(false))
+        .filter(|(pid, _)| {
+            fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|cmdline| is_daemon_argv(&cmdline))
+        })
         .collect()
+}
+
+fn is_daemon_argv(cmdline: &[u8]) -> bool {
+    let mut args = cmdline
+        .strip_suffix(&[0])
+        .unwrap_or(cmdline)
+        .split(|&byte| byte == 0);
+    let Some(exe) = args.next() else {
+        return false;
+    };
+    let cmd = exe.rsplit(|&byte| byte == b'/').next();
+    if !matches!(cmd, Some(b"zygiskd" | b"zygiskd32" | b"zygiskd64")) {
+        return false;
+    }
+    match args.next() {
+        None => true,
+        Some(b"--workdir") => {
+            args.next().is_some_and(|dir| !dir.is_empty()) && args.next().is_none()
+        }
+        _ => false,
+    }
 }
 
 fn runtime_prop() -> String {
     fs::read_to_string(Path::new(BUILTIN_ZYGISK_WORK_DIR).join("module.prop")).unwrap_or_default()
 }
 
-fn zygote_states() -> Vec<(String, String)> {
-    runtime_prop()
+fn zygote_states(content: &str) -> Vec<(String, String)> {
+    content
         .lines()
         .filter_map(|line| {
             let (key, value) = line.split_once('=')?;
@@ -399,6 +467,51 @@ fn zygote_states() -> Vec<(String, String)> {
                 .then(|| (key.to_owned(), value.trim().to_owned()))
         })
         .collect()
+}
+
+// SukiSU-Nova cross-checks the monitor, daemon and injection instead of trusting
+// module.prop alone. The unified NyaZygisk binary also reports an "agent" backend.
+fn runtime_ready(content: &str, monitor: bool, daemon: bool) -> bool {
+    if !monitor || !daemon {
+        return false;
+    }
+    let prop = |key: &str| {
+        content
+            .lines()
+            .filter_map(|line| line.split_once('='))
+            .find_map(|(name, value)| (key == name.trim()).then_some(value.trim()))
+    };
+    matches!(prop("monitor_status"), Some("tracing" | "agent"))
+        && ["32", "64"].iter().any(|abi| {
+            prop(&format!("zygote_{abi}_status")) == Some("injected")
+                && prop(&format!("daemon_{abi}_status")) == Some("running")
+        })
+}
+
+/// The monitor emits one daemon section per ABI. This is what the daemon has
+/// discovered, not proof that any particular module loaded in its target app.
+fn reported_modules(content: &str) -> serde_json::Value {
+    let mut abis = serde_json::Map::new();
+    let mut abi = None;
+    for line in content.lines() {
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        match (key.trim(), value.trim()) {
+            ("daemon_32_status", "running") => abi = Some("32"),
+            ("daemon_64_status", "running") => abi = Some("64"),
+            ("daemon_32_status" | "daemon_64_status", _) => abi = None,
+            ("modules_list", list) => {
+                if let (Some(abi), Ok(modules)) =
+                    (abi, serde_json::from_str::<Vec<serde_json::Value>>(list))
+                {
+                    abis.insert(abi.to_owned(), serde_json::Value::Array(modules));
+                }
+            }
+            _ => {}
+        }
+    }
+    serde_json::Value::Object(abis)
 }
 
 fn version() -> Option<(String, String)> {
@@ -427,7 +540,7 @@ pub struct ProviderStatus {
 
 pub fn provider_status() -> ProviderStatus {
     let external = external_providers();
-    let builtin = builtin_active();
+    let builtin = is_enabled() && external.is_empty();
     let enabled = builtin || !external.is_empty();
     let mut blockers = Vec::new();
     if builtin && crate::assets::nyazygisk_payload().is_err() {
@@ -439,9 +552,8 @@ pub fn provider_status() -> ProviderStatus {
         !external.is_empty()
     };
     let injection_state = if builtin {
-        let states = zygote_states();
-        let monitor = monitor_running();
-        if monitor && states.iter().any(|(_, state)| state == "injected") {
+        let monitor = monitor_running() && monitor_reachable();
+        if runtime_ready(&runtime_prop(), monitor, !daemon_processes().is_empty()) {
             "injected"
         } else if monitor {
             "starting"
@@ -461,9 +573,54 @@ pub fn provider_status() -> ProviderStatus {
     }
 }
 
+/// Report the built-in Zygisk state as JSON.
+pub fn status_json() -> serde_json::Value {
+    let (version, version_code) = version().unwrap_or_default();
+    let runtime = runtime_prop();
+    let enabled = is_enabled();
+    let external = external_providers();
+    let active = enabled && external.is_empty();
+    let monitor = monitor_running();
+    let responding = active && monitor && monitor_reachable();
+    let zygotes: Vec<serde_json::Value> = zygote_states(&runtime)
+        .into_iter()
+        .map(|(key, value)| {
+            let state = if responding {
+                value.as_str()
+            } else {
+                "unknown"
+            };
+            serde_json::json!({ "key": key, "state": state })
+        })
+        .collect();
+    let daemons: Vec<serde_json::Value> = daemon_processes()
+        .into_iter()
+        .map(|(pid, name)| serde_json::json!({ "pid": pid, "name": name }))
+        .collect();
+    serde_json::json!({
+        "enabled": enabled,
+        "active": active,
+        "monitor_running": monitor,
+        "runtime_ready": runtime_ready(&runtime, responding, !daemons.is_empty()),
+        "modules_by_abi": if responding && !daemons.is_empty() {
+            reported_modules(&runtime)
+        } else {
+            serde_json::json!({})
+        },
+        "daemons": daemons,
+        "zygotes": zygotes,
+        "version": version,
+        "version_code": version_code,
+        "staged": Path::new(BUILTIN_ZYGISK_DIR).join("bin").is_dir(),
+        "standalone_provider": external.first(),
+        "external_providers": external,
+        "work_dir": BUILTIN_ZYGISK_WORK_DIR,
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::is_monitor_argv;
+    use super::{is_daemon_argv, is_monitor_argv, is_provider_id, reported_modules, runtime_ready};
 
     #[test]
     fn identifies_unified_binary_monitor_without_counting_other_roles() {
@@ -473,30 +630,55 @@ mod tests {
         assert!(!is_monitor_argv(b"zygiskd64\0daemon\0monitor\0"));
         assert!(!is_monitor_argv(b"zygiskd64\0--workdir\0monitor\0"));
     }
-}
 
-/// Report the built-in Zygisk state as JSON.
-pub fn status_json() -> serde_json::Value {
-    let (version, version_code) = version().unwrap_or_default();
-    let zygotes: Vec<serde_json::Value> = zygote_states()
-        .into_iter()
-        .map(|(key, value)| serde_json::json!({ "key": key, "state": value }))
-        .collect();
-    let daemons: Vec<serde_json::Value> = daemon_processes()
-        .into_iter()
-        .map(|(pid, name)| serde_json::json!({ "pid": pid, "name": name }))
-        .collect();
-    serde_json::json!({
-        "enabled": is_enabled(),
-        "active": builtin_active(),
-        "monitor_running": monitor_running(),
-        "daemons": daemons,
-        "zygotes": zygotes,
-        "version": version,
-        "version_code": version_code,
-        "staged": Path::new(BUILTIN_ZYGISK_DIR).join("bin").is_dir(),
-        "standalone_provider": standalone_nyazygisk(),
-        "external_providers": external_providers(),
-        "work_dir": BUILTIN_ZYGISK_WORK_DIR,
-    })
+    #[test]
+    fn only_identifies_standalone_daemon_process_roles() {
+        assert!(is_daemon_argv(b"/bin/zygiskd64\0"));
+        assert!(is_daemon_argv(b"zygiskd32\0--workdir\0/path\0"));
+        assert!(!is_daemon_argv(b""));
+        assert!(!is_daemon_argv(b"zygiskd64\0stage\0service\0"));
+        assert!(!is_daemon_argv(b"zygiskd64-lsposed\0companion\0"));
+        assert!(!is_daemon_argv(b"zygiskd64\0--workdir\0/path\0monitor\0"));
+    }
+
+    #[test]
+    fn runtime_requires_live_processes_and_the_same_abi() {
+        let state = "monitor_status=agent\nzygote_64_status=injected\ndaemon_64_status=running\n";
+        assert!(runtime_ready(state, true, true));
+        assert!(!runtime_ready(state, true, false));
+        assert!(!runtime_ready(state, false, true));
+        assert!(runtime_ready(
+            &state.replace("agent", "tracing"),
+            true,
+            true
+        ));
+        assert!(!runtime_ready(
+            &state.replace("agent", "stopped"),
+            true,
+            true
+        ));
+        assert!(!runtime_ready(
+            &state.replace("daemon_64", "daemon_32"),
+            true,
+            true
+        ));
+        assert!(is_provider_id("ZygiskNext"));
+        assert!(!is_provider_id("some-zygisk-module"));
+    }
+
+    #[test]
+    fn only_lists_modules_reported_by_running_daemons() {
+        let content = concat!(
+            "daemon_64_status=running\nmodules_list=[{\"name\":\"lsposed\",\"type\":\"zygisk\"}]\n",
+            "daemon_32_status=crashed\nmodules_list=[{\"name\":\"stale\"}]\n",
+        );
+        assert_eq!(
+            reported_modules(content),
+            serde_json::json!({"64": [{"name": "lsposed", "type": "zygisk"}]})
+        );
+        assert_eq!(
+            reported_modules("daemon_64_status=running\nmodules_list=[]"),
+            serde_json::json!({"64": []})
+        );
+    }
 }

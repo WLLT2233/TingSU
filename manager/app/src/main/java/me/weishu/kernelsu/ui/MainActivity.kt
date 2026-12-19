@@ -107,6 +107,7 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearancePreferences
 import me.weishu.kernelsu.ui.screen.appearance.AppBackground
 import me.weishu.kernelsu.ui.screen.appearance.FileWorkspaceScreen
 import me.weishu.kernelsu.ui.screen.home.BuiltinExtensionsScreen
+import me.weishu.kernelsu.ui.screen.home.NyaZygiskScreen
 import me.weishu.kernelsu.ui.screen.home.HomeServiceMode
 import me.weishu.kernelsu.ui.screen.appearance.LocalTerminalScreen
 import me.weishu.kernelsu.ui.screen.appearance.rememberAppearanceTransition
@@ -316,6 +317,7 @@ class MainActivity : ComponentActivity() {
                             entry<Route.Install>(swipeDismiss = swipeDismiss) { InstallScreen() }
                             entry<Route.FileWorkspace>(swipeDismiss = swipeDismiss) { FileWorkspaceScreen(it) }
                             entry<Route.BuiltinExtensions>(swipeDismiss = swipeDismiss) { BuiltinExtensionsScreen() }
+                            entry<Route.NyaZygisk>(swipeDismiss = swipeDismiss) { NyaZygiskScreen() }
                             entry<Route.Terminal>(swipeDismiss = swipeDismiss) { LocalTerminalScreen() }
                             entry<Route.Flash>(swipeDismiss = if (flashBackEnabled) swipeDismiss else NavSwipeDirection.None) { key ->
                                 FlashScreen(

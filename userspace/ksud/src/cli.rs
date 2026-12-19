@@ -579,8 +579,7 @@ pub fn run() -> Result<()> {
             }
             ZygiskCommand::Repair => {
                 crate::builtin_zygisk::stage()?;
-                crate::builtin_zygisk::apply_sepolicy();
-                Ok(())
+                crate::builtin_zygisk::apply_sepolicy()
             }
             ZygiskCommand::Rearm => crate::builtin_zygisk::rearm(),
         },

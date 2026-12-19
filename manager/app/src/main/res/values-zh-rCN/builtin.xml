@@ -2,7 +2,20 @@
 <resources>
     <string name="builtin_title">内置扩展</string>
     <string name="settings_builtin_extensions_summary">管理内置 NyaZygisk 和 Sui</string>
-    <string name="builtin_zygisk">内置 Zygisk</string>
+    <string name="builtin_zygisk">NyaZygisk</string>
+    <string name="builtin_zygisk_enabled">启用内置 NyaZygisk</string>
+    <string name="builtin_zygisk_retry">重试启动</string>
+    <string name="builtin_zygisk_runtime">运行状态</string>
+    <string name="builtin_zygisk_version">版本：%1$s</string>
+    <string name="builtin_zygisk_monitor">监控进程：%1$s</string>
+    <string name="builtin_zygisk_abi">%1$s 位：%2$s</string>
+    <string name="builtin_zygisk_injected">Zygote 已注入</string>
+    <string name="builtin_zygisk_not_injected">Zygote 未注入</string>
+    <string name="builtin_zygisk_unknown">未知</string>
+    <string name="builtin_zygisk_modules">已发现的模块</string>
+    <string name="builtin_zygisk_modules_hint">这里显示 NyaZygisk 守护进程发现的模块，不能据此确认模块已在目标应用中生效。</string>
+    <string name="builtin_zygisk_modules_empty">未报告启用的模块</string>
+    <string name="builtin_zygisk_modules_unavailable">暂时没有运行中的守护进程报告。</string>
     <string name="builtin_sui">内置 Sui</string>
     <string name="builtin_working">处理中…</string>
     <string name="builtin_loading">正在读取状态…</string>
@@ -18,6 +31,7 @@
     <string name="builtin_sui_disabled">未启用</string>
     <string name="builtin_sui_running">Sui %1$s 正在运行</string>
     <string name="builtin_sui_pending">已启用，重启后将 Sui 加载到系统进程</string>
+    <string name="builtin_sui_update_pending">重启后更新已安装的 Sui 载荷。</string>
     <string name="builtin_sui_unavailable">不可用：%1$s</string>
     <string name="builtin_sui_repair">修复载荷</string>
     <string name="builtin_sui_zygisk">Zygisk：%1$s · Sui 守护进程：%2$s</string>

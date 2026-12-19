@@ -24,7 +24,7 @@ const BOOT_MARKER: &str = "/data/adb/ksu/sui/boot";
 const DAEMON_LOG: &str = "/data/adb/ksu/sui/daemon.log";
 const WATCHDOG_LOCK: &str = "/data/adb/ksu/sui/watchdog.lock";
 const MANAGER_IDENTITY: &str = "/data/adb/ksu/sui/manager.json";
-/// Only the FinaSU manager may manage Sui; the signed package is the one the kernel trusts.
+/// Only the TingSU manager may manage Sui; the signed package is the one the kernel trusts.
 const MANAGER_PACKAGES: [&str; 2] = ["ft.ting", "ft.ting.pr"];
 const DAEMON_READY_TIMEOUT: Duration = Duration::from_secs(120);
 /// The zygote may only map and execute libraries labelled this way, and the injected processes
@@ -607,10 +607,15 @@ fn collect() -> Result<Status> {
     let (name, reason): (&'static str, &'static str) = if !conflicts.is_empty() {
         ("error", "conflict_existing_sui")
     } else if state.enabled {
-        if !installed {
-            ("error", "payload_missing")
-        } else if module_disabled {
+        if module_disabled {
             ("error", "module_disabled")
+        } else if !payload_current
+            && payload.is_some()
+            && Path::new(MODULE_DIR).join("sui.dex").is_file()
+        {
+            ("enabled_pending_reboot", "payload_update_pending")
+        } else if !installed {
+            ("error", "payload_missing")
         } else {
             let booted = boot_marker_matches();
             match provider_gate {
@@ -787,7 +792,7 @@ fn manager_package() -> Result<&'static str> {
             return Ok(package);
         }
     }
-    bail!("No FinaSU manager package is installed")
+    bail!("No TingSU manager package is installed")
 }
 
 fn manager_uid(package: &str) -> Result<u32> {
@@ -890,8 +895,29 @@ pub fn run(command: &Command) -> Result<()> {
 }
 
 pub fn post_fs_data(safe_mode: bool) -> Result<()> {
-    if safe_mode || !active()? {
+    if safe_mode || !State::load()?.enabled {
         return Ok(());
+    }
+    {
+        let _operation = lock()?;
+        let mut state = State::load()?;
+        if !state.enabled
+            || Path::new(MODULE_DIR).join(DISABLE_MARKER).exists()
+            || !conflicts().is_empty()
+        {
+            return Ok(());
+        }
+        // Reconcile the installed module before Zygote starts. Comparing an updated APK's
+        // manifest with the previous on-disk payload otherwise leaves Sui stuck at payload_missing.
+        let payload = Payload::embedded()?;
+        let hash = payload.hash();
+        if state.payload_hash != hash || !payload.verify_installed() {
+            publish(&payload, false)?;
+            state.payload_version.clone_from(&payload.manifest.version);
+            state.payload_hash = hash;
+            state.save()?;
+            apply_sepolicy_rule()?;
+        }
     }
     spawn_watchdog()
 }
@@ -973,7 +999,8 @@ fn watchdog() -> Result<()> {
 }
 
 fn spawn_watchdog() -> Result<()> {
-    let mut command = Process::new("/data/adb/ksud");
+    // Use the same ksud as the caller, not an older installed copy after an APK upgrade.
+    let mut command = Process::new("/proc/self/exe");
     command
         .args(["sui", "watchdog"])
         .stdin(Stdio::null())
