@@ -74,9 +74,11 @@ import me.weishu.kernelsu.ui.theme.keyColorOptions
 import me.weishu.kernelsu.ui.theme.rememberMiuixThemeController
 import me.weishu.kernelsu.ui.theme.withPureBlackBackground
 import me.weishu.kernelsu.ui.util.LocalPageBackdrop
+import me.weishu.kernelsu.ui.util.horizontalOnly
 import me.weishu.kernelsu.ui.util.overScrollTopAppBar
 import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
 import me.weishu.kernelsu.ui.util.shouldShowSplitPane
+import me.weishu.kernelsu.ui.util.verticalOnly
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -153,13 +155,19 @@ fun ColorPaletteScreenMiuix(
         val showScaleDialog = rememberSaveable { mutableStateOf(false) }
 
         Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
-            AppearanceAdaptiveLayout(Modifier.fillMaxSize().padding(innerPadding), preview) { inlinePreview ->
+            val verticalPadding = innerPadding.verticalOnly()
+            AppearanceAdaptiveLayout(
+                modifier = Modifier.fillMaxSize().padding(innerPadding.horizontalOnly()),
+                preview = preview,
+                verticalPadding = verticalPadding,
+            ) { inlinePreview ->
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxHeight()
                         .scrollEndHaptic()
                         .overScrollTopAppBar(scrollBehavior)
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    contentPadding = verticalPadding,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     overscrollEffect = null,
                 ) {

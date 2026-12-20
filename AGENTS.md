@@ -52,6 +52,9 @@ For Rust projects in `userspace/ksud` and `userspace/meta-overlayfs`, ALWAYS run
 
 ### Android Manager App (`manager/`)
 
+- For official releases, use the repository production signing key configured in `.github/workflows/build-manager.yml` and the matching LKM. Never substitute a debug, PR, or newly generated key.
+- Verify the APK with `apksigner verify --print-certs` and compare the signer SHA-256 fingerprint with a trusted repository release before delivery. If production signing or verification is unavailable, report the blocker. Treat local debug-signed builds as test artifacts only.
+
 ```bash
 cd manager
 # Must have ksud binaries first!

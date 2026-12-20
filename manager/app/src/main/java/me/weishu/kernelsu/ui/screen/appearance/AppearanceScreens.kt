@@ -348,15 +348,18 @@ internal fun AppearancePage(
 internal fun AppearanceAdaptiveLayout(
     modifier: Modifier,
     preview: (@Composable () -> Unit)?,
+    verticalPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable (inlinePreview: Boolean) -> Unit,
 ) {
     val landscape = isLandscapeWindow()
     BoxWithConstraints(modifier) {
-        val split = preview != null && maxHeight >= 200.dp && maxWidth >= (if (landscape) 620.dp else 780.dp)
+        val availableHeight = maxHeight - verticalPadding.calculateTopPadding() - verticalPadding.calculateBottomPadding()
+        val split = preview != null && availableHeight >= 200.dp && maxWidth >= (if (landscape) 620.dp else 780.dp)
         if (split) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(0.55f).fillMaxSize()) { content(false) }
                 Column(Modifier.weight(0.45f).fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(verticalPadding)
                     .padding(start = 4.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) { preview() }
             }
         } else {
