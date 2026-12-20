@@ -25,14 +25,14 @@ internal const val LOOPBACK = "127.0.0.1"
 private const val CONNECT_TIMEOUT_MS = 5_000
 
 /** A peer that accepts and then says nothing must not hold the attempt forever. */
-private const val READ_TIMEOUT_MS = 30_000
+private const val READ_TIMEOUT_MS = 8_000
 
 /** The largest data length the protocol can carry, so a bad header cannot ask for gigabytes. */
 private const val MAX_DATA_LENGTH = 1024 * 1024
 
 internal class AdbClient(private val port: Int, private val key: AdbKey) : Closeable {
 
-    private lateinit var socket: Socket
+    private val socket = Socket()
     private lateinit var plainInputStream: DataInputStream
     private lateinit var plainOutputStream: DataOutputStream
 
@@ -53,9 +53,6 @@ internal class AdbClient(private val port: Int, private val key: AdbKey) : Close
         tlsInputStream = null
         tlsOutputStream = null
 
-        // Assigned to the field, not a local: close() has to reach the same socket, and a
-        // connection that fails halfway must not leave it open.
-        socket = Socket()
         try {
             doConnect()
         } catch (e: Throwable) {
@@ -111,6 +108,7 @@ internal class AdbClient(private val port: Int, private val key: AdbKey) : Close
             A_CLSE -> {
                 val remoteId = message.arg0
                 write(A_CLSE, localId, remoteId)
+                error("Wireless ADB refused to open its shell")
             }
             else -> {
                 error("not A_OKAY or A_CLSE")
@@ -156,32 +154,6 @@ internal class AdbClient(private val port: Int, private val key: AdbKey) : Close
     }
 
     override fun close() {
-        try {
-            plainInputStream.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            plainOutputStream.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            socket.close()
-        } catch (e: Exception) {
-        }
-
-        // Not guarded by useTls: a socket created before a failed handshake never set the flag,
-        // and it still has to be closed.
-        try {
-            tlsInputStream?.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            tlsOutputStream?.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            tlsSocket?.close()
-        } catch (e: Exception) {
-        }
+        socket.close()
     }
 }

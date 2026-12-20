@@ -7,23 +7,41 @@ import android.provider.Settings
 import android.view.WindowManager
 import android.webkit.MimeTypeMap
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -33,10 +51,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -57,7 +78,10 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceAction
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceChoice
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceCopy
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceToggle
+import me.weishu.kernelsu.ui.screen.appearance.WorkspaceField
 import me.weishu.kernelsu.ui.screen.appearance.appBackgroundColor
+import me.weishu.kernelsu.ui.screen.appearance.fileWorkspaceInk
+import me.weishu.kernelsu.ui.screen.appearance.formatWorkspaceBytes
 import me.weishu.kernelsu.ui.theme.LocalEnableBlur
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import java.io.File
@@ -101,7 +125,10 @@ internal fun rememberFloatingFilePicker(
     onPicked: (List<Uri>) -> Unit,
 ): () -> Unit {
     var open by rememberSaveable { mutableStateOf(false) }
-    if (open) SharedStorageFilePicker(stringResource(title), multiple, accepts = type::accepts) { files ->
+    if (open) SharedStorageFilePicker(
+        stringResource(title), multiple, accepts = type::accepts,
+        imageGrid = type == ImportFileType.Image || type == ImportFileType.Wallpaper,
+    ) { files ->
         open = false
         if (files != null) onPicked(files)
     }
@@ -114,6 +141,7 @@ internal fun SharedStorageFilePicker(
     title: String,
     multiple: Boolean,
     accepts: (String, String) -> Boolean,
+    imageGrid: Boolean = false,
     onResult: (List<Uri>?) -> Unit,
 ) {
     val context = LocalContext.current
@@ -134,19 +162,41 @@ internal fun SharedStorageFilePicker(
     var marked by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
-    val entries by produceState<Result<List<WorkspaceEntry>>?>(null, path, granted) {
-        value = null
-        if (granted) value = try {
-            Result.success(storage.list(WorkspaceBackend.Shared, path))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
+    var query by rememberSaveable(path) { mutableStateOf("") }
+    val entries by key(path, granted) {
+        produceState<Result<List<WorkspaceEntry>>?>(null) {
+            if (granted) value = try {
+                Result.success(storage.list(WorkspaceBackend.Shared, path))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
         }
     }
-    val candidates = entries?.getOrNull()?.filter { entry ->
-        entry.directory || accepts(entry.name, MimeTypeMap.getSingleton()
-            .getMimeTypeFromExtension(File(entry.name).extension.lowercase(Locale.ROOT)).orEmpty())
+    val candidates = remember(entries, query, accepts) {
+        entries?.getOrNull()?.filter { entry ->
+            entry.name.contains(query.trim(), ignoreCase = true) &&
+                (entry.directory || accepts(entry.name, MimeTypeMap.getSingleton()
+                    .getMimeTypeFromExtension(File(entry.name).extension.lowercase(Locale.ROOT)).orEmpty()))
+        }
+    }
+    val quickFolders by produceState(emptyList<String>(), storage, root, granted) {
+        value = emptyList()
+        if (granted) {
+            val names = if (imageGrid) listOf("DCIM", "Pictures", "Download") else listOf("Download", "Documents", "DCIM")
+            try {
+                val folders = storage.list(WorkspaceBackend.Shared, root).filter { it.directory }.map { it.name }.toSet()
+                value = names.filter { it in folders }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Root/parent navigation still works if a storage volume disappeared.
+            }
+        }
+    }
+    fun navigate(target: String) {
+        if (!busy) { failure = null; path = target }
     }
     fun select(paths: List<String>) {
         if (busy || paths.isEmpty()) return
@@ -175,14 +225,19 @@ internal fun SharedStorageFilePicker(
         }.onFailure { failure = context.getString(R.string.workspace_shared_grant) }
     }
     val landscape = isLandscapeWindow()
-    Dialog(onDismissRequest = { if (!busy) onResult(null) },
+    Dialog(onDismissRequest = {
+        if (!busy) {
+            val parent = workspaceParent(path, root)
+            if (parent != null) navigate(parent) else onResult(null)
+        }
+    },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val frosted = filePickerBlurEnabled()
-        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(12.dp)) {
             Column(
                 Modifier.align(if (landscape) Alignment.Center else Alignment.BottomCenter)
                     .widthIn(max = if (landscape) 860.dp else 600.dp)
-                    .fillMaxWidth().fillMaxHeight(if (landscape) 1f else 0.72f)
+                    .fillMaxWidth().fillMaxHeight(if (landscape) 1f else 0.88f)
                     .clip(RoundedCornerShape(26.dp))
                     .background(appBackgroundColor().copy(alpha = if (frosted) 0.86f else 1f))
                     .padding(14.dp),
@@ -190,52 +245,112 @@ internal fun SharedStorageFilePicker(
             ) {
                 AppearanceCopy(title, title = true)
                 if (granted) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         workspaceParent(path, root)?.let { parent ->
-                            AppearanceAction(stringResource(R.string.file_picker_parent), { path = parent }, enabled = !busy)
+                            AppearanceAction(stringResource(R.string.file_picker_parent), { navigate(parent) }, enabled = !busy)
                         }
-                        volumes.filter { it.path != root }.forEach { volume ->
-                            AppearanceAction(volume.title, { root = volume.path; path = root }, enabled = !busy)
+                        volumes.forEach { volume ->
+                            AppearanceAction(volume.title, {
+                                root = volume.path
+                                navigate(volume.path)
+                            }, enabled = !busy)
+                        }
+                        quickFolders.forEach { folder ->
+                            AppearanceAction(folder, { navigate(File(root, folder).path) }, enabled = !busy)
                         }
                     }
-                    AppearanceCopy(path)
+                    Text(path, color = fileWorkspaceInk().copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (!imageGrid) {
+                        WorkspaceField(query, { if (!busy) query = it }, stringResource(R.string.workspace_filter))
+                    }
                 } else {
                     AppearanceCopy(stringResource(R.string.workspace_shared_grant))
                     AppearanceAction(stringResource(R.string.workspace_grant), ::requestAccess)
                 }
                 failure?.let { AppearanceCopy(it) }
-                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                    val message = when {
-                        !granted -> null
-                        entries == null -> R.string.file_picker_loading
-                        candidates == null -> R.string.file_picker_unreadable
-                        candidates.isEmpty() -> R.string.file_picker_empty
-                        else -> null
-                    }
-                    if (message != null) item { AppearanceCopy(stringResource(message), Modifier.padding(8.dp)) }
-                    if (candidates != null && granted) items(candidates, key = { it.name }) { entry ->
-                        val child = File(path, entry.name).path
-                        if (entry.directory) {
-                            AppearanceChoice(entry.name, summary = stringResource(R.string.file_picker_directory), onClick = {
-                                if (!busy) path = child
-                            })
-                        } else if (multiple) {
-                            AppearanceToggle(entry.name, child in marked, { checked ->
-                                marked = ArrayList(if (checked) (marked + child).distinct() else marked - child)
-                            }, enabled = !busy)
-                        } else {
-                            AppearanceChoice(entry.name, onClick = { select(listOf(child)) })
+                val message = when {
+                    !granted -> null
+                    entries == null -> R.string.file_picker_loading
+                    candidates == null -> R.string.file_picker_unreadable
+                    candidates.isEmpty() -> R.string.file_picker_empty
+                    else -> null
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (message != null) AppearanceCopy(stringResource(message), Modifier.padding(8.dp))
+                    if (candidates != null && granted) key(path) {
+                        if (imageGrid && !multiple) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(100.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                gridItems(candidates, key = { it.name }) { entry ->
+                                    val child = File(path, entry.name).path
+                                    PickerImageTile(entry, child, storage, !busy) {
+                                        if (entry.directory) navigate(child) else select(listOf(child))
+                                    }
+                                }
+                            }
+                        } else LazyColumn {
+                            items(candidates, key = { it.name }) { entry ->
+                                val child = File(path, entry.name).path
+                                val icon = if (entry.directory) Icons.Rounded.Folder else Icons.AutoMirrored.Rounded.InsertDriveFile
+                                if (entry.directory) {
+                                    AppearanceChoice(entry.name, leading = { Icon(icon, null, tint = fileWorkspaceInk()) },
+                                        onClick = { navigate(child) }, enabled = !busy)
+                                } else if (multiple) {
+                                    AppearanceToggle(entry.name, child in marked, { checked ->
+                                        marked = ArrayList(if (checked) (marked + child).distinct() else marked - child)
+                                    }, summary = formatWorkspaceBytes(entry.bytes), enabled = !busy)
+                                } else {
+                                    AppearanceChoice(entry.name, summary = formatWorkspaceBytes(entry.bytes),
+                                        leading = { Icon(icon, null, tint = fileWorkspaceInk()) },
+                                        onClick = { select(listOf(child)) }, enabled = !busy)
+                                }
+                            }
                         }
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppearanceAction(stringResource(R.string.close), { onResult(null) }, enabled = !busy)
-                    if (multiple) AppearanceAction(stringResource(R.string.confirm), { select(marked.toList()) },
+                    if (multiple) AppearanceAction(stringResource(R.string.file_picker_use_selected, marked.size), { select(marked.toList()) },
                         enabled = granted && !busy && marked.isNotEmpty())
                     if (busy) AppearanceCopy(stringResource(R.string.file_picker_loading))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PickerImageTile(entry: WorkspaceEntry, path: String, storage: WorkspaceStorage, enabled: Boolean, open: () -> Unit) {
+    val bitmap by produceState<android.graphics.Bitmap?>(null, path, entry.modified, entry.bytes) {
+        value = null
+        if (!entry.directory) {
+            value = try {
+                storage.sharedThumbnail(path, 180)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    val ink = fileWorkspaceInk()
+    Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, onClick = open)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp))
+            .background(ink.copy(alpha = 0.07f)), contentAlignment = Alignment.Center) {
+            val image = remember(bitmap) { bitmap?.asImageBitmap() }
+            if (image == null) {
+                Icon(if (entry.directory) Icons.Rounded.Folder else Icons.Rounded.Image, null,
+                    Modifier.size(30.dp), tint = ink.copy(alpha = 0.7f))
+            } else {
+                Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+        }
+        Text(entry.name, Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

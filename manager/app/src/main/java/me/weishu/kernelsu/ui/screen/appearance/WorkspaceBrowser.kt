@@ -6,6 +6,7 @@ import android.os.Environment
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -336,7 +337,8 @@ internal fun WorkspaceBrowser(
         AppearanceIconButton(Icons.Rounded.MoreVert, stringResource(R.string.workspace_more)) { topMenu = true }
     }
     val browser: @Composable (PaddingValues) -> Unit = { insets ->
-        Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).padding(bottom = bottomPadding)) {
+        Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
+            .padding(start = 8.dp, end = 8.dp, bottom = bottomPadding)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(Modifier.clip(RoundedCornerShape(20.dp)).background(colors.subtle)
@@ -382,16 +384,16 @@ internal fun WorkspaceBrowser(
                     AppearanceAction(stringResource(R.string.close), { clipboard = null }, !staging)
                 }
             }
-            Row(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp)) {
+            Row(Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 WorkspacePane(Modifier.weight(1f), storage, backend, left, boundary(left), !activeRight, revision + refreshFiles, ink,
                     { activeRight = false }, { navigate(it, false) }, { jumpPane = false }, selecting, selection, ::selectFiles,
                     { selection = if (it.all(selection::contains)) selection - it.toSet() else selection + it }, grant(backend)) { path, action -> paneAction(path, action, right) }
-                Box(Modifier.width(1.dp).fillMaxHeight().background(colors.subtle))
                 WorkspacePane(Modifier.weight(1f), storage, backend, right, boundary(right), activeRight, revision + refreshFiles, ink,
                     { activeRight = true }, { navigate(it, true) }, { jumpPane = true }, selecting, selection, ::selectFiles,
                     { selection = if (it.all(selection::contains)) selection - it.toSet() else selection + it }, grant(backend)) { path, action -> paneAction(path, action, left) }
             }
-            WorkspaceSurface(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            WorkspaceSurface(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
               Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 AppearanceIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.workspace_history_back)) { goBack(activeRight) }
                 AppearanceIconButton(Icons.AutoMirrored.Rounded.ArrowForward, stringResource(R.string.workspace_history_forward)) { goForward(activeRight) }
@@ -582,11 +584,16 @@ private fun WorkspacePane(
     val parent = workspaceParent(path, boundary)
     val colors = workspaceColors()
     val accent = colors.accent
-    Column(modifier.fillMaxHeight()) {
-        Row(Modifier.fillMaxWidth().background(if (active) colors.selection else colors.subtle).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            WorkspaceTextLabel(path, Modifier.weight(1f).clickable(role = Role.Button) {
+    val shape = RoundedCornerShape(14.dp)
+    val paneFill = ink.copy(alpha = 0.035f)
+    val edge = if (active) accent.copy(alpha = 0.40f) else ink.copy(alpha = 0.10f)
+    Column(modifier.fillMaxHeight().clip(shape).background(paneFill).border(1.dp, edge, shape)) {
+        Row(Modifier.fillMaxWidth().background(if (active) colors.selection else Color.Transparent)
+            .padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            WorkspaceTextLabel(File(path).name.ifEmpty { path }, Modifier.weight(1f).clickable(role = Role.Button,
+                onClickLabel = stringResource(R.string.workspace_jump)) {
                 onFocus(); onJump()
-            }.padding(vertical = 6.dp), maxLines = 2, color = ink, size = 12.sp, emphasized = active)
+            }.padding(vertical = 8.dp), maxLines = 2, color = ink, size = 13.sp, emphasized = active)
             AppearanceIconButton(Icons.Rounded.MoreVert, stringResource(R.string.workspace_view_options)) {
                 onFocus()
                 options = true
@@ -640,7 +647,8 @@ private fun WorkspacePane(
                     onClick = { onFocus(); if (item.directory) onPath(target) else onFile(target, FileWorkspaceAction.Open) },
                     onLongClick = { onFocus(); chosenFile = target; chosenDirectory = item.directory },
                 )
-                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 1.dp)
+                    .heightIn(min = 52.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (checked) colors.selection else Color.Transparent)
                     .then(interaction).padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {

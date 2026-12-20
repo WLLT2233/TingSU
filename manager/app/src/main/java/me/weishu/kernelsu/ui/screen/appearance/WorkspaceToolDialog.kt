@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -18,7 +19,11 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +52,7 @@ import me.weishu.kernelsu.files.WorkspaceStorage
 import me.weishu.kernelsu.files.WorkspaceTextDocument
 import me.weishu.kernelsu.files.WorkspaceZipEntry
 import me.weishu.kernelsu.files.WORKSPACE_TEXT_LIMIT
+import me.weishu.kernelsu.files.WORKSPACE_ZIP_PREVIEW_LIMIT
 import me.weishu.kernelsu.files.WORKSPACE_SCRIPT_ARGUMENT_LIMIT
 import me.weishu.kernelsu.files.workspacePermissionBits
 import me.weishu.kernelsu.files.workspaceScriptArguments
@@ -102,14 +108,35 @@ internal fun WorkspaceToolDialog(
             Image(tool.bitmap.asImageBitmap(), contentDescription = name, Modifier.fillMaxWidth().heightIn(max = 400.dp))
         }
         is WorkspaceTool.Zip -> AppearanceDialog(name, dismiss, close, dismiss) {
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 350.dp)) {
-                if (tool.entries.isEmpty()) item { AppearanceCopy(stringResource(R.string.workspace_empty_file)) }
-                if (tool.entries.size > 2_000) item { AppearanceCopy(stringResource(R.string.workspace_preview_truncated)) }
-                items(tool.entries.take(2_000)) { entry -> AppearanceCopy(if (entry.directory || entry.size < 0) entry.name else entry.name + "  -  " + entry.size + " B") }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                    if (tool.entries.isEmpty()) item { AppearanceCopy(stringResource(R.string.workspace_empty_file)) }
+                    if (tool.entries.size > WORKSPACE_ZIP_PREVIEW_LIMIT) item {
+                        AppearanceCopy(stringResource(R.string.workspace_preview_truncated))
+                    }
+                    items(tool.entries.take(WORKSPACE_ZIP_PREVIEW_LIMIT)) { entry ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                if (entry.directory) Icons.Rounded.Folder else Icons.AutoMirrored.Rounded.InsertDriveFile,
+                                contentDescription = null, modifier = Modifier.size(20.dp), tint = fileWorkspaceInk(),
+                            )
+                            Column(Modifier.weight(1f)) {
+                                AppearanceCopy(entry.name)
+                                if (!entry.directory && entry.size >= 0) {
+                                    AppearanceCopy(formatWorkspaceBytes(entry.size))
+                                }
+                            }
+                        }
+                    }
+                }
+                AppearanceAction(stringResource(R.string.workspace_extract), {
+                    openTool(WorkspaceTool.Change(tool.path, tool.backend, WorkspaceOperation.Extract))
+                })
             }
-            AppearanceAction(stringResource(R.string.workspace_extract), {
-                openTool(WorkspaceTool.Change(tool.path, tool.backend, WorkspaceOperation.Extract))
-            })
         }
         is WorkspaceTool.Properties -> {
             val date = Date(tool.data.modified * 1000L)

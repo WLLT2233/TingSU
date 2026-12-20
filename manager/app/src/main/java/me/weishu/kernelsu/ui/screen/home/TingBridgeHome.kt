@@ -1,18 +1,18 @@
 package me.weishu.kernelsu.ui.screen.home
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,23 +20,26 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.suqi8.coui.kmp.basic.TextField as CouiTextField
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.tingbridge.TingBridge
 import me.weishu.kernelsu.tingbridge.TingBridgeClient
-import me.weishu.kernelsu.ui.LocalUiStyle
-import me.weishu.kernelsu.ui.UiStyle
+import me.weishu.kernelsu.tingbridge.TingBridgePairingService
+import me.weishu.kernelsu.tingbridge.adb.ADB_CONNECT_SERVICE
+import me.weishu.kernelsu.tingbridge.adb.localAdbPorts
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceAction
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceChoice
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceCopy
@@ -46,7 +49,7 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceToggle
 import me.weishu.kernelsu.ui.screen.appearance.currentAppearance
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
-import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
+import java.net.SocketTimeoutException
 
 private enum class BridgeDialog { Start, Wireless, Usb }
 
@@ -65,7 +68,7 @@ internal fun TingBridgeHome(state: HomeUiState, actions: HomeActions) {
     var loaded by remember(uid) { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
 
-    fun runAction(action: suspend () -> Unit) {
+    fun runAction(timeout: Int = R.string.tingbridge_wait_timeout, action: suspend () -> Unit) {
         if (busy) return
         busy = true
         message = null
@@ -73,10 +76,13 @@ internal fun TingBridgeHome(state: HomeUiState, actions: HomeActions) {
             try {
                 action()
             } catch (_: TimeoutCancellationException) {
-                message = context.getString(R.string.tingbridge_wait_timeout)
+                message = context.getString(timeout)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                message = if (e is SocketTimeoutException) context.getString(timeout)
+                else context.getString(R.string.tingbridge_error, e.localizedMessage ?: e.javaClass.simpleName)
+            } catch (e: LinkageError) {
                 message = context.getString(R.string.tingbridge_error, e.localizedMessage ?: e.javaClass.simpleName)
             } finally {
                 busy = false
@@ -215,15 +221,19 @@ internal fun TingBridgeHome(state: HomeUiState, actions: HomeActions) {
             busy = busy,
             error = message,
             onClose = { dialog = null },
-            onPair = { port, code ->
-                runAction {
-                    TingBridge.pairWireless(context, port, code)
-                    message = context.getString(R.string.tingbridge_paired)
+            onStart = {
+                runAction(R.string.tingbridge_wireless_timeout) {
+                    val servicePort = try {
+                        withTimeoutOrNull(5_000) { localAdbPorts(context, ADB_CONNECT_SERVICE).filterNotNull().first() }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                    checkNotNull(servicePort) { context.getString(R.string.tingbridge_connect_not_found) }
+                    TingBridge.startWireless(context, servicePort)
+                    dialog = null
                 }
-            },
-            onStart = { port ->
-                dialog = null
-                runAction { TingBridge.startWireless(context, port) }
             },
         )
         null -> Unit
@@ -235,60 +245,73 @@ private fun WirelessBridgeDialog(
     busy: Boolean,
     error: String?,
     onClose: () -> Unit,
-    onPair: (Int, String) -> Unit,
-    onStart: (Int) -> Unit,
+    onStart: () -> Unit,
 ) {
     val context = LocalContext.current
-    val pairPort = rememberTextFieldState()
-    val code = rememberTextFieldState()
-    val startPort = rememberTextFieldState()
     var validation by remember { mutableStateOf<Int?>(null) }
+    var pairAfterPermission by rememberSaveable { mutableStateOf(false) }
 
-    fun portOf(field: TextFieldState): Int? = field.text.toString().toIntOrNull()?.takeIf { it in 1..65535 }
+    fun openSettings() {
+        try {
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+        } catch (_: Exception) {
+            validation = R.string.tingbridge_open_settings_failed
+        }
+    }
+
+    fun startNotificationPairing() {
+        try {
+            TingBridgePairingService.start(context)
+            openSettings()
+        } catch (_: Exception) {
+            validation = R.string.tingbridge_pair_notification_permission
+        }
+    }
+
+    fun missingPermissions(pairing: Boolean) = buildList {
+        if (Build.VERSION.SDK_INT >= 37 &&
+            context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
+        ) add(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        if (pairing && Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) add(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    val requestAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        val missing = missingPermissions(pairAfterPermission)
+        validation = when {
+            Manifest.permission.ACCESS_LOCAL_NETWORK in missing -> R.string.tingbridge_local_network_permission
+            missing.isNotEmpty() -> R.string.tingbridge_pair_notification_permission
+            else -> null
+        }
+        if (validation == null) {
+            if (pairAfterPermission) startNotificationPairing() else onStart()
+        }
+    }
+
+    fun wirelessAction(pairing: Boolean) {
+        validation = null
+        val missing = missingPermissions(pairing)
+        if (missing.isNotEmpty()) {
+            pairAfterPermission = pairing
+            requestAccess.launch(missing.toTypedArray())
+        } else {
+            if (pairing) startNotificationPairing() else onStart()
+        }
+    }
+
     AppearanceDialog(
         title = stringResource(R.string.tingbridge_wireless),
         onDismiss = onClose,
         confirmLabel = stringResource(R.string.tingbridge_close),
         onConfirm = onClose,
     ) {
-        AppearanceAction(stringResource(R.string.tingbridge_developer_settings), {
-            context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
-        })
-        AppearanceCopy(stringResource(R.string.tingbridge_pair_details))
-        BridgeNumberField(stringResource(R.string.tingbridge_pair_port), pairPort)
-        BridgeNumberField(stringResource(R.string.tingbridge_pair_code), code)
-        AppearanceAction(stringResource(R.string.tingbridge_pair), {
-            val port = portOf(pairPort)
-            val pairingCode = code.text.toString()
-            validation = when {
-                port == null -> R.string.tingbridge_invalid_port
-                pairingCode.length != 6 || !pairingCode.all { it in '0'..'9' } -> R.string.tingbridge_invalid_code
-                else -> null
-            }
-            if (validation == null && port != null) onPair(port, pairingCode)
-        }, enabled = !busy)
-        AppearanceCopy(stringResource(R.string.tingbridge_wireless_details))
-        BridgeNumberField(stringResource(R.string.tingbridge_connect_port), startPort)
-        AppearanceAction(stringResource(R.string.tingbridge_start), {
-            val port = portOf(startPort)
-            validation = if (port == null) R.string.tingbridge_invalid_port else null
-            if (port != null) onStart(port)
-        }, enabled = !busy)
+        AppearanceAction(stringResource(R.string.tingbridge_pair), { wirelessAction(true) }, enabled = !busy)
+        AppearanceCopy(stringResource(R.string.tingbridge_pair_notification_hint))
+        AppearanceAction(stringResource(R.string.tingbridge_start), { wirelessAction(false) }, enabled = !busy)
+        AppearanceAction(stringResource(R.string.tingbridge_developer_settings), ::openSettings, enabled = !busy)
         validation?.let { AppearanceCopy(stringResource(it)) }
         error?.let { AppearanceCopy(it) }
         if (busy) AppearanceCopy(stringResource(R.string.tingbridge_working))
-    }
-}
-
-@Composable
-private fun BridgeNumberField(label: String, state: TextFieldState) {
-    val keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
-    Column(Modifier.fillMaxWidth()) {
-        AppearanceCopy(label)
-        when (LocalUiStyle.current) {
-            UiStyle.Coui -> CouiTextField(state = state, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = keyboard)
-            UiStyle.Miuix -> MiuixTextField(state = state, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = keyboard)
-            UiStyle.Material -> OutlinedTextField(state = state, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = keyboard)
-        }
     }
 }

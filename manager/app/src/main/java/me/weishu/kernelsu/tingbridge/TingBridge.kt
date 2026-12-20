@@ -9,19 +9,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import me.weishu.kernelsu.BuildConfig
+import me.weishu.kernelsu.R
 import me.weishu.kernelsu.tingbridge.adb.AdbClient
 import me.weishu.kernelsu.tingbridge.adb.AdbKey
 import me.weishu.kernelsu.tingbridge.adb.AdbPairingClient
-import me.weishu.kernelsu.ui.util.getRootShell
+import me.weishu.kernelsu.ui.util.withNewRootShell
 import rikka.parcelablelist.ParcelableListSlice
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuApiConstants
 import rikka.shizuku.server.ServerConstants
+import java.io.ByteArrayOutputStream
+import java.io.File
 
 internal data class TingBridgeClient(
     val label: String,
@@ -52,32 +57,54 @@ internal object TingBridge {
 
     suspend fun pairWireless(context: Context, port: Int, code: String) = operation.withLock {
         check(isOwner)
-        require(port in 1..65535 && code.length == 6 && code.all { it in '0'..'9' })
-        withContext(Dispatchers.IO) {
-            AdbPairingClient(port, code, AdbKey(context)).use { check(it.start()) { "Wireless pairing was rejected" } }
+        require(port in 1..65535 && isAdbPairingCode(code))
+        withTimeout(15_000) {
+            val key = runInterruptible(Dispatchers.IO) { AdbKey(context) }
+            AdbPairingClient(port, code, key).runSocketOperation {
+                check(start()) { context.getString(R.string.tingbridge_pair_rejected) }
+            }
         }
     }
 
     suspend fun startWireless(context: Context, port: Int) = operation.withLock {
         check(isOwner && serviceUid.value == null)
         require(port in 1..65535)
-        withContext(Dispatchers.IO) {
-            AdbClient(port, AdbKey(context)).use { client ->
-                client.connect()
-                client.shell(launchCommand(context)) {}
+        withTimeout(15_000) {
+            val key = runInterruptible(Dispatchers.IO) { AdbKey(context) }
+            AdbClient(port, key).runSocketOperation {
+                connect()
+                val output = ByteArrayOutputStream()
+                shell(adbStarterCommand(launchCommand(context))) { bytes ->
+                    if (output.size() < 4096) output.write(bytes, 0, minOf(4096 - output.size(), bytes.size))
+                }
+                val result = output.toString(Charsets.UTF_8.name()).trim()
+                check(result.lineSequence().last() == "TINGSU_START_EXIT=0") {
+                    result.substringBeforeLast("\nTINGSU_START_EXIT=").ifBlank {
+                        context.getString(R.string.tingbridge_start_command_failed)
+                    }
+                }
             }
         }
-        awaitStart(SHELL_UID)
+        awaitStart(context, SHELL_UID)
     }
 
     suspend fun startRoot(context: Context) = operation.withLock {
         check(isOwner && serviceUid.value == null)
-        withContext(Dispatchers.IO) {
-            val shell = getRootShell(globalMnt = true)
-            check(shell.isRoot) { "Root was not granted" }
-            check(shell.newJob().add(launchCommand(context)).exec().isSuccess) { "Root start failed" }
+        withTimeout(12_000) {
+            runInterruptible(Dispatchers.IO) {
+                withNewRootShell(globalMnt = true) {
+                    check(isRoot) { context.getString(R.string.tingbridge_no_root) }
+                    val output = mutableListOf<String>()
+                    val result = newJob().add("${launchCommand(context)} 2>&1").to(output).exec()
+                    check(result.isSuccess) {
+                        output.takeLast(6).joinToString("\n").ifBlank {
+                            context.getString(R.string.tingbridge_start_command_failed)
+                        }
+                    }
+                }
+            }
         }
-        awaitStart(ROOT_UID)
+        awaitStart(context, ROOT_UID)
     }
 
     suspend fun stop() = operation.withLock {
@@ -91,17 +118,22 @@ internal object TingBridge {
         withTimeout(8_000) { serviceUid.first { it == null } }
     }
 
-    private suspend fun awaitStart(uid: Int) {
-        withTimeout(15_000) { serviceUid.first { it == uid } }
+    private suspend fun awaitStart(context: Context, uid: Int) {
+        val started = withTimeoutOrNull(15_000) { serviceUid.first { it != null } }
+        check(started == uid) {
+            context.getString(if (started == null) R.string.tingbridge_binder_missing else R.string.tingbridge_other_uid)
+        }
     }
 
     fun usbCommand(context: Context): String = "adb shell \"${launchCommand(context)}\""
 
     private fun launchCommand(context: Context): String {
-        val apk = context.applicationInfo.sourceDir.replace("'", "'\\''")
-        return "CLASSPATH='$apk' /system/bin/setsid /system/bin/app_process /system/bin " +
-            "--nice-name=${BuildConfig.APPLICATION_ID}:tingbridge rikka.shizuku.server.ShizukuService " +
-            "</dev/null >/dev/null 2>&1 &"
+        val info = context.applicationInfo
+        return listOf(
+            File(info.nativeLibraryDir, "libtingbridge_starter.so").path,
+            info.sourceDir,
+            BuildConfig.APPLICATION_ID,
+        ).joinToString(" ") { "'${it.replace("'", "'\\''")}'" }
     }
 
     suspend fun clients(context: Context): List<TingBridgeClient> = withContext(Dispatchers.IO) {

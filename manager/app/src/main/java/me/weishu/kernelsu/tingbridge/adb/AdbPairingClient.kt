@@ -24,7 +24,7 @@ private const val kExportedKeySize = 64
 
 private const val kPairingPacketHeaderSize = 6
 
-private const val kSocketTimeoutMs = 30_000
+private const val kSocketTimeoutMs = 8_000
 
 private class PeerInfo(
         val type: Byte,
@@ -145,7 +145,7 @@ private class PairingContext private constructor(private val nativePtr: Long) {
 
 internal class AdbPairingClient(private val port: Int, private val pairCode: String, private val key: AdbKey) : Closeable {
 
-    private lateinit var socket: Socket
+    private val socket = Socket()
     private lateinit var inputStream: DataInputStream
     private lateinit var outputStream: DataOutputStream
 
@@ -160,7 +160,6 @@ internal class AdbPairingClient(private val port: Int, private val pairCode: Str
     }
 
     private fun setupTlsConnection(): PairingContext {
-        socket = Socket()
         socket.connect(InetSocketAddress(LOOPBACK, port), kSocketTimeoutMs)
         socket.soTimeout = kSocketTimeoutMs
         socket.tcpNoDelay = true
@@ -207,6 +206,7 @@ internal class AdbPairingClient(private val port: Int, private val pairCode: Str
 
         outputStream.write(buffer.array())
         outputStream.write(payload)
+        outputStream.flush()
         Log.d(TAG, "write payload, size=${payload.size}")
     }
 
@@ -251,18 +251,7 @@ internal class AdbPairingClient(private val port: Int, private val pairCode: Str
     }
 
     override fun close() {
-        try {
-            inputStream.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            outputStream.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            socket.close()
-        } catch (e: Exception) {
-        }
+        socket.close()
     }
 
     companion object {

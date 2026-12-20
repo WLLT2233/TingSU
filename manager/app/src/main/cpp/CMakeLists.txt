@@ -29,3 +29,8 @@ target_link_libraries(adbroot ${log-lib})
 find_package(boringssl REQUIRED CONFIG)
 add_library(tingbridge_pairing SHARED tingbridge/adb_pairing.cpp)
 target_link_libraries(tingbridge_pairing boringssl::crypto_static ${log-lib})
+
+# Like Shizuku's starter, package this PIE executable inside the APK as a .so.
+add_executable(libtingbridge_starter.so tingbridge/starter.c)
+set_target_properties(libtingbridge_starter.so PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")

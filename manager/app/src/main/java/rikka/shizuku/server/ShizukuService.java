@@ -29,6 +29,8 @@ import android.os.Looper;
 import android.os.Parcel;
 import android.os.RemoteException;
 import android.os.ServiceManager;
+import android.os.SystemClock;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -54,27 +56,37 @@ import rikka.shizuku.server.util.UserHandleCompat;
 
 public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuClientManager, ShizukuConfigManager> {
 
+    private static final String TAG = "TingBridge";
+
     public static void main(String[] args) throws IOException {
         int uid = OsUtils.getUid();
         if (uid != 0 && uid != 2000) {
             throw new SecurityException("TingBridge requires an authorized root or ADB shell");
         }
-        DdmHandleAppName.setAppName("tingbridge_server", 0);
+        Log.i(TAG, "Starting TingBridge service, uid=" + uid);
         try (LocalServerSocket ignored = new LocalServerSocket(MANAGER_APPLICATION_ID + ".tingbridge")) {
+            try {
+                DdmHandleAppName.setAppName("tingbridge_server", 0);
+            } catch (LinkageError e) {
+                // This hidden debugger API is optional and varies by Android release.
+                Log.w(TAG, "Cannot set debugger process name", e);
+            }
             Looper.prepareMainLooper();
             new ShizukuService();
             Looper.loop();
+        } catch (IOException | RuntimeException | Error error) {
+            Log.e(TAG, "TingBridge service startup failed", error);
+            throw error;
         }
     }
 
     private static void waitSystemService(String name) {
+        long deadline = SystemClock.elapsedRealtime() + 4_000;
         while (ServiceManager.getService(name) == null) {
-            try {
-                LOGGER.i("service " + name + " is not started, wait 1s.");
-                Thread.sleep(1000);
-            } catch (InterruptedException e) {
-                LOGGER.w(e.getMessage(), e);
+            if (SystemClock.elapsedRealtime() >= deadline) {
+                throw new IllegalStateException("Missing Android system service: " + name);
             }
+            SystemClock.sleep(200);
         }
     }
 
@@ -105,6 +117,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
         ApplicationInfo ai = getManagerApplicationInfo();
         if (ai == null) {
+            Log.e(TAG, "Cannot find TingSU manager package " + MANAGER_APPLICATION_ID);
             System.exit(ServerConstants.MANAGER_APP_NOT_FOUND);
         }
 
@@ -124,10 +137,18 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
         BinderSender.register(this);
 
-        mainHandler.post(() -> {
+        // A slow or broken third-party provider must not hold up manager startup.
+        new Thread(() -> {
+            for (int i = 0; i < 3; i++) {
+                if (sendBinderToUserApp(this, MANAGER_APPLICATION_ID, 0)) {
+                    Log.i(TAG, "Manager accepted the service binder");
+                    break;
+                }
+                Log.w(TAG, "Manager binder delivery failed, attempt " + (i + 1));
+                SystemClock.sleep(500);
+            }
             sendBinderToClient();
-            sendBinderToManager();
-        });
+        }, "TingBridge-binder-dispatch").start();
     }
 
     @Override
@@ -429,7 +450,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         if (userId == 0) sendBinderToUserApp(binder, MANAGER_APPLICATION_ID, userId);
     }
 
-    static void sendBinderToUserApp(Binder binder, String packageName, int userId) {
+    static boolean sendBinderToUserApp(Binder binder, String packageName, int userId) {
         String name = packageName + ".shizuku";
         IContentProvider provider = null;
 
@@ -449,12 +470,12 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             provider = ActivityManagerApis.getContentProviderExternal(name, userId, token, name);
             if (provider == null) {
                 LOGGER.e("provider is null %s %d", name, userId);
-                return;
+                return false;
             }
             if (!provider.asBinder().pingBinder()) {
                 LOGGER.e("provider is dead %s %d", name, userId);
 
-                return;
+                return false;
             }
 
             Bundle extra = new Bundle();
@@ -463,6 +484,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             Bundle reply = IContentProviderUtils.callCompat(provider, null, name, "sendBinder", null, extra);
             if (reply != null) {
                 LOGGER.i("send binder to user app %s in user %d", packageName, userId);
+                return true;
             } else {
                 LOGGER.w("failed to send binder to user app %s in user %d", packageName, userId);
             }
@@ -477,6 +499,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 }
             }
         }
+        return false;
     }
 
     // ------ Sui only ------

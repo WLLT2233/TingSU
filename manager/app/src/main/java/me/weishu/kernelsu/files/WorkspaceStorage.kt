@@ -34,13 +34,13 @@ import java.io.OutputStream
 import java.security.DigestOutputStream
 import java.security.MessageDigest
 import java.util.UUID
-import java.util.zip.ZipFile
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 internal const val WORKSPACE_PAGE_SIZE = 256
 private const val MAX_STAGED_BYTES = 512L * 1024 * 1024
 private const val MAX_DIRECTORY_ENTRIES = 16_384
+private val workspaceThumbnails = Dispatchers.IO.limitedParallelism(3)
 
 internal enum class WorkspaceBackend(val label: Int) {
     Shared(R.string.workspace_access_shared),
@@ -149,6 +149,10 @@ internal class WorkspaceStorage(private val context: Context) {
     }
 
     private fun sharedCandidate(path: String): File? = try { sharedFile(path) } catch (_: IOException) { null }
+
+    // Callers already run on Dispatchers.IO. Keep the same shared path boundary
+    // as stream access even when opening an archive directly by file descriptor.
+    internal fun readableSharedFile(path: String): File? = sharedCandidate(path)?.takeIf { it.isFile && it.canRead() }
 
     suspend fun list(backend: WorkspaceBackend, path: String): List<WorkspaceEntry> {
         if (backend != WorkspaceBackend.Shared) {
@@ -263,19 +267,17 @@ internal class WorkspaceStorage(private val context: Context) {
             ?: throw IOException(context.getString(R.string.workspace_read_failed))
     }
 
-    suspend fun previewZip(backend: WorkspaceBackend, path: String): List<WorkspaceZipEntry> = read(backend, path) {
-        val local = cache(it, "preview.zip")
-        try {
-            ZipFile(local).use { zip ->
-                zip.entries().asSequence().take(2_001).map { entry ->
-                    WorkspaceZipEntry(entry.name, entry.isDirectory, entry.size)
-                }.toList()
-            }
-        } finally {
-            local.delete()
-            local.parentFile?.delete()
-        }
+    suspend fun sharedThumbnail(path: String, edge: Int): Bitmap? = withContext(workspaceThumbnails) {
+        val file = readableSharedFile(path) ?: return@withContext null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > edge * 2) sample *= 2
+        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
     }
+
+    suspend fun previewZip(backend: WorkspaceBackend, path: String): List<WorkspaceZipEntry> =
+        WorkspaceArchives(this, context.cacheDir).preview(backend, path)
 
     suspend fun operate(backend: WorkspaceBackend, operation: WorkspaceOperation, path: String, value: String = ""): WorkspaceCommandResult {
         if (operation == WorkspaceOperation.Compress || operation == WorkspaceOperation.Extract) {
@@ -324,7 +326,7 @@ internal class WorkspaceStorage(private val context: Context) {
         }
     }
 
-    internal suspend fun readArchiveFile(backend: WorkspaceBackend, path: String, reader: (InputStream) -> Unit) =
+    internal suspend fun <T> readArchiveFile(backend: WorkspaceBackend, path: String, reader: (InputStream) -> T): T =
         read(backend, path, reader)
 
     suspend fun <T> withScript(backend: WorkspaceBackend, path: String, arguments: List<String>, busybox: Boolean, shell: Boolean,

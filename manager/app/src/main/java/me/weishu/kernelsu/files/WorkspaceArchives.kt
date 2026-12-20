@@ -3,16 +3,29 @@ package me.weishu.kernelsu.files
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.apache.commons.compress.archivers.zip.ZipFile
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 private const val MAX_ZIP_ENTRIES = 16_384
 private const val MAX_ZIP_BYTES = 2L * 1024 * 1024 * 1024
+
+internal const val WORKSPACE_ZIP_PREVIEW_LIMIT = 2_000
+
+// UTF-8 (EFS and Unicode filename extra fields) is honored by Commons Compress
+// regardless of the legacy fallback. Unflagged DOS ZIPs use CP437 by default.
+private fun openWorkspaceZip(file: File): ZipFile =
+    ZipFile.builder().setFile(file).setCharset("IBM437").get()
+
+internal fun listWorkspaceZip(file: File): List<WorkspaceZipEntry> = openWorkspaceZip(file).use { zip ->
+    zip.entries.asSequence().take(WORKSPACE_ZIP_PREVIEW_LIMIT + 1).map { entry ->
+        WorkspaceZipEntry(entry.name, entry.isDirectory, entry.size)
+    }.toList()
+}
 
 internal fun workspaceZipParts(name: String): List<String> {
     val parts = name.removeSuffix("/").split('/')
@@ -24,6 +37,22 @@ internal fun workspaceZipParts(name: String): List<String> {
 }
 
 internal class WorkspaceArchives(private val storage: WorkspaceStorage, private val cache: File) {
+    suspend fun preview(backend: WorkspaceBackend, path: String): List<WorkspaceZipEntry> =
+        withContext(Dispatchers.IO) {
+            storage.readableSharedFile(path)?.let { return@withContext listWorkspaceZip(it) }
+            storage.readArchiveFile(backend, path, ::stagePreview)
+        }
+
+    private fun stagePreview(input: InputStream): List<WorkspaceZipEntry> {
+        val temporary = File.createTempFile("workspace-preview-", ".zip", cache)
+        try {
+            temporary.outputStream().use { ArchiveLimits().copy(input, it) }
+            return listWorkspaceZip(temporary)
+        } finally {
+            temporary.delete()
+        }
+    }
+
     suspend fun compress(backend: WorkspaceBackend, source: String, target: String) = withContext(Dispatchers.IO) {
         require(source != "/" && source == workspaceAbsolutePath(source))
         require(target == workspaceAbsolutePath(target) && target != source && !target.startsWith("$source/"))
@@ -62,9 +91,9 @@ internal class WorkspaceArchives(private val storage: WorkspaceStorage, private 
         try {
             val staged = ArchiveLimits()
             storage.readArchiveFile(backend, source) { input -> temporary.outputStream().use { staged.copy(input, it) } }
-            ZipFile(temporary).use { zip ->
+            openWorkspaceZip(temporary).use { zip ->
                 val limits = ArchiveLimits()
-                val entries = zip.entries().asSequence().take(MAX_ZIP_ENTRIES + 1).map { entry ->
+                val entries = zip.entries.asSequence().take(MAX_ZIP_ENTRIES + 1).map { entry ->
                     limits.entry()
                     workspaceZipParts(entry.name) to entry
                 }.toList()
@@ -75,6 +104,9 @@ internal class WorkspaceArchives(private val storage: WorkspaceStorage, private 
                 }
                 var expanded = 0L
                 for ((_, entry) in entries) {
+                    if (entry.isUnixSymlink || (!entry.isDirectory && !zip.canReadEntryData(entry))) {
+                        throw IOException("ZIP contains a symbolic link or unsupported compression")
+                    }
                     if (entry.size < 0 || entry.size > MAX_ZIP_BYTES - expanded) throw IOException("ZIP size limit exceeded")
                     expanded += entry.size
                 }

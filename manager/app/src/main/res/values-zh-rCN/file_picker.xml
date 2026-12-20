@@ -3,6 +3,7 @@
     <string name="file_picker_system">系统文件</string>
     <string name="file_picker_folder">选择文件夹</string>
     <string name="file_picker_parent">上一级</string>
+    <string name="file_picker_use_selected">选择文件（%1$d）</string>
     <string name="file_picker_hint">授权一个文件夹后可直接在这里浏览，也可以使用系统文件选择器。</string>
     <string name="file_picker_directory">文件夹</string>
     <string name="file_picker_loading">正在读取文件夹…</string>
