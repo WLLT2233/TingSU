@@ -90,7 +90,7 @@ internal object TingBridge {
 
     suspend fun startRoot(context: Context) = operation.withLock {
         check(isOwner && serviceUid.value == null)
-        withTimeout(12_000) {
+        val starterPid = withTimeout(12_000) {
             runInterruptible(Dispatchers.IO) {
                 withNewRootShell(globalMnt = true) {
                     check(isRoot) { context.getString(R.string.tingbridge_no_root) }
@@ -101,10 +101,11 @@ internal object TingBridge {
                             context.getString(R.string.tingbridge_start_command_failed)
                         }
                     }
+                    tingBridgeStarterPid(output)
                 }
             }
         }
-        awaitStart(context, ROOT_UID)
+        awaitStart(context, ROOT_UID, starterPid)
     }
 
     suspend fun stop() = operation.withLock {
@@ -118,12 +119,39 @@ internal object TingBridge {
         withTimeout(8_000) { serviceUid.first { it == null } }
     }
 
-    private suspend fun awaitStart(context: Context, uid: Int) {
+    private suspend fun awaitStart(context: Context, uid: Int, starterPid: Int? = null) {
         val started = withTimeoutOrNull(15_000) { serviceUid.first { it != null } }
         check(started == uid) {
-            context.getString(if (started == null) R.string.tingbridge_binder_missing else R.string.tingbridge_other_uid)
+            if (started != null) {
+                context.getString(R.string.tingbridge_other_uid)
+            } else if (starterPid != null) {
+                val details = readStarterLog(starterPid)
+                if (details.isEmpty()) context.getString(R.string.tingbridge_root_missing_log, starterPid)
+                else context.getString(R.string.tingbridge_root_start_log, starterPid, details)
+            } else {
+                context.getString(R.string.tingbridge_binder_missing)
+            }
         }
     }
+
+    private suspend fun readStarterLog(pid: Int): String = withTimeoutOrNull(4_000) {
+        runInterruptible(Dispatchers.IO) {
+            try {
+                withNewRootShell(globalMnt = true) {
+                    if (!isRoot) return@withNewRootShell ""
+                    val output = newJob().add("/system/bin/logcat -d --pid=$pid -v brief " +
+                        "-s TingBridge:V Service:V AndroidRuntime:E art:E | /system/bin/tail -n 18").exec()
+                    if (!output.isSuccess) return@withNewRootShell ""
+                    output.out.filterNot { it.startsWith("---------") }.takeLast(12)
+                        .joinToString("\n").take(2200)
+                }
+            } catch (e: InterruptedException) {
+                throw e
+            } catch (_: Exception) {
+                ""
+            }
+        }
+    }.orEmpty()
 
     fun usbCommand(context: Context): String = "adb shell \"${launchCommand(context)}\""
 

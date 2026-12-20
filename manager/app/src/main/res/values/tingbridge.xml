@@ -15,10 +15,14 @@
     <string name="tingbridge_usb_copy">Copy command</string>
     <string name="tingbridge_developer_settings">Open developer options</string>
     <string name="tingbridge_pair_code">Six-digit pairing code</string>
+    <string name="tingbridge_pair_found">Wireless pairing window found</string>
+    <string name="tingbridge_pair_enter_code">Enter pairing code</string>
+    <string name="tingbridge_pair_in_app">Pair in split screen</string>
+    <string name="tingbridge_pair_in_app_hint">Use split screen with Android Settings. Keep its wireless pairing dialog open; the code field appears here when the phone is found.</string>
     <string name="tingbridge_pair">Pair</string>
     <string name="tingbridge_paired">Paired</string>
     <string name="tingbridge_pair_searching">In Developer options, open Wireless debugging, then choose Pair device with pairing code.</string>
-    <string name="tingbridge_pair_notification_hint">Keep Android’s pairing dialog open. Pull down the notification shade and enter its six-digit code in the TingBridge notification.</string>
+    <string name="tingbridge_pair_notification_hint">Keep Android’s pairing dialog open. Expand the TingBridge notification and tap Enter pairing code.</string>
     <string name="tingbridge_pair_working">Checking the pairing code…</string>
     <string name="tingbridge_pair_search_timeout">No local pairing dialog was found. Open it again, then restart pairing from TingSU.</string>
     <string name="tingbridge_pair_timeout">Pairing timed out. Open a new pairing dialog and use the new code.</string>
@@ -32,7 +36,9 @@
     <string name="tingbridge_wireless_timeout">Wireless ADB timed out. Check that Wireless debugging is still enabled and TingBridge is paired.</string>
     <string name="tingbridge_no_root">Root was not granted to TingSU.</string>
     <string name="tingbridge_start_command_failed">Could not run the TingBridge starter. Reinstall the manager and retry.</string>
-    <string name="tingbridge_binder_missing">The starter ran, but the service did not connect. Run adb logcat -d -s TingBridge Service ShizukuApplication to see the failure.</string>
+    <string name="tingbridge_binder_missing">The starter ran, but the service did not connect. To collect a log, run adb devices on a connected computer first; then run adb logcat -d -s TingBridge Service ShizukuApplication AndroidRuntime.</string>
+    <string name="tingbridge_root_missing_log">The Root starter launched process %1$d, but the service did not connect. No startup log was available for that process.</string>
+    <string name="tingbridge_root_start_log">The Root service did not connect (PID %1$d). Startup log:\n%2$s</string>
     <string name="tingbridge_other_uid">TingBridge is running under a different identity. Stop it before switching between Root and ADB.</string>
     <string name="tingbridge_invalid_code">Enter the six-digit Android pairing code.</string>
     <string name="tingbridge_working">Waiting for TingBridge…</string>

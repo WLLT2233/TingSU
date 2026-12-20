@@ -8,6 +8,12 @@ import java.io.IOException
 
 internal fun isAdbPairingCode(value: String): Boolean = value.length == 6 && value.all { it in '0'..'9' }
 
+internal fun tingBridgeStarterPid(output: List<String>): Int? = output.lastOrNull()
+    ?.takeIf { it.startsWith("TINGSU_START_PID=") }
+    ?.substringAfter('=')
+    ?.toIntOrNull()
+    ?.takeIf { it > 0 }
+
 // ADB's legacy shell stream doesn't carry an exit code. Append a receipt that
 // expands $? on the Android shell, not in the Kotlin string.
 internal fun adbStarterCommand(command: String): String =

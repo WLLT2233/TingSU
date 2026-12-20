@@ -8,6 +8,8 @@ import android.app.RemoteInput
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import kotlinx.coroutines.CancellationException
@@ -26,6 +28,7 @@ import me.weishu.kernelsu.tingbridge.adb.localAdbPorts
 import java.io.EOFException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
+import java.util.UUID
 
 /** One explicit, foreground pairing session. Never retries codes automatically. */
 internal class TingBridgePairingService : Service() {
@@ -34,13 +37,17 @@ internal class TingBridgePairingService : Service() {
     private var discovery: Job? = null
     private var pairing: Job? = null
     private var port: Int? = null
-    private var generation = 0
+    private var replyToken: String? = null
     private var reply: PendingIntent? = null
 
     override fun onCreate() {
         super.onCreate()
         notifications.createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.tingbridge_wireless), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CHANNEL, getString(R.string.tingbridge_wireless), NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(null, null)
+                setShowBadge(false)
+                setAllowBubbles(false)
+            },
         )
     }
 
@@ -50,13 +57,19 @@ internal class TingBridgePairingService : Service() {
             CANCEL -> stopSelf()
             REPLY -> {
                 val currentPort = port
-                if (currentPort == null || intent.getIntExtra(GENERATION, -1) != generation) {
-                    if (discovery == null && pairing == null) stopSelf()
+                if (currentPort == null || intent.getStringExtra(REPLY_TOKEN) != replyToken ||
+                    intent.getIntExtra(PORT, -1) != currentPort
+                ) {
+                    // A notification action can start a fresh service after the old session died.
+                    if (discovery == null && pairing == null) {
+                        postForeground(notification(R.string.tingbridge_pair_expired).build())
+                        finish(R.string.tingbridge_pair_expired)
+                    }
                     return START_NOT_STICKY
                 }
                 val code = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(CODE)?.toString()?.trim().orEmpty()
                 if (!isAdbPairingCode(code)) {
-                    showInput(R.string.tingbridge_invalid_code)
+                    showInput(currentPort, R.string.tingbridge_invalid_code)
                 } else {
                     pair(currentPort, code)
                 }
@@ -67,19 +80,16 @@ internal class TingBridgePairingService : Service() {
     }
 
     private fun search() {
-        startForeground(ID, notification(R.string.tingbridge_pair_searching).build())
+        postForeground(notification(R.string.tingbridge_pair_searching, cancel = true).build())
         discovery = scope.launch {
             try {
                 withTimeout(120_000) {
                     localAdbPorts(this@TingBridgePairingService, ADB_PAIRING_SERVICE).collect { found ->
-                        if (found == port) return@collect
-                        clearReply()
+                        // As in Shizuku, don't collapse an open direct-reply editor when
+                        // the system gives a transient onServiceLost while the shade is open.
+                        if (found == null || found == port) return@collect
                         port = found
-                        if (found == null) {
-                            notifications.notify(ID, notification(R.string.tingbridge_pair_searching).build())
-                        } else {
-                            showInput(R.string.tingbridge_pair_notification_hint)
-                        }
+                        showInput(found, R.string.tingbridge_pair_notification_hint)
                     }
                 }
             } catch (_: TimeoutCancellationException) {
@@ -93,25 +103,32 @@ internal class TingBridgePairingService : Service() {
         }
     }
 
-    private fun showInput(message: Int) {
+    // Adapted from RikkaApps/Shizuku's AdbPairingService. See the bundled source notice.
+    private fun showInput(port: Int, message: Int) {
         clearReply()
+        val token = UUID.randomUUID().toString()
+        replyToken = token
         val request = Intent(this, TingBridgePairingService::class.java)
             .setAction(REPLY)
-            .putExtra(GENERATION, ++generation)
-        val input = PendingIntent.getService(this, generation, request, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_ONE_SHOT)
+            .putExtra(PORT, port)
+            .putExtra(REPLY_TOKEN, token)
+        val input = PendingIntent.getForegroundService(this, REPLY_REQUEST, request,
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         reply = input
         val label = getString(R.string.tingbridge_pair_code)
-        val action = Notification.Action.Builder(null, label, input)
+        val action = Notification.Action.Builder(null, getString(R.string.tingbridge_pair_enter_code), input)
             .addRemoteInput(RemoteInput.Builder(CODE).setLabel(label).build())
+            .setSemanticAction(Notification.Action.SEMANTIC_ACTION_REPLY)
             .build()
-        notifications.notify(ID, notification(message).addAction(action).build())
+        notifications.notify(ID, notification(message, title = R.string.tingbridge_pair_found)
+            .addAction(action).addAction(cancelAction()).build())
     }
 
     private fun pair(port: Int, code: String) {
         discovery?.cancel()
         clearReply()
         this.port = null
-        notifications.notify(ID, notification(R.string.tingbridge_pair_working).build())
+        postForeground(notification(R.string.tingbridge_pair_working, cancel = true).build())
         pairing = scope.launch {
             try {
                 TingBridge.pairWireless(this@TingBridgePairingService, port, code)
@@ -143,27 +160,46 @@ internal class TingBridgePairingService : Service() {
         stopSelf()
     }
 
-    private fun notification(message: Int, active: Boolean = true): Notification.Builder {
+    private fun postForeground(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST)
+        } else {
+            startForeground(ID, notification)
+        }
+    }
+
+    private fun notification(
+        message: Int,
+        active: Boolean = true,
+        title: Int = R.string.tingbridge_wireless,
+        cancel: Boolean = false,
+    ): Notification.Builder {
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-            .setContentTitle(getString(R.string.tingbridge_wireless))
+            .setContentTitle(getString(title))
             .setContentText(getString(message))
             .setStyle(Notification.BigTextStyle().bigText(getString(message)))
             .setOngoing(active)
             .setAutoCancel(!active)
             .setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-        if (active) {
-            val cancel = PendingIntent.getService(this, 0,
-                Intent(this, TingBridgePairingService::class.java).setAction(CANCEL), PendingIntent.FLAG_IMMUTABLE)
-            builder.addAction(Notification.Action.Builder(null, getString(android.R.string.cancel), cancel).build())
+        if (Build.VERSION.SDK_INT >= 31 && active) {
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }
+        if (cancel) builder.addAction(cancelAction())
         return builder
+    }
+
+    private fun cancelAction(): Notification.Action {
+        val intent = PendingIntent.getService(this, 0,
+            Intent(this, TingBridgePairingService::class.java).setAction(CANCEL), PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Action.Builder(null, getString(android.R.string.cancel), intent).build()
     }
 
     private fun clearReply() {
         reply?.cancel()
         reply = null
+        replyToken = null
     }
 
     override fun onDestroy() {
@@ -184,7 +220,9 @@ internal class TingBridgePairingService : Service() {
         private const val CANCEL = "tingbridge.cancel"
         private const val REPLY = "tingbridge.reply"
         private const val CODE = "pairing_code"
-        private const val GENERATION = "pairing_generation"
+        private const val PORT = "pairing_port"
+        private const val REPLY_TOKEN = "pairing_reply_token"
+        private const val REPLY_REQUEST = 1
 
         fun start(context: Context) {
             val notifications = context.getSystemService(NotificationManager::class.java)

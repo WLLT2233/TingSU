@@ -4,6 +4,8 @@ RikkaApps/Shizuku at b844bc491f1790c72328e1a8e5b2349f8978f0ea
 https://github.com/RikkaApps/Shizuku
 Modifications: TingSu package names, standalone lifecycle, owner-only management,
 per-identity authorization, and a reduced set of manager and server components.
+The wireless service discovery and notification reply flow are adapted from
+AdbMdns.kt and AdbPairingService.kt, with TingSu's bounded pairing sessions.
 
 RikkaApps/Shizuku-API at a27f6e4151ba7b39965ca47edb2bf0aeed7102e5
 https://github.com/RikkaApps/Shizuku-API

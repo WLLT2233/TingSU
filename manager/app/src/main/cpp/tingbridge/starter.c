@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/poll.h>
 #include <unistd.h>
@@ -45,6 +46,8 @@ int main(int argc, char **argv) {
     if (pid == 0) {
         close(status[0]);
         if (setsid() < 0 || chdir("/") != 0) child_failed(status[1], "detach");
+        // Shizuku also passes the APK in CLASSPATH when starting app_process.
+        if (setenv("CLASSPATH", argv[1], 1) != 0) child_failed(status[1], "set CLASSPATH");
         const int fd = open("/dev/null", O_RDWR | O_CLOEXEC);
         if (fd < 0) child_failed(status[1], "open /dev/null");
         if (dup2(fd, STDIN_FILENO) < 0 || dup2(fd, STDOUT_FILENO) < 0 || dup2(fd, STDERR_FILENO) < 0) {
@@ -70,5 +73,6 @@ int main(int argc, char **argv) {
         return 1;
     }
     printf("TingBridge: app_process launched (PID %d)\n", pid);
+    printf("TINGSU_START_PID=%d\n", pid);
     return 0;
 }

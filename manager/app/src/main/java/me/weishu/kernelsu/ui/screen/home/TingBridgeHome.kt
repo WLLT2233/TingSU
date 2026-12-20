@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,7 +40,9 @@ import me.weishu.kernelsu.R
 import me.weishu.kernelsu.tingbridge.TingBridge
 import me.weishu.kernelsu.tingbridge.TingBridgeClient
 import me.weishu.kernelsu.tingbridge.TingBridgePairingService
+import me.weishu.kernelsu.tingbridge.isAdbPairingCode
 import me.weishu.kernelsu.tingbridge.adb.ADB_CONNECT_SERVICE
+import me.weishu.kernelsu.tingbridge.adb.ADB_PAIRING_SERVICE
 import me.weishu.kernelsu.tingbridge.adb.localAdbPorts
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceAction
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceChoice
@@ -46,12 +50,14 @@ import me.weishu.kernelsu.ui.screen.appearance.AppearanceCopy
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceDialog
 import me.weishu.kernelsu.ui.screen.appearance.AppearancePanel
 import me.weishu.kernelsu.ui.screen.appearance.AppearanceToggle
+import me.weishu.kernelsu.ui.screen.appearance.WorkspaceField
 import me.weishu.kernelsu.ui.screen.appearance.currentAppearance
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
 import java.net.SocketTimeoutException
 
 private enum class BridgeDialog { Start, Wireless, Usb }
+private enum class WirelessAction { PairFromNotification, PairInApp, Start }
 
 @Composable
 internal fun TingBridgeHome(state: HomeUiState, actions: HomeActions) {
@@ -139,7 +145,7 @@ internal fun TingBridgeHome(state: HomeUiState, actions: HomeActions) {
                 enabled = TingBridge.isOwner && !busy,
                 onChange = { if (it) dialog = BridgeDialog.Start else runAction { TingBridge.stop() } },
             )
-            message?.let { AppearanceCopy(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+            message?.let { SelectionContainer { AppearanceCopy(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) } }
         }
         val activeUid = uid
         if (activeUid != null) {
@@ -221,6 +227,13 @@ internal fun TingBridgeHome(state: HomeUiState, actions: HomeActions) {
             busy = busy,
             error = message,
             onClose = { dialog = null },
+            onPair = { port, code ->
+                runAction(R.string.tingbridge_pair_timeout) {
+                    TingBridge.pairWireless(context, port, code)
+                    message = context.getString(R.string.tingbridge_paired)
+                    dialog = null
+                }
+            },
             onStart = {
                 runAction(R.string.tingbridge_wireless_timeout) {
                     val servicePort = try {
@@ -245,15 +258,40 @@ private fun WirelessBridgeDialog(
     busy: Boolean,
     error: String?,
     onClose: () -> Unit,
+    onPair: (Int, String) -> Unit,
     onStart: () -> Unit,
 ) {
     val context = LocalContext.current
     var validation by remember { mutableStateOf<Int?>(null) }
-    var pairAfterPermission by rememberSaveable { mutableStateOf(false) }
+    var actionAfterPermission by rememberSaveable { mutableStateOf(WirelessAction.Start) }
+    var searchInApp by remember { mutableStateOf(false) }
+    var pairingPort by remember { mutableStateOf<Int?>(null) }
+    val code = remember { TextFieldState() }
+
+    LaunchedEffect(searchInApp) {
+        if (!searchInApp) return@LaunchedEffect
+        try {
+            withTimeoutOrNull(120_000) {
+                localAdbPorts(context, ADB_PAIRING_SERVICE).collect { port ->
+                    if (pairingPort != port) code.edit { replace(0, length, "") }
+                    pairingPort = port
+                }
+            }
+            validation = R.string.tingbridge_pair_search_timeout
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            validation = R.string.tingbridge_pair_search_timeout
+        } finally {
+            pairingPort = null
+            searchInApp = false
+        }
+    }
 
     fun openSettings() {
         try {
-            context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                .putExtra(":settings:fragment_args_key", "toggle_adb_wireless"))
         } catch (_: Exception) {
             validation = R.string.tingbridge_open_settings_failed
         }
@@ -268,35 +306,39 @@ private fun WirelessBridgeDialog(
         }
     }
 
-    fun missingPermissions(pairing: Boolean) = buildList {
+    fun missingPermissions(action: WirelessAction) = buildList {
         if (Build.VERSION.SDK_INT >= 37 &&
             context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
         ) add(Manifest.permission.ACCESS_LOCAL_NETWORK)
-        if (pairing && Build.VERSION.SDK_INT >= 33 &&
+        if (action == WirelessAction.PairFromNotification && Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) add(Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    fun runWirelessAction(action: WirelessAction) = when (action) {
+        WirelessAction.PairFromNotification -> startNotificationPairing()
+        WirelessAction.PairInApp -> { searchInApp = true }
+        WirelessAction.Start -> onStart()
+    }
+
     val requestAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        val missing = missingPermissions(pairAfterPermission)
+        val missing = missingPermissions(actionAfterPermission)
         validation = when {
             Manifest.permission.ACCESS_LOCAL_NETWORK in missing -> R.string.tingbridge_local_network_permission
             missing.isNotEmpty() -> R.string.tingbridge_pair_notification_permission
             else -> null
         }
-        if (validation == null) {
-            if (pairAfterPermission) startNotificationPairing() else onStart()
-        }
+        if (validation == null) runWirelessAction(actionAfterPermission)
     }
 
-    fun wirelessAction(pairing: Boolean) {
+    fun wirelessAction(action: WirelessAction) {
         validation = null
-        val missing = missingPermissions(pairing)
+        val missing = missingPermissions(action)
         if (missing.isNotEmpty()) {
-            pairAfterPermission = pairing
+            actionAfterPermission = action
             requestAccess.launch(missing.toTypedArray())
         } else {
-            if (pairing) startNotificationPairing() else onStart()
+            runWirelessAction(action)
         }
     }
 
@@ -306,9 +348,21 @@ private fun WirelessBridgeDialog(
         confirmLabel = stringResource(R.string.tingbridge_close),
         onConfirm = onClose,
     ) {
-        AppearanceAction(stringResource(R.string.tingbridge_pair), { wirelessAction(true) }, enabled = !busy)
+        AppearanceAction(stringResource(R.string.tingbridge_pair),
+            { wirelessAction(WirelessAction.PairFromNotification) }, enabled = !busy && !searchInApp)
         AppearanceCopy(stringResource(R.string.tingbridge_pair_notification_hint))
-        AppearanceAction(stringResource(R.string.tingbridge_start), { wirelessAction(false) }, enabled = !busy)
+        AppearanceAction(stringResource(R.string.tingbridge_pair_in_app),
+            { wirelessAction(WirelessAction.PairInApp) }, enabled = !busy && !searchInApp)
+        if (searchInApp) {
+            AppearanceCopy(stringResource(R.string.tingbridge_pair_in_app_hint))
+            if (pairingPort != null) {
+                WorkspaceField(code, stringResource(R.string.tingbridge_pair_code))
+                AppearanceAction(stringResource(R.string.tingbridge_pair), onClick = {
+                    pairingPort?.let { onPair(it, code.text.toString()) }
+                }, enabled = !busy && isAdbPairingCode(code.text.toString()))
+            }
+        }
+        AppearanceAction(stringResource(R.string.tingbridge_start), { wirelessAction(WirelessAction.Start) }, enabled = !busy)
         AppearanceAction(stringResource(R.string.tingbridge_developer_settings), ::openSettings, enabled = !busy)
         validation?.let { AppearanceCopy(stringResource(it)) }
         error?.let { AppearanceCopy(it) }
