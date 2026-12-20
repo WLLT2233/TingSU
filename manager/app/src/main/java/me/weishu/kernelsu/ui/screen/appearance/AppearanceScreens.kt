@@ -40,8 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -59,14 +63,15 @@ import me.weishu.kernelsu.ui.UiStyle
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
 import me.weishu.kernelsu.ui.screen.home.HomeUiState
-import me.weishu.kernelsu.ui.util.LocalPageBackdrop
 import me.weishu.kernelsu.ui.util.isLandscapeWindow
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.TabRowDefaults
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
-import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal enum class AppearanceSection(@param:StringRes val label: Int) {
     Colors(R.string.appearance_colors), Labels(R.string.appearance_actions), Home(R.string.appearance_home),
@@ -89,15 +94,7 @@ internal fun AppearanceTabs(selected: AppearanceSection, onSelect: (AppearanceSe
                 onSelect = { onSelect(AppearanceSection.entries[it]) })
         }
     } else if (style == UiStyle.Miuix) {
-        AppearancePanel(Modifier.fillMaxWidth()) {
-            GlassDropdownPreference(
-                backdrop = LocalPageBackdrop.current,
-                title = stringResource(R.string.appearance_section),
-                items = AppearanceSection.entries.map { stringResource(it.label) },
-                selectedIndex = selected.ordinal,
-                onSelectedIndexChange = { onSelect(AppearanceSection.entries[it]) },
-            )
-        }
+        MiuixAppearanceTabs(selected, onSelect)
     } else {
         Column(Modifier.fillMaxWidth()) {
             AppearanceSection.entries.chunked(3).forEach { row ->
@@ -112,6 +109,29 @@ internal fun AppearanceTabs(selected: AppearanceSection, onSelect: (AppearanceSe
             }
         }
     }
+}
+
+@Composable
+private fun MiuixAppearanceTabs(selected: AppearanceSection, onSelect: (AppearanceSection) -> Unit) {
+    val tabs = AppearanceSection.entries.map { stringResource(it.label) }
+    val measurer = rememberTextMeasurer()
+    val style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Bold)
+    // MiuiX uses equal-width tabs and bolds the selected label.
+    val sizes = remember(tabs, style, measurer) {
+        tabs.map { measurer.measure(it, style = style, maxLines = 1).size }
+    }
+    val density = LocalDensity.current
+    val labelWidth = with(density) { sizes.maxOf { it.width }.toDp() }
+    val labelHeight = with(density) { sizes.maxOf { it.height }.toDp() }
+    TabRowWithContour(
+        modifier = Modifier.padding(top = 12.dp),
+        tabs = tabs,
+        selectedTabIndex = selected.ordinal,
+        onTabSelected = { onSelect(AppearanceSection.entries[it]) },
+        minWidth = labelWidth + 12.dp,
+        maxWidth = Dp.Infinity,
+        height = maxOf(TabRowDefaults.TabRowWithContourHeight, labelHeight + 20.dp),
+    )
 }
 
 @Composable
